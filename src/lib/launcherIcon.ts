@@ -1,6 +1,6 @@
 import {NativeModules, Platform} from 'react-native';
 
-export type LauncherIcon = 'white' | 'tomato' | 'gray' | 'blue' | 'lavender';
+export type LauncherIcon = 'white' | 'tomato' | 'gray' | 'blue';
 
 type LauncherIconModule = {
   setIcon: (icon: LauncherIcon) => Promise<LauncherIcon>;

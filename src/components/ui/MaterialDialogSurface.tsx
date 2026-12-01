@@ -57,7 +57,7 @@ const MaterialDialogSurface = ({
         <View
           style={{
             flex: 1,
-            backgroundColor: 'rgba(0, 0, 0, 0.78)',
+            backgroundColor: 'rgba(15, 23, 42, 0.32)',
             justifyContent: 'center',
             alignItems: 'center',
             padding: 24,
@@ -79,14 +79,14 @@ const MaterialDialogSurface = ({
             trapFocusRight
             style={[
               {
-                backgroundColor: '#1E1E1E',
+                backgroundColor: '#FFFFFF',
                 borderRadius: 24,
                 maxWidth: 480,
                 width: '90%',
                 overflow: 'hidden',
                 padding: 24,
                 borderWidth: 1,
-                borderColor: 'rgba(255, 255, 255, 0.12)',
+                borderColor: 'rgba(15, 23, 42, 0.08)',
                 zIndex: 10,
               },
               style,

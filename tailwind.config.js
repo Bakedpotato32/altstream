@@ -68,11 +68,11 @@ module.exports = {
     extend: {
       colors: {
         m3: m3Colors,
-        // Legacy palette, retained until every screen is migrated to `m3-*`.
-        primary: '#FF6347',
-        secondary: '#000000',
-        tertiary: '#171717',
-        quaternary: '#1a1a1a',
+        // Legacy palette aligned to AltStream light theme until every screen migrates to `m3-*` / `altstreamTheme`.
+        primary: '#0EA5E9',
+        secondary: '#F8FAFC',
+        tertiary: '#F0F9FF',
+        quaternary: '#E0F2FE',
       },
     },
   },

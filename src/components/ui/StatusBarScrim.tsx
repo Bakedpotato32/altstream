@@ -9,7 +9,7 @@ const StatusBarScrim = ({visible}: {visible: boolean}) => {
     <View
       pointerEvents="none"
       style={{
-        backgroundColor: visible ? '#000000' : 'transparent',
+        backgroundColor: visible ? 'rgba(248, 250, 252, 0.92)' : 'transparent',
         height: insets.top,
         left: 0,
         position: 'absolute',

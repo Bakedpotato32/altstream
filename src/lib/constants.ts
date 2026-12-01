@@ -7,40 +7,40 @@ export const FLAGS = {
 
 export const themes: {name: string; color: string}[] = [
   {
-    name: 'Vega',
-    color: '#FF6347',
+    name: 'Sky Blue',
+    color: '#0EA5E9',
   },
   {
-    name: 'Hayasaka',
-    color: '#00e6e6',
+    name: 'Emerald',
+    color: '#10B981',
   },
   {
-    name: 'Lavender',
-    color: '#B2A4D4',
+    name: 'Cyan',
+    color: '#06B6D4',
   },
   {
-    name: 'Sky',
-    color: '#87CEEB',
+    name: 'Golden Orange',
+    color: '#F59E0B',
+  },
+  {
+    name: 'Coral Red',
+    color: '#F43F5E',
   },
   {
     name: 'Mint',
-    color: '#98FB98',
+    color: '#34D399',
   },
   {
     name: 'Sunset',
-    color: '#FFA07A',
+    color: '#FB923C',
   },
   {
     name: 'Flix',
     color: '#E50914',
   },
   {
-    name: 'Material',
-    color: '#2196F3',
-  },
-  {
     name: 'Custom',
-    color: '#FFFFFF',
+    color: '#0EA5E9',
   },
 ];
 

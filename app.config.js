@@ -190,7 +190,7 @@ module.exports = () => {
               process.env.VEGA_NIGHTLY_DATE
             }`
           : '5.5.2',
-      userInterfaceStyle: 'dark',
+      userInterfaceStyle: 'light',
       experiments: {
         reactCompiler: true,
       },
@@ -235,7 +235,7 @@ module.exports = () => {
         allowBackup: true,
         adaptiveIcon: {
           foregroundImage: './assets/adaptive_icon.png',
-          backgroundColor: '#000000',
+          backgroundColor: '#F0F9FF',
         },
         launchMode: 'singleTask',
         supportsPictureInPicture: true,

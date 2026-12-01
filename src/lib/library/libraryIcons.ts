@@ -103,13 +103,13 @@ export const LIBRARY_EMOJIS = [
 
 /** Category accent colors. Undefined means the theme primary color. */
 export const LIBRARY_COLORS = [
-  '#EF4444',
-  '#F97316',
+  '#F43F5E',
+  '#F59E0B',
   '#EAB308',
-  '#22C55E',
+  '#10B981',
   '#14B8A6',
-  '#3B82F6',
-  '#8B5CF6',
+  '#0EA5E9',
+  '#06B6D4',
   '#EC4899',
   '#A16207',
   '#64748B',

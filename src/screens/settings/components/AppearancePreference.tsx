@@ -17,10 +17,9 @@ import {isTV} from '../../../lib/tv';
 const LAUNCHER_ICONS: Array<{id: LauncherIcon; label: string; color: string}> =
   [
     {id: 'white', label: 'White', color: '#FFFFFF'},
-    {id: 'tomato', label: 'Tomato', color: '#FF6347'},
-    {id: 'gray', label: 'Gray', color: '#9E9E9E'},
-    {id: 'blue', label: 'Blue', color: '#2196F3'},
-    {id: 'lavender', label: 'Lavender', color: '#B2A4D4'},
+    {id: 'tomato', label: 'Coral', color: '#F43F5E'},
+    {id: 'gray', label: 'Slate', color: '#64748B'},
+    {id: 'blue', label: 'Sky Blue', color: '#0EA5E9'},
   ];
 
 const AppearancePreference = () => {
@@ -97,7 +96,7 @@ const AppearancePreference = () => {
             </AppText>
           </SettingsSearchAnchor>
           <AppText role="bodySmall" className="mt-1 text-m3-on-surface-variant">
-            Choose a curated seed for AltStream's dark palette
+            Choose a curated seed for AltStream's bright light palette
           </AppText>
           <View className="mt-4 flex-row flex-wrap gap-3">
             {M3_SEEDS.map(seed => {

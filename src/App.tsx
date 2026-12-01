@@ -406,14 +406,14 @@ const navigationTheme = {
       fontWeight: '800',
     },
   },
-  dark: true,
+  dark: false,
   colors: {
     background: 'transparent',
-    card: 'black',
-    primary: '#E4E4E4',
-    text: 'white',
-    border: 'black',
-    notification: '#E4E4E4',
+    card: '#FFFFFF',
+    primary: '#0EA5E9',
+    text: '#0F172A',
+    border: '#E2E8F0',
+    notification: '#F43F5E',
   },
 } as const;
 
@@ -1024,12 +1024,12 @@ const App = () => {
 
   return (
     <SafeAreaProvider>
-      <SystemBars style="light" />
+      <SystemBars style="dark" />
       <M3ThemeProvider>
         <AppDialogHost />
         <GlobalErrorBoundary>
           <QueryClientProvider client={queryClient}>
-            <GestureHandlerRootView style={{flex: 1, backgroundColor: 'black'}}>
+            <GestureHandlerRootView style={{flex: 1, backgroundColor: '#F8FAFC'}}>
               <NavigationContainer
                 ref={navigationRef}
                 onReady={handleNavigationReady}

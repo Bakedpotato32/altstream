@@ -1,6 +1,7 @@
 import {normalizePlayerControlStyle, PlayerControlStyle} from '../player/controlStyle';
 import {mainStorage} from './StorageService';
 import {SettingsKeys} from './settingsKeys';
+import {DEFAULT_SEED, isDisallowedSeed} from '../../theme/seeds';
 import {normalizePlayerControlLayout, PlayerControlLayout, PlayerControlId, PLAYER_CONTROL_IDS} from '../player/controlLayout';
 import {
   DownloadLocationConfig,
@@ -149,7 +150,11 @@ export class SettingsStorage {
 
   // Theme settings
   getPrimaryColor(): string {
-    return mainStorage.getString(SettingsKeys.PRIMARY_COLOR) || '#FFFFFF';
+    const stored = mainStorage.getString(SettingsKeys.PRIMARY_COLOR);
+    if (!stored || isDisallowedSeed(stored)) {
+      return DEFAULT_SEED;
+    }
+    return stored;
   }
 
   setPrimaryColor(color: string): void {
@@ -165,7 +170,11 @@ export class SettingsStorage {
   }
 
   getCustomColor(): string {
-    return mainStorage.getString(SettingsKeys.CUSTOM_COLOR) || '#FFFFFF';
+    const stored = mainStorage.getString(SettingsKeys.CUSTOM_COLOR);
+    if (!stored || isDisallowedSeed(stored)) {
+      return DEFAULT_SEED;
+    }
+    return stored;
   }
 
   setCustomColor(color: string): void {
@@ -194,18 +203,18 @@ export class SettingsStorage {
     mainStorage.setBool(SettingsKeys.DYNAMIC_INFO_ACCENT, enabled);
   }
 
-  getLauncherIcon(): 'white' | 'tomato' | 'gray' | 'blue' | 'lavender' {
+  getLauncherIcon(): 'white' | 'tomato' | 'gray' | 'blue' {
     const icon = mainStorage.getString(SettingsKeys.LAUNCHER_ICON);
     return icon === 'white' ||
+      icon === 'tomato' ||
       icon === 'gray' ||
-      icon === 'blue' ||
-      icon === 'lavender'
+      icon === 'blue'
       ? icon
       : 'white';
   }
 
   setLauncherIcon(
-    icon: 'white' | 'tomato' | 'gray' | 'blue' | 'lavender',
+    icon: 'white' | 'tomato' | 'gray' | 'blue',
   ): void {
     mainStorage.setString(SettingsKeys.LAUNCHER_ICON, icon);
   }
