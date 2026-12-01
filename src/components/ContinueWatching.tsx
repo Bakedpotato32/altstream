@@ -3,7 +3,16 @@ import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import {useNavigation, type CompositeNavigationProp} from '@react-navigation/native';
 import type {NativeStackNavigationProp} from '@react-navigation/native-stack';
 import React, {useCallback, useMemo, useState} from 'react';
-import {FlatList, TouchableOpacity, View} from 'react-native';
+import {FlatList, Image, TouchableOpacity, View} from 'react-native';
+import LinearGradient from 'react-native-linear-gradient';
+import {
+  ALTSTREAM_BORDERS,
+  ALTSTREAM_COLORS,
+  ALTSTREAM_GLASS,
+  ALTSTREAM_GRADIENTS,
+  ALTSTREAM_SHADOWS,
+  BouncyPressable,
+} from './ui';
 import ReactNativeHapticFeedback, {
   HapticFeedbackTypes,
 } from 'react-native-haptic-feedback';
@@ -46,6 +55,7 @@ const ContinueWatchingCard = ({
 }: ContinueWatchingCardProps) => {
   const colors = useM3Colors();
   const poster = item.poster || item.background;
+  const landscapeImage = item.background || item.poster;
   const episodeTitle =
     item.episodeTitle ||
     (item.episode?.title && item.episode.title !== item.title
@@ -56,6 +66,145 @@ const ContinueWatchingCard = ({
     item.duration > 0
       ? Math.min(100, Math.max(0, (item.position / item.duration) * 100))
       : 0;
+  const cardWidth = isTV ? width : 240;
+
+  if (!isTV) {
+    const roundedProgress = Math.max(4, Math.round(progress));
+    return (
+      <BouncyPressable
+        onPress={() => onOpen(item)}
+        onLongPress={() => onLongPress(item)}
+        hapticPreset="lightTap"
+        accessibilityRole="button"
+        accessibilityLabel={`Continue watching ${item.title}`}
+        style={{
+          width: cardWidth,
+          borderRadius: 20,
+          backgroundColor: ALTSTREAM_GLASS.surfaceElevated,
+          borderWidth: selected ? 2 : 1,
+          borderColor: selected
+            ? ALTSTREAM_COLORS.accents.sky
+            : ALTSTREAM_BORDERS.hairlineWhite,
+          overflow: 'hidden',
+          ...ALTSTREAM_SHADOWS.soft,
+        }}>
+        <View style={{height: 118, width: '100%', backgroundColor: '#E2E8F0'}}>
+          {landscapeImage ? (
+            <Image
+              source={{uri: landscapeImage}}
+              resizeMode="cover"
+              style={{width: '100%', height: '100%'}}
+            />
+          ) : null}
+          <LinearGradient
+            colors={['rgba(15, 23, 42, 0.02)', 'rgba(15, 23, 42, 0.65)']}
+            start={{x: 0, y: 0}}
+            end={{x: 0, y: 1}}
+            style={{position: 'absolute', inset: 0}}
+          />
+          {selectionMode ? (
+            <View
+              style={{
+                position: 'absolute',
+                top: 8,
+                right: 8,
+                width: 24,
+                height: 24,
+                borderRadius: 12,
+                backgroundColor: selected
+                  ? ALTSTREAM_COLORS.accents.sky
+                  : 'rgba(255, 255, 255, 0.92)',
+                borderWidth: 1.5,
+                borderColor: '#FFFFFF',
+                alignItems: 'center',
+                justifyContent: 'center',
+              }}>
+              {selected ? (
+                <MaterialCommunityIcons name="check" size={14} color="#FFFFFF" />
+              ) : null}
+            </View>
+          ) : null}
+          <View
+            style={{
+              position: 'absolute',
+              left: 10,
+              right: 10,
+              bottom: 10,
+              flexDirection: 'row',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+            }}>
+            <View
+              style={{
+                paddingHorizontal: 9,
+                paddingVertical: 4,
+                borderRadius: 999,
+                backgroundColor: 'rgba(255, 255, 255, 0.92)',
+              }}>
+              <AppText
+                role="labelSmall"
+                style={{
+                  color: ALTSTREAM_COLORS.accents.emeraldDeep,
+                  fontWeight: '800',
+                }}>
+                {Math.round(progress)}% watched
+              </AppText>
+            </View>
+            <LinearGradient
+              colors={[...ALTSTREAM_GRADIENTS.emeraldSky.colors]}
+              start={{x: 0, y: 0}}
+              end={{x: 1, y: 1}}
+              style={{
+                width: 32,
+                height: 32,
+                borderRadius: 16,
+                alignItems: 'center',
+                justifyContent: 'center',
+                borderWidth: 1,
+                borderColor: 'rgba(255, 255, 255, 0.85)',
+              }}>
+              <MaterialCommunityIcons name="play" size={18} color="#FFFFFF" />
+            </LinearGradient>
+          </View>
+        </View>
+
+        <View style={{paddingHorizontal: 12, paddingVertical: 10, gap: 4}}>
+          <AppText
+            role="titleSmall"
+            numberOfLines={1}
+            style={{color: ALTSTREAM_COLORS.text.primary, fontWeight: '700'}}>
+            {item.title}
+          </AppText>
+          <AppText
+            role="labelSmall"
+            numberOfLines={1}
+            style={{color: ALTSTREAM_COLORS.text.secondary, fontWeight: '500'}}>
+            {episodeTitle || 'Resume playback'}
+          </AppText>
+          <View
+            style={{
+              height: 5,
+              width: '100%',
+              borderRadius: 999,
+              backgroundColor: 'rgba(15, 23, 42, 0.08)',
+              overflow: 'hidden',
+              marginTop: 4,
+            }}>
+            <LinearGradient
+              colors={[...ALTSTREAM_GRADIENTS.emeraldSky.colors]}
+              start={{x: 0, y: 0}}
+              end={{x: 1, y: 0}}
+              style={{
+                height: '100%',
+                width: `${roundedProgress}%`,
+                borderRadius: 999,
+              }}
+            />
+          </View>
+        </View>
+      </BouncyPressable>
+    );
+  }
 
   return (
     <View style={{width, overflow: 'visible'}}>

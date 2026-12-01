@@ -16,13 +16,16 @@ import {
   View,
   findNodeHandle,
 } from 'react-native';
-import LinearGradient from 'react-native-linear-gradient';
 import {
   ALTSTREAM_BORDERS,
   ALTSTREAM_COLORS,
   ALTSTREAM_GLASS,
-  ALTSTREAM_GRADIENTS,
 } from '../components/ui/altstreamTheme';
+import {AmbientCanvas, GlassCard} from '../components/ui';
+import LibrarySegmentedTabs, {
+  consumePendingLibrarySegment,
+} from '../components/library/LibrarySegmentedTabs';
+import useContinueWatchingStore from '../lib/zustand/continueWatchingStore';
 import BouncyPressable from '../components/ui/BouncyPressable';
 import {GlassSurface} from '../components/ui/GlassSurface';
 import ReactNativeHapticFeedback, {
@@ -83,6 +86,8 @@ const Library = () => {
   const navigation =
     useNavigation<NativeStackNavigationProp<WatchListStackParamList>>();
   const remoteWatchList = useWatchListStore(state => state.watchList);
+  const historyItems = useContinueWatchingStore(state => state.items);
+  const [activeSegment, setActiveSegment] = useState<'watchlist' | 'history'>('watchlist');
   const localTitles = useLocalContentStore(state => state.titles);
   const watchList = useMemo(() => [...remoteWatchList, ...localTitles.filter(title => title.inLibrary !== false).map(localLibraryItem)], [remoteWatchList, localTitles]);
   const collections = useWatchListStore(state => state.collections);
@@ -218,6 +223,10 @@ const Library = () => {
 
   useFocusEffect(
     useCallback(() => {
+      const pending = consumePendingLibrarySegment();
+      if (pending) {
+        setActiveSegment(pending);
+      }
       return scheduleWhenIdle(() => syncFromSharedFolder());
     }, []),
   );
@@ -432,9 +441,11 @@ const Library = () => {
             style={{
               alignItems: 'center',
               backgroundColor: selected
-                ? colors.secondaryContainer
-                : colors.surfaceContainerHigh,
-              borderColor: selected ? colors.secondary : colors.outlineVariant,
+                ? ALTSTREAM_COLORS.accents.emeraldSoft
+                : ALTSTREAM_GLASS.surfaceElevated,
+              borderColor: selected
+                ? 'rgba(16, 185, 129, 0.38)'
+                : ALTSTREAM_BORDERS.hairlineWhite,
               borderRadius: 18,
               borderWidth: 1,
               flexDirection: 'row',
@@ -548,19 +559,7 @@ const Library = () => {
         backgroundColor: ALTSTREAM_COLORS.canvas.alabaster,
         paddingTop: isTV ? 0 : insets.top,
       }}>
-      <LinearGradient
-        pointerEvents="none"
-        colors={[...ALTSTREAM_GRADIENTS.ambientCanvas.colors]}
-        start={{
-          x: ALTSTREAM_GRADIENTS.ambientCanvas.start.x,
-          y: ALTSTREAM_GRADIENTS.ambientCanvas.start.y,
-        }}
-        end={{
-          x: ALTSTREAM_GRADIENTS.ambientCanvas.end.x,
-          y: ALTSTREAM_GRADIENTS.ambientCanvas.end.y,
-        }}
-        style={StyleSheet.absoluteFill}
-      />
+      <AmbientCanvas variant="mint" />
       <StatusBar style="dark" />
 
       {/* Top Selection Header Toolbar */}
@@ -658,11 +657,24 @@ const Library = () => {
                 paddingLeft: isTV ? 12 : 6,
                 paddingRight: isTV ? 48 : 6,
               }}>
-              <AppText
-                role="headlineLargeEmphasized"
-                className="text-m3-on-background">
-                Library
-              </AppText>
+              <View style={{flexDirection: 'row', alignItems: 'center', gap: 10}}>
+                <View
+                  style={{
+                    width: 6,
+                    height: 26,
+                    borderRadius: 3,
+                    backgroundColor:
+                      activeSegment === 'history'
+                        ? ALTSTREAM_COLORS.accents.sky
+                        : ALTSTREAM_COLORS.accents.emerald,
+                  }}
+                />
+                <AppText
+                  role="headlineLargeEmphasized"
+                  style={{color: ALTSTREAM_COLORS.text.primary, fontWeight: '800'}}>
+                  {activeSegment === 'history' ? 'History' : 'Library'}
+                </AppText>
+              </View>
               <View
                 style={{alignItems: 'center', flexDirection: 'row', gap: 8}}>
                 {isTV ? (
@@ -791,11 +803,112 @@ const Library = () => {
                 ) : null}
               </View>
             </View>
-            {renderChips()}
+            {!isTV && (
+              <View style={{marginBottom: 12}}>
+                <LibrarySegmentedTabs
+                  activeTab={activeSegment}
+                  onSelectTab={tab => {
+                    if (tab === 'downloads') {
+                      (navigation.getParent() as any)?.navigate('DownloadsStack');
+                      return;
+                    }
+                    setActiveSegment(tab);
+                  }}
+                />
+              </View>
+            )}
+            {activeSegment === 'watchlist' ? renderChips() : null}
           </>
         ) : null}
 
-        {visibleItems.length > 0 ? (isTV ? (
+        {activeSegment === 'history' && !isTV ? (
+          historyItems.length > 0 ? (
+            <FlatList
+              style={{flex: 1, minHeight: 0}}
+              key={`library-history-cols-${numColumns}`}
+              data={historyItems}
+              keyExtractor={item => item.id}
+              numColumns={numColumns}
+              columnWrapperStyle={
+                numColumns > 1
+                  ? {gap: itemSpacing, justifyContent: 'flex-start'}
+                  : undefined
+              }
+              contentContainerStyle={{
+                paddingTop: 4,
+                paddingBottom: 56 + floatingTabBarInset,
+              }}
+              showsVerticalScrollIndicator={false}
+              renderItem={({item}) => (
+                <MediaPosterCard
+                  title={item.title}
+                  subtitle={item.episodeTitle || 'Watched'}
+                  poster={item.poster || item.background}
+                  cornerTag={
+                    item.duration > 0
+                      ? `${Math.min(100, Math.round((item.position / item.duration) * 100))}%`
+                      : undefined
+                  }
+                  width={itemWidth}
+                  borderRadius={18}
+                  onPress={() =>
+                    navigation.navigate('Info', {
+                      link: item.link,
+                      provider: item.provider,
+                      poster: item.poster || item.background,
+                    })
+                  }
+                />
+              )}
+            />
+          ) : (
+            <View className="flex-1 items-center justify-center px-6 py-16">
+              <GlassCard
+                tone="sky"
+                shadowTone="sky"
+                radius={28}
+                padding={26}
+                style={{alignItems: 'center', width: '100%', maxWidth: 360}}>
+                <View
+                  style={{
+                    width: 68,
+                    height: 68,
+                    borderRadius: 34,
+                    backgroundColor: ALTSTREAM_COLORS.accents.skySoft,
+                    borderWidth: 1,
+                    borderColor: 'rgba(14, 165, 233, 0.35)',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                  }}>
+                  <MaterialCommunityIcons
+                    name="history"
+                    size={34}
+                    color={ALTSTREAM_COLORS.accents.skyDeep}
+                  />
+                </View>
+                <AppText
+                  role="titleMediumEmphasized"
+                  style={{
+                    color: ALTSTREAM_COLORS.text.primary,
+                    fontWeight: '800',
+                    marginTop: 14,
+                    textAlign: 'center',
+                  }}>
+                  No watch history yet
+                </AppText>
+                <AppText
+                  role="bodyMedium"
+                  style={{
+                    color: ALTSTREAM_COLORS.text.secondary,
+                    marginTop: 6,
+                    textAlign: 'center',
+                  }}>
+                  Titles you watch will show up here for instant resume.
+                </AppText>
+              </GlassCard>
+            </View>
+          )
+        ) : visibleItems.length > 0 ? (isTV ? (
           <ScrollView style={{flex: 1}} showsVerticalScrollIndicator={false}
             contentContainerStyle={{paddingTop: isSelectionMode ? 14 : 0, paddingBottom: isSelectionMode ? 120 : 50}}>
             <View style={{flexDirection: 'row', flexWrap: 'wrap', gap: itemSpacing}}>
@@ -830,8 +943,13 @@ const Library = () => {
             showsVerticalScrollIndicator={false}
           />
         )) : (
-          <View className="flex-1">
-            <View className="items-center justify-center mt-16 mb-12 px-6">
+          <View className="flex-1 items-center justify-center px-6 py-12">
+            <GlassCard
+              tone="mint"
+              shadowTone="emerald"
+              radius={28}
+              padding={26}
+              style={{alignItems: 'center', width: '100%', maxWidth: 360}}>
               {activeCollection ? (
                 <LibraryIcon
                   icon={activeCollection.icon}
@@ -840,26 +958,39 @@ const Library = () => {
                   tile
                 />
               ) : (
-                <MaterialCommunityIcons
-                  name="bookmark-off-outline"
-                  size={72}
-                  color={colors.onSurfaceVariant}
-                />
+                <View
+                  style={{
+                    width: 68,
+                    height: 68,
+                    borderRadius: 34,
+                    backgroundColor: ALTSTREAM_COLORS.accents.emeraldSoft,
+                    borderWidth: 1,
+                    borderColor: 'rgba(16, 185, 129, 0.35)',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                  }}>
+                  <MaterialCommunityIcons
+                    name="bookmark-multiple-outline"
+                    size={34}
+                    color={ALTSTREAM_COLORS.accents.emeraldDeep}
+                  />
+                </View>
               )}
               <AppText
-                role="titleMedium"
+                role="titleMediumEmphasized"
                 className="mt-4 text-center"
-                style={{color: colors.onSurface}}>
+                style={{color: ALTSTREAM_COLORS.text.primary, fontWeight: '800'}}>
                 {activeCollection
                   ? `${activeCollection.name} is empty`
-                  : 'Your library is empty'}
+                  : 'Your watchlist is empty'}
               </AppText>
               <AppText
                 role="bodyMedium"
-                className="mt-2 text-center text-m3-on-surface-variant">
-                Use Save on a title to add it here.
+                className="mt-2 text-center"
+                style={{color: ALTSTREAM_COLORS.text.secondary}}>
+                Tap Save on any movie or series to organize it here.
               </AppText>
-            </View>
+            </GlassCard>
           </View>
         )}
       </View>

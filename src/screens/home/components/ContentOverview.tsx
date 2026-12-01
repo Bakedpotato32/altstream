@@ -64,7 +64,12 @@ interface ContentOverviewProps {
 }
 
 import {TVFocusable} from '../../../components/tv';
-import {ALTSTREAM_BORDERS, ALTSTREAM_COLORS, ALTSTREAM_GLASS} from '../../../components/ui/altstreamTheme';
+import {
+  ALTSTREAM_BORDERS,
+  ALTSTREAM_COLORS,
+  ALTSTREAM_GLASS,
+  ALTSTREAM_SHADOWS,
+} from '../../../components/ui/altstreamTheme';
 import BouncyPressable from '../../../components/ui/BouncyPressable';
 
 const HeaderIconButton = ({
@@ -137,11 +142,17 @@ const InfoAction = ({
   label,
   onPress,
   focusRef,
+  active = false,
+  accentColor = ALTSTREAM_COLORS.accents.sky,
+  accentSoft = ALTSTREAM_COLORS.accents.skySoft,
 }: {
   icon: React.ComponentProps<typeof MaterialCommunityIcons>['name'];
   label: string;
   onPress: () => void;
   focusRef?: React.RefObject<View | null>;
+  active?: boolean;
+  accentColor?: string;
+  accentSoft?: string;
 }) => {
   const colors = useM3Colors();
 
@@ -151,27 +162,39 @@ const InfoAction = ({
         accessibilityRole="button"
         accessibilityLabel={label}
         onPress={onPress}
+        hapticPreset="lightTap"
         pressScale={0.94}
         containerStyle={{flex: 1}}
         style={{
           alignItems: 'center',
-          backgroundColor: ALTSTREAM_GLASS.surface,
-          borderColor: ALTSTREAM_BORDERS.innerWhite,
+          backgroundColor: active ? accentSoft : ALTSTREAM_GLASS.surfaceElevated,
+          borderColor: active ? accentColor : ALTSTREAM_BORDERS.hairlineWhite,
           borderRadius: 18,
           borderWidth: 1,
           justifyContent: 'center',
-          marginHorizontal: 3,
-          minHeight: 74,
-          paddingHorizontal: 4,
+          minHeight: 68,
+          paddingHorizontal: 6,
           paddingVertical: 10,
+          ...ALTSTREAM_SHADOWS.soft,
         }}>
-        <MaterialCommunityIcons name={icon} size={26} color={colors.primary} />
+        <View
+          style={{
+            width: 34,
+            height: 34,
+            borderRadius: 17,
+            backgroundColor: active ? 'rgba(255, 255, 255, 0.92)' : accentSoft,
+            alignItems: 'center',
+            justifyContent: 'center',
+          }}>
+          <MaterialCommunityIcons name={icon} size={20} color={accentColor} />
+        </View>
         <AppText
           role="labelMediumEmphasized"
-          numberOfLines={2}
+          numberOfLines={1}
           style={{
-            color: colors.onSurfaceVariant,
-            marginTop: 7,
+            color: active ? ALTSTREAM_COLORS.text.primary : ALTSTREAM_COLORS.text.secondary,
+            fontWeight: active ? '800' : '600',
+            marginTop: 6,
             textAlign: 'center',
           }}>
           {label}
@@ -301,9 +324,15 @@ const ContentOverview = ({
           width: '100%',
         }}>
         <LinearGradient
-          colors={['rgba(248, 250, 252, 0.08)', 'rgba(248, 250, 252, 0.32)', colors.background]}
-          locations={[0, 0.58, 1]}
+          colors={[
+            'rgba(15, 23, 42, 0.14)',
+            'rgba(248, 250, 252, 0.24)',
+            'rgba(248, 250, 252, 0.92)',
+          ]}
+          locations={[0, 0.55, 1]}
           style={{
+            borderBottomLeftRadius: isTV ? 0 : 28,
+            borderBottomRightRadius: isTV ? 0 : 28,
             height: 340,
             left: 0,
             position: 'absolute',
@@ -328,9 +357,12 @@ const ContentOverview = ({
               style={{
                 width: artworkSize.width,
                 height: artworkSize.height,
-                borderRadius: 12,
+                borderRadius: 18,
+                borderWidth: 1.5,
+                borderColor: 'rgba(255, 255, 255, 0.92)',
                 elevation: 12,
                 overflow: 'hidden',
+                ...ALTSTREAM_SHADOWS.sky,
               }}>
               <Image
                 source={{uri: headerPoster}}
@@ -365,7 +397,7 @@ const ContentOverview = ({
         </View>
       </View>
 
-      <View style={{backgroundColor: colors.background, paddingHorizontal: 20}}>
+      <View style={{backgroundColor: 'transparent', paddingHorizontal: 20}}>
         <View
           style={{
             alignItems: 'flex-end',
@@ -396,18 +428,30 @@ const ContentOverview = ({
           {normalizedRating ? (
             <View
               style={{
-                alignItems: 'baseline',
+                alignItems: 'center',
                 flexDirection: 'row',
-                paddingBottom: 4,
+                gap: 5,
+                backgroundColor: ALTSTREAM_COLORS.accents.amberSoft,
+                borderColor: 'rgba(245, 158, 11, 0.36)',
+                borderWidth: 1,
+                borderRadius: 999,
+                paddingHorizontal: 11,
+                paddingVertical: 6,
+                marginBottom: 4,
               }}>
+              <MaterialCommunityIcons
+                name="star"
+                size={16}
+                color={ALTSTREAM_COLORS.accents.amber}
+              />
               <AppText
-                role="headlineMediumEmphasized"
-                style={{color: colors.onBackground}}>
+                role="titleMediumEmphasized"
+                style={{color: ALTSTREAM_COLORS.accents.amberDeep, fontWeight: '800'}}>
                 {normalizedRating}
               </AppText>
               <AppText
-                role="titleMediumEmphasized"
-                style={{color: colors.onSurfaceVariant}}>
+                role="labelSmall"
+                style={{color: ALTSTREAM_COLORS.accents.amberDeep, opacity: 0.78, fontWeight: '700'}}>
                 /10
               </AppText>
             </View>
@@ -422,8 +466,8 @@ const ContentOverview = ({
               gap: 7,
               marginTop: 16,
             }}>
-            {metadata.map(item => (
-              <CompactChip key={item} label={item} />
+            {metadata.map((item, idx) => (
+              <CompactChip key={item} label={item} index={idx} />
             ))}
           </View>
         ) : null}
@@ -464,44 +508,77 @@ const ContentOverview = ({
           />
         )}
 
-        <View
-          style={{
-            flexDirection: 'row',
-            marginHorizontal: -4,
-            marginTop: 18,
-          }}>
-          {onFollowShow ? (
+        <View style={{gap: 10, marginTop: 18}}>
+          <View
+            style={{
+              flexDirection: 'row',
+              gap: 10,
+              padding: isTV ? 0 : 8,
+              borderRadius: isTV ? 0 : 24,
+              backgroundColor: isTV ? 'transparent' : 'rgba(255, 255, 255, 0.74)',
+              borderWidth: isTV ? 0 : 1,
+              borderColor: isTV ? 'transparent' : ALTSTREAM_BORDERS.hairlineWhite,
+              ...(isTV ? {} : ALTSTREAM_SHADOWS.soft),
+            }}>
+            {onFollowShow ? (
+              <InfoAction
+                icon={isFollowing ? 'bell-ring' : 'bell-plus-outline'}
+                label={isFollowing ? 'Following' : 'Follow'}
+                active={isFollowing}
+                accentColor={ALTSTREAM_COLORS.accents.coral}
+                accentSoft={ALTSTREAM_COLORS.accents.coralSoft}
+                onPress={onFollowShow}
+              />
+            ) : null}
+            {onOpenWeb ? (
+              <InfoAction
+                icon="web"
+                label="Web"
+                accentColor={ALTSTREAM_COLORS.accents.sky}
+                accentSoft={ALTSTREAM_COLORS.accents.skySoft}
+                onPress={onOpenWeb}
+              />
+            ) : null}
             <InfoAction
-              icon={isFollowing ? 'bell-ring' : 'bell-plus-outline'}
-              label={isFollowing ? 'Following' : 'Follow'}
-              onPress={onFollowShow}
+              icon={inLibrary ? 'bookmark-check' : 'bookmark-plus-outline'}
+              label={inLibrary ? 'Saved' : 'Save'}
+              active={inLibrary}
+              accentColor={ALTSTREAM_COLORS.accents.emerald}
+              accentSoft={ALTSTREAM_COLORS.accents.emeraldSoft}
+              onPress={onToggleLibrary}
             />
+          </View>
+          {(showSearchInline && onSearchTitle) || onOpenStory || trimmedTrailerUrl ? (
+            <View style={{flexDirection: 'row', gap: 10}}>
+              {showSearchInline && onSearchTitle ? (
+                <InfoAction
+                  icon="magnify"
+                  label="Search"
+                  accentColor={ALTSTREAM_COLORS.accents.cyan}
+                  accentSoft={ALTSTREAM_COLORS.accents.cyanSoft}
+                  onPress={onSearchTitle}
+                />
+              ) : null}
+              {onOpenStory ? (
+                <InfoAction
+                  icon="book-open-page-variant-outline"
+                  label="Explore"
+                  accentColor={ALTSTREAM_COLORS.accents.amber}
+                  accentSoft={ALTSTREAM_COLORS.accents.amberSoft}
+                  focusRef={exploreRef}
+                  onPress={onOpenStory}
+                />
+              ) : trimmedTrailerUrl ? (
+                <InfoAction
+                  icon="movie-play-outline"
+                  label="Trailer"
+                  accentColor={ALTSTREAM_COLORS.accents.amber}
+                  accentSoft={ALTSTREAM_COLORS.accents.amberSoft}
+                  onPress={() => Linking.openURL(trimmedTrailerUrl)}
+                />
+              ) : null}
+            </View>
           ) : null}
-          {showSearchInline && onSearchTitle ? (
-            <InfoAction icon="magnify" label="Search" onPress={onSearchTitle} />
-          ) : null}
-          {onOpenWeb ? (
-            <InfoAction icon="web" label="Web" onPress={onOpenWeb} />
-          ) : null}
-          {onOpenStory ? (
-            <InfoAction
-              icon="book-open-page-variant-outline"
-              label="Explore"
-              focusRef={exploreRef}
-              onPress={onOpenStory}
-            />
-          ) : trimmedTrailerUrl ? (
-            <InfoAction
-              icon="movie-play-outline"
-              label="Trailer"
-              onPress={() => Linking.openURL(trimmedTrailerUrl)}
-            />
-          ) : null}
-          <InfoAction
-            icon={inLibrary ? 'bookmark-check' : 'bookmark-plus-outline'}
-            label={inLibrary ? 'Saved' : 'Save'}
-            onPress={onToggleLibrary}
-          />
         </View>
       </View>
     </View>

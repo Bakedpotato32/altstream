@@ -3,6 +3,7 @@ import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import Slider from '../components/Slider';
 import useTitlePreviewStore from '../lib/zustand/titlePreviewStore';
 import ScreenSafeArea from '../components/ui/ScreenSafeArea';
+import {AmbientCanvas} from '../components/ui';
 import React, {useEffect, useState, useRef, useCallback, useMemo} from 'react';
 import {NativeStackScreenProps} from '@react-navigation/native-stack';
 import {SearchStackParamList} from '../App';
@@ -238,7 +239,8 @@ const SearchResults = ({route, navigation}: Props): React.ReactElement => {
   const emptyCount = emptyResults.length + failed.length;
 
   return (
-    <ScreenSafeArea className="h-full w-full bg-m3-background">
+    <ScreenSafeArea style={{flex: 1, backgroundColor: '#F8FAFC'}}>
+      <AmbientCanvas variant="warm" />
       <ScrollView scrollEnabled={!holdPreviewActive} showsVerticalScrollIndicator={false}>
         <View className="mt-6 px-4 flex flex-row items-center gap-x-3">
           {isTV ? (

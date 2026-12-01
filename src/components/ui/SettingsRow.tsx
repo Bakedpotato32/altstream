@@ -7,6 +7,39 @@ import {isTV} from '../../lib/tv';
 import {TVFocusable} from '../tv';
 import AppText from './Text';
 import {rippleColor} from './rippleColor';
+import {ALTSTREAM_COLORS} from './altstreamTheme';
+
+const SETTINGS_ACCENTS = [
+  {color: ALTSTREAM_COLORS.accents.skyDeep, bg: ALTSTREAM_COLORS.accents.skySoft},
+  {color: ALTSTREAM_COLORS.accents.emeraldDeep, bg: ALTSTREAM_COLORS.accents.emeraldSoft},
+  {color: ALTSTREAM_COLORS.accents.amberDeep, bg: ALTSTREAM_COLORS.accents.amberSoft},
+  {color: ALTSTREAM_COLORS.accents.coralDeep, bg: ALTSTREAM_COLORS.accents.coralSoft},
+  {color: ALTSTREAM_COLORS.accents.cyanDeep, bg: ALTSTREAM_COLORS.accents.cyanSoft},
+] as const;
+
+function resolveSettingsIconAccent(icon?: string, title?: string) {
+  const key = `${icon ?? ''} ${title ?? ''}`.toLowerCase();
+  if (/palette|appearance|theme|color|display|home/.test(key)) {
+    return SETTINGS_ACCENTS[0]; // Sky Blue
+  }
+  if (/play|video|player|gesture|seek|subtitle|caption|tune/.test(key)) {
+    return SETTINGS_ACCENTS[1]; // Emerald
+  }
+  if (/download|storage|database|backup|sync|folder|sd/.test(key)) {
+    return SETTINGS_ACCENTS[2]; // Golden Orange
+  }
+  if (/bell|update|history|puzzle|extension|provider|clear|delete|warning/.test(key)) {
+    return SETTINGS_ACCENTS[3]; // Coral Red
+  }
+  if (/dns|web|wifi|network|info|about|proxy|server/.test(key)) {
+    return SETTINGS_ACCENTS[4]; // Cyan
+  }
+  let hash = 0;
+  for (let i = 0; i < key.length; i += 1) {
+    hash = (hash * 31 + key.charCodeAt(i)) >>> 0;
+  }
+  return SETTINGS_ACCENTS[hash % SETTINGS_ACCENTS.length];
+}
 
 import useTVNavigationStore from '../../lib/zustand/tvNavigationStore';
 import {useSafeIsNavFocused} from '../../lib/tv/useTVNavFocusMemory';
@@ -42,54 +75,59 @@ const SettingsRowContent = ({
   isFocused,
   showChevron,
   colors,
-}: SettingsRowContentProps) => (
-  <SettingsSearchAnchor label={title}>
-    <View
-      className="min-h-16 flex-row items-center px-4 py-3"
-      style={{
-        backgroundColor: isFocused
-          ? colors.surfaceContainerHighest
-          : 'transparent',
-        borderRadius: isFocused ? 12 : 0,
-        borderBottomColor: divider ? colors.outlineVariant : 'transparent',
-        borderBottomWidth: divider ? 1 : 0,
-      }}>
-      {icon ? (
-        <View
-          className="mr-4 h-10 w-10 items-center justify-center rounded-full"
-          style={{backgroundColor: colors.secondaryContainer}}>
-          <MaterialCommunityIcons
-            name={icon}
-            size={21}
-            color={colors.onSecondaryContainer}
-            pointerEvents="none"
-          />
-        </View>
-      ) : null}
-      <View className="mr-3 flex-1">
-        <AppText role="bodyLarge" className="text-m3-on-surface">
-          {title}
-        </AppText>
-        {description ? (
-          <AppText
-            role="bodySmall"
-            className="mt-1 text-m3-on-surface-variant">
-            {description}
-          </AppText>
+}: SettingsRowContentProps) => {
+  const iconAccent = resolveSettingsIconAccent(icon, title);
+  return (
+    <SettingsSearchAnchor label={title}>
+      <View
+        className="min-h-16 flex-row items-center px-4 py-3"
+        style={{
+          backgroundColor: isFocused
+            ? colors.surfaceContainerHighest
+            : 'transparent',
+          borderRadius: isFocused ? 12 : 0,
+          borderBottomColor: divider ? 'rgba(15, 23, 42, 0.08)' : 'transparent',
+          borderBottomWidth: divider ? 1 : 0,
+        }}>
+        {icon ? (
+          <View
+            className="mr-4 h-10 w-10 items-center justify-center rounded-full"
+            style={{backgroundColor: iconAccent.bg}}>
+            <MaterialCommunityIcons
+              name={icon}
+              size={21}
+              color={iconAccent.color}
+              pointerEvents="none"
+            />
+          </View>
         ) : null}
+        <View className="mr-3 flex-1">
+          <AppText
+            role="bodyLarge"
+            style={{color: ALTSTREAM_COLORS.text.primary, fontWeight: '600'}}>
+            {title}
+          </AppText>
+          {description ? (
+            <AppText
+              role="bodySmall"
+              style={{color: ALTSTREAM_COLORS.text.secondary, marginTop: 2}}>
+              {description}
+            </AppText>
+          ) : null}
+        </View>
+        {trailing ??
+          (showChevron ? (
+            <MaterialCommunityIcons
+              name="chevron-right"
+              size={22}
+              color={ALTSTREAM_COLORS.text.muted}
+              pointerEvents="none"
+            />
+          ) : null)}
       </View>
-      {trailing ??
-        (showChevron ? (
-          <MaterialCommunityIcons
-            name="chevron-right"
-            size={22}
-            color={colors.onSurfaceVariant}
-            pointerEvents="none"
-          />
-        ) : null)}
-    </View>
-  </SettingsSearchAnchor>
-);
+    </SettingsSearchAnchor>
+  );
+};
 
 const TVSettingsRow = React.forwardRef<View, SettingsRowProps>(({
   title,

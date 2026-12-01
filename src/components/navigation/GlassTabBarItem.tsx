@@ -11,10 +11,10 @@ import {GLASS_BAR_PADDING} from './FloatingTabBarInsetContext';
 
 export const TAB_ACCENT_COLORS: Record<AnimatedTabIconName, string> = {
   home: ALTSTREAM_COLORS.accents.sky,
-  search: ALTSTREAM_COLORS.accents.cyan,
+  search: ALTSTREAM_COLORS.accents.coral,
   watchlist: ALTSTREAM_COLORS.accents.emerald,
   download: ALTSTREAM_COLORS.accents.amber,
-  settings: ALTSTREAM_COLORS.accents.coral,
+  settings: ALTSTREAM_COLORS.accents.cyan,
 };
 
 export interface GlassTabItem {

@@ -1,33 +1,25 @@
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
+import React, {useEffect, useMemo, useState} from 'react';
 import {
-  DropdownMenuItem,
-  HorizontalDivider,
-  ExposedDropdownMenu,
-  ExposedDropdownMenuBox,
-  Host,
-  RNHostView,
-  Shape,
-  Text,
-  TextField,
-} from '@expo/ui/jetpack-compose';
-import {clip, fillMaxWidth, menuAnchor, padding, Shapes} from '@expo/ui/jetpack-compose/modifiers';
-import React, {useCallback, useEffect, useRef, useState} from 'react';
-import {
-  BackHandler,
   Modal,
   Pressable,
   ScrollView,
   StyleSheet,
-  Text as RNText,
+  Text,
   View,
-  ViewStyle,
+  type ViewStyle,
 } from 'react-native';
-import {useM3Colors, useM3HostTheme} from '../../theme/M3PaletteContext';
-import {LEGACY_TERTIARY_BACKGROUND} from '../../theme/seeds';
-import {ALTSTREAM_BORDERS, ALTSTREAM_COLORS, ALTSTREAM_GLASS, ALTSTREAM_SHADOWS} from './altstreamTheme';
+import LinearGradient from 'react-native-linear-gradient';
 import {isTV} from '../../lib/tv';
-import {TVFocusable, TVFocusGuide} from '../tv';
 import {useTVFocusBorderColor} from '../../lib/tv/useTVFocusBorderColor';
+import {TVFocusable, TVFocusGuide} from '../tv';
+import {
+  ALTSTREAM_BORDERS,
+  ALTSTREAM_COLORS,
+  ALTSTREAM_GLASS,
+  ALTSTREAM_SHADOWS,
+} from './altstreamTheme';
+import {BouncyPressable} from './BouncyPressable';
 
 interface DropdownFieldProps<T> {
   options: readonly T[];
@@ -41,7 +33,7 @@ interface DropdownFieldProps<T> {
   disabled?: boolean;
 }
 
-function resolveSelection<T>(
+function resolveSelected<T>(
   options: readonly T[],
   value: T | undefined,
   getKey: (option: T) => string,
@@ -51,7 +43,176 @@ function resolveSelection<T>(
   const selectedKey = value ? getKey(value) : undefined;
   const selectedOption = options.find(option => getKey(option) === selectedKey);
   const selectedLabel = selectedOption ? getLabel(selectedOption) : placeholder;
-  return {selectedKey, selectedLabel};
+  return {selectedKey, selectedOption, selectedLabel};
+}
+
+interface PickerModalProps<T> {
+  visible: boolean;
+  onClose: () => void;
+  options: readonly T[];
+  selectedKey: string | undefined;
+  getKey: (option: T) => string;
+  getLabel: (option: T) => string;
+  onChange: (option: T) => void;
+  modalTitle: string;
+  showFullOptionLabels: boolean;
+  tvMode: boolean;
+}
+
+function DropdownPickerModal<T>({
+  visible,
+  onClose,
+  options,
+  selectedKey,
+  getKey,
+  getLabel,
+  onChange,
+  modalTitle,
+  showFullOptionLabels,
+  tvMode,
+}: PickerModalProps<T>) {
+  const focusBorderColor = useTVFocusBorderColor();
+
+  return (
+    <Modal
+      visible={visible}
+      transparent
+      animationType="fade"
+      onRequestClose={onClose}>
+      <View style={styles.modalBackdrop}>
+        <Pressable style={StyleSheet.absoluteFill} onPress={onClose} />
+        <TVFocusGuide autoFocus style={styles.modalCardWrap}>
+          <LinearGradient
+            colors={['rgba(255, 255, 255, 0.96)', 'rgba(240, 249, 255, 0.92)']}
+            start={{x: 0, y: 0}}
+            end={{x: 1, y: 1}}
+            style={styles.modalCard}>
+            <View style={styles.modalHeader}>
+              <View style={styles.modalTitleRow}>
+                <View style={styles.modalAccentDot} />
+                <Text style={styles.modalTitle} numberOfLines={1}>
+                  {modalTitle}
+                </Text>
+              </View>
+              {tvMode ? (
+                <TVFocusable
+                  onPress={onClose}
+                  style={styles.modalCloseBtn}
+                  focusedStyle={{
+                    borderColor: focusBorderColor,
+                    borderWidth: 2,
+                    backgroundColor: ALTSTREAM_COLORS.accents.skySoft,
+                  }}>
+                  <MaterialCommunityIcons
+                    name="close"
+                    size={20}
+                    color={ALTSTREAM_COLORS.text.primary}
+                  />
+                </TVFocusable>
+              ) : (
+                <BouncyPressable
+                  onPress={onClose}
+                  hapticPreset="lightTap"
+                  style={styles.modalCloseBtn}>
+                  <MaterialCommunityIcons
+                    name="close"
+                    size={18}
+                    color={ALTSTREAM_COLORS.text.primary}
+                  />
+                </BouncyPressable>
+              )}
+            </View>
+
+            <ScrollView
+              showsVerticalScrollIndicator={false}
+              contentContainerStyle={styles.optionsList}>
+              {options.map(option => {
+                const key = getKey(option);
+                const selected = key === selectedKey;
+                const handleSelect = () => {
+                  onChange(option);
+                  onClose();
+                };
+
+                if (tvMode) {
+                  return (
+                    <TVFocusable
+                      key={key}
+                      hasTVPreferredFocus={selected}
+                      onPress={handleSelect}
+                      focusedStyle={{
+                        borderColor: focusBorderColor,
+                        borderWidth: 2,
+                        backgroundColor: ALTSTREAM_COLORS.accents.skySoft,
+                      }}
+                      style={[
+                        styles.optionRow,
+                        selected && styles.optionRowSelected,
+                      ]}>
+                      <OptionContent
+                        label={getLabel(option)}
+                        selected={selected}
+                        showFullOptionLabels={showFullOptionLabels}
+                      />
+                    </TVFocusable>
+                  );
+                }
+
+                return (
+                  <BouncyPressable
+                    key={key}
+                    onPress={handleSelect}
+                    hapticPreset="softSelect"
+                    style={[
+                      styles.optionRow,
+                      selected && styles.optionRowSelected,
+                    ]}>
+                    <OptionContent
+                      label={getLabel(option)}
+                      selected={selected}
+                      showFullOptionLabels={showFullOptionLabels}
+                    />
+                  </BouncyPressable>
+                );
+              })}
+            </ScrollView>
+          </LinearGradient>
+        </TVFocusGuide>
+      </View>
+    </Modal>
+  );
+}
+
+function OptionContent({
+  label,
+  selected,
+  showFullOptionLabels,
+}: {
+  label: string;
+  selected: boolean;
+  showFullOptionLabels: boolean;
+}) {
+  return (
+    <View style={styles.optionContent}>
+      <Text
+        numberOfLines={showFullOptionLabels ? undefined : 2}
+        style={[
+          styles.optionLabel,
+          selected && styles.optionLabelSelected,
+        ]}>
+        {label}
+      </Text>
+      {selected ? (
+        <View style={styles.checkBadge}>
+          <MaterialCommunityIcons
+            name="check"
+            size={15}
+            color={ALTSTREAM_COLORS.accents.skyDeep}
+          />
+        </View>
+      ) : null}
+    </View>
+  );
 }
 
 const TVDropdownField = <T,>({
@@ -65,216 +226,57 @@ const TVDropdownField = <T,>({
   style,
   disabled = false,
 }: DropdownFieldProps<T>) => {
-  const colors = useM3Colors();
-  const tvFocusBorder = useTVFocusBorderColor();
+  const focusBorderColor = useTVFocusBorderColor();
   const [expanded, setExpanded] = useState(false);
-  const {selectedKey, selectedLabel} = resolveSelection(
-    options,
-    value,
-    getKey,
-    getLabel,
-    placeholder,
+
+  const {selectedKey, selectedLabel} = useMemo(
+    () => resolveSelected(options, value, getKey, getLabel, placeholder),
+    [options, value, getKey, getLabel, placeholder],
   );
 
-  useEffect(() => {
-    if (!expanded) return;
-    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
-      setExpanded(false);
-      return true;
-    });
-    return () => sub.remove();
-  }, [expanded]);
-
-  const dialogTitle =
-    placeholder && placeholder !== 'Select' ? placeholder : 'Select Season';
+  const modalTitle =
+    placeholder && placeholder !== 'Select' ? placeholder : 'Select Option';
 
   return (
-    <View style={[{width: '100%', minHeight: 56}, style]}>
+    <View style={style}>
       <TVFocusable
         onPress={() => !disabled && setExpanded(true)}
         disabled={disabled}
-        borderRadius={16}
-        focusScale={1.03}
-        focusBorderColor={tvFocusBorder}
-        style={{
-          backgroundColor: LEGACY_TERTIARY_BACKGROUND,
-          borderRadius: 16,
-          paddingHorizontal: 16,
-          paddingVertical: 14,
-          flexDirection: 'row',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          borderWidth: 1,
-          borderColor: colors.outlineVariant,
-          opacity: disabled ? 0.45 : 1,
-        }}>
-        <RNText
-          numberOfLines={1}
-          style={{
-            fontSize: 14,
-            color: colors.onSurface,
-            fontWeight: value ? '600' : '400',
-            flex: 1,
-            marginRight: 8,
-          }}>
+        focusedStyle={{
+          borderColor: focusBorderColor,
+          borderWidth: 2,
+          backgroundColor: ALTSTREAM_COLORS.accents.skySoft,
+        }}
+        style={[styles.triggerBase, disabled && styles.triggerDisabled]}>
+        <Text
+          numberOfLines={showFullOptionLabels ? undefined : 1}
+          style={[
+            styles.triggerText,
+            !value && styles.triggerPlaceholder,
+          ]}>
           {selectedLabel}
-        </RNText>
-        <MaterialCommunityIcons
-          name={expanded ? 'menu-up' : 'menu-down'}
-          size={24}
-          color={colors.primary}
-        />
+        </Text>
+        <View style={styles.chevronBadge}>
+          <MaterialCommunityIcons
+            name={expanded ? 'chevron-up' : 'chevron-down'}
+            size={18}
+            color={ALTSTREAM_COLORS.accents.skyDeep}
+          />
+        </View>
       </TVFocusable>
 
-      <Modal
+      <DropdownPickerModal
         visible={expanded}
-        transparent
-        animationType="fade"
-        onRequestClose={() => setExpanded(false)}>
-        <View
-          style={{
-            flex: 1,
-            backgroundColor: 'rgba(15, 23, 42, 0.36)',
-            justifyContent: 'center',
-            alignItems: 'center',
-            padding: 24,
-          }}>
-          <Pressable
-            style={StyleSheet.absoluteFill}
-            onPress={() => setExpanded(false)}
-          />
-          <TVFocusGuide autoFocus={true} trapFocusRight={true}>
-            <View
-              style={{
-                width: '90%',
-                maxWidth: 480,
-                maxHeight: '80%',
-                backgroundColor: ALTSTREAM_GLASS.surfaceElevated,
-                borderRadius: 20,
-                padding: 20,
-                borderWidth: 1,
-                borderColor: ALTSTREAM_BORDERS.hairlineWhite,
-                ...ALTSTREAM_SHADOWS.sky,
-                zIndex: 10,
-                overflow: 'hidden',
-              }}>
-              <View
-                style={{
-                  flexDirection: 'row',
-                  alignItems: 'center',
-                  justifyContent: 'space-between',
-                  marginBottom: 16,
-                  paddingHorizontal: 4,
-                }}>
-                <RNText
-                  style={{
-                    fontSize: 18,
-                    fontWeight: '700',
-                    color: ALTSTREAM_COLORS.text.primary,
-                  }}>
-                  {dialogTitle}
-                </RNText>
-                <TVFocusable
-                  accessibilityRole="button"
-                  accessibilityLabel="Close"
-                  borderRadius={18}
-                  focusScale={1}
-                  focusBorderColor={tvFocusBorder}
-                  onPress={() => setExpanded(false)}
-                  style={{
-                    padding: 6,
-                    borderRadius: 18,
-                    backgroundColor: ALTSTREAM_COLORS.accents.skySoft,
-                  }}>
-                  <MaterialCommunityIcons
-                    name="close"
-                    size={22}
-                    color={ALTSTREAM_COLORS.text.primary}
-                  />
-                </TVFocusable>
-              </View>
-
-              <ScrollView
-                focusable={false}
-                accessible={false}
-                showsVerticalScrollIndicator={false}
-                contentContainerStyle={{
-                  paddingHorizontal: 4,
-                  paddingVertical: 4,
-                }}>
-                {options.map(option => {
-                  const key = getKey(option);
-                  const selected = key === selectedKey;
-                  return (
-                    <TVFocusable
-                      key={key}
-                      onPress={() => {
-                        onChange(option);
-                        setExpanded(false);
-                      }}
-                      hasTVPreferredFocus={selected}
-                      borderRadius={12}
-                      focusScale={1}
-                      focusBorderColor={tvFocusBorder}
-                      focusedStyle={{
-                        backgroundColor: ALTSTREAM_COLORS.accents.skySoft,
-                      }}
-                      style={{
-                        paddingVertical: 14,
-                        paddingHorizontal: 16,
-                        borderRadius: 12,
-                        marginBottom: 8,
-                        backgroundColor: selected
-                          ? ALTSTREAM_COLORS.accents.skySoft
-                          : ALTSTREAM_GLASS.surface,
-                        borderWidth: 1,
-                        borderColor: selected
-                          ? colors.primary
-                          : ALTSTREAM_BORDERS.subtleSlate,
-                      }}>
-                      {({focused}) => (
-                        <View
-                          style={{
-                            flexDirection: 'row',
-                            alignItems: 'center',
-                            justifyContent: 'space-between',
-                            width: '100%',
-                          }}>
-                          <RNText
-                            numberOfLines={
-                              showFullOptionLabels ? undefined : 2
-                            }
-                            style={{
-                              fontSize: 16,
-                              fontWeight:
-                                focused || selected ? '700' : '500',
-                              color: ALTSTREAM_COLORS.text.primary,
-                              flex: 1,
-                              marginRight: 8,
-                            }}>
-                            {getLabel(option)}
-                          </RNText>
-                          {selected && (
-                            <MaterialCommunityIcons
-                              name="check-circle"
-                              size={22}
-                              color={
-                                focused
-                                  ? tvFocusBorder
-                                  : colors.primary
-                              }
-                            />
-                          )}
-                        </View>
-                      )}
-                    </TVFocusable>
-                  );
-                })}
-              </ScrollView>
-            </View>
-          </TVFocusGuide>
-        </View>
-      </Modal>
+        onClose={() => setExpanded(false)}
+        options={options}
+        selectedKey={selectedKey}
+        getKey={getKey}
+        getLabel={getLabel}
+        onChange={onChange}
+        modalTitle={modalTitle}
+        showFullOptionLabels={showFullOptionLabels}
+        tvMode
+      />
     </View>
   );
 };
@@ -290,234 +292,208 @@ const MobileDropdownField = <T,>({
   style,
   disabled = false,
 }: DropdownFieldProps<T>) => {
-  const colors = useM3Colors();
-  const hostTheme = useM3HostTheme();
-  const [composeActive, setComposeActive] = useState(false);
   const [expanded, setExpanded] = useState(false);
-  const pendingOpenRef = useRef(false);
-  const openRafRef = useRef<number | null>(null);
-  const {selectedKey, selectedLabel} = resolveSelection(
-    options,
-    value,
-    getKey,
-    getLabel,
-    placeholder,
-  );
 
-  useEffect(() => {
-    return () => {
-      if (openRafRef.current !== null) {
-        cancelAnimationFrame(openRafRef.current);
-        openRafRef.current = null;
-      }
-    };
-  }, []);
+  const {selectedKey, selectedLabel} = useMemo(
+    () => resolveSelected(options, value, getKey, getLabel, placeholder),
+    [options, value, getKey, getLabel, placeholder],
+  );
 
   useEffect(() => {
     if (disabled) {
-      pendingOpenRef.current = false;
       setExpanded(false);
-      setComposeActive(false);
     }
   }, [disabled]);
 
-  useEffect(() => {
-    if (!composeActive || expanded) return;
-    const timer = setTimeout(() => {
-      if (pendingOpenRef.current) {
-        pendingOpenRef.current = false;
-        setExpanded(true);
-      }
-    }, 80);
-    return () => clearTimeout(timer);
-  }, [composeActive, expanded]);
-
-  const handleHostLayoutContent = useCallback(
-    (event: {nativeEvent: {width: number; height: number}}) => {
-      if (
-        pendingOpenRef.current &&
-        event.nativeEvent.width > 0 &&
-        event.nativeEvent.height > 0
-      ) {
-        pendingOpenRef.current = false;
-        if (openRafRef.current !== null) {
-          cancelAnimationFrame(openRafRef.current);
-        }
-        openRafRef.current = requestAnimationFrame(() => {
-          openRafRef.current = null;
-          setExpanded(true);
-        });
-      }
-    },
-    [],
-  );
-
-  const closeComposeMenu = useCallback(() => {
-    pendingOpenRef.current = false;
-    setExpanded(false);
-    setComposeActive(false);
-  }, []);
-
-  if (!composeActive) {
-    return (
-      <View style={[{width: '100%', minHeight: 56}, style]}>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={selectedLabel}
-          accessibilityState={{disabled, expanded: false}}
-          disabled={disabled}
-          onPress={() => {
-            if (disabled) return;
-            pendingOpenRef.current = true;
-            setComposeActive(true);
-          }}
-          style={{
-            width: '100%',
-            minHeight: 56,
-            backgroundColor: LEGACY_TERTIARY_BACKGROUND,
-            borderRadius: 16,
-            borderWidth: 1,
-            borderColor: colors.outlineVariant,
-            paddingHorizontal: 16,
-            flexDirection: 'row',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            opacity: disabled ? 0.45 : 1,
-          }}>
-          <RNText
-            numberOfLines={1}
-            ellipsizeMode="tail"
-            style={{
-              flex: 1,
-              fontSize: 14,
-              color: colors.onSurface,
-              marginRight: 8,
-            }}>
-            {selectedLabel}
-          </RNText>
-          <MaterialCommunityIcons
-            name="menu-down"
-            size={22}
-            color={colors.primary}
-          />
-        </Pressable>
-      </View>
-    );
-  }
+  const modalTitle =
+    placeholder && placeholder !== 'Select' ? placeholder : 'Select Option';
 
   return (
-    <View style={[{width: '100%', minHeight: 56}, style]}>
-      <Host
-        matchContents={{vertical: true}}
-        onLayoutContent={handleHostLayoutContent}
-        style={{width: '100%', minHeight: 56, opacity: disabled ? 0.45 : 1}}
-        pointerEvents={disabled ? 'none' : 'auto'}
-        {...hostTheme}>
-        <ExposedDropdownMenuBox
-          expanded={disabled ? false : expanded}
-          onExpandedChange={next => {
-            if (disabled) return;
-            if (next) {
-              setExpanded(true);
-            } else {
-              closeComposeMenu();
-            }
-          }}>
-          <TextField
-            readOnly
-            singleLine
-            modifiers={[menuAnchor(), fillMaxWidth()]}
-            shape={Shape.RoundedCorner({
-              cornerRadii: {
-                topStart: 16,
-                topEnd: 16,
-                bottomStart: 16,
-                bottomEnd: 16,
-              },
-            })}
-            textStyle={{fontSize: 14, color: colors.onSurface}}
-            colors={{
-              focusedContainerColor: LEGACY_TERTIARY_BACKGROUND,
-              unfocusedContainerColor: LEGACY_TERTIARY_BACKGROUND,
-              focusedTextColor: colors.onSurface,
-              unfocusedTextColor: colors.onSurface,
-              focusedIndicatorColor: colors.primary,
-              unfocusedIndicatorColor: colors.outlineVariant,
-              focusedPlaceholderColor: colors.onSurface,
-              unfocusedPlaceholderColor: colors.onSurface,
-            }}>
-            <TextField.Placeholder>
-              <Text
-                color={colors.onSurface}
-                maxLines={1}
-                overflow="ellipsis"
-                softWrap={false}>
-                {selectedLabel}
-              </Text>
-            </TextField.Placeholder>
-            <TextField.TrailingIcon>
-              <RNHostView matchContents>
-                <View
-                  style={{
-                    alignItems: 'center',
-                    height: 24,
-                    justifyContent: 'center',
-                    width: 24,
-                  }}>
-                  <MaterialCommunityIcons
-                    name={expanded ? 'menu-up' : 'menu-down'}
-                    size={22}
-                    color={colors.primary}
-                  />
-                </View>
-              </RNHostView>
-            </TextField.TrailingIcon>
-          </TextField>
-          <ExposedDropdownMenu
-            expanded={expanded}
-            containerColor={LEGACY_TERTIARY_BACKGROUND}
-            modifiers={[clip(Shapes.RoundedCorner(16))]}
-            onDismissRequest={closeComposeMenu}>
-            {options.map((option, index) => {
-              const key = getKey(option);
-              const selected = key === selectedKey;
-              return (
-                <React.Fragment key={key}>
-                  {index > 0 && (
-                    <HorizontalDivider
-                      thickness={StyleSheet.hairlineWidth}
-                      color={colors.outlineVariant}
-                    />
-                  )}
-                  <DropdownMenuItem
-                    elementColors={{
-                      textColor: selected ? colors.primary : colors.onSurface,
-                    }}
-                    onClick={() => {
-                      onChange(option);
-                      closeComposeMenu();
-                    }}>
-                    <DropdownMenuItem.Text>
-                      <Text
-                        color={selected ? colors.primary : colors.onSurface}
-                        modifiers={[padding(0, 10, 0, 10)]}
-                        maxLines={showFullOptionLabels ? undefined : 2}
-                        overflow={showFullOptionLabels ? undefined : 'ellipsis'}
-                        softWrap={showFullOptionLabels}
-                        style={{fontWeight: selected ? '700' : '400'}}>
-                        {getLabel(option)}
-                      </Text>
-                    </DropdownMenuItem.Text>
-                  </DropdownMenuItem>
-                </React.Fragment>
-              );
-            })}
-          </ExposedDropdownMenu>
-        </ExposedDropdownMenuBox>
-      </Host>
+    <View style={style}>
+      <BouncyPressable
+        onPress={() => {
+          if (!disabled) {
+            setExpanded(true);
+          }
+        }}
+        disabled={disabled}
+        hapticPreset="lightTap"
+        style={[styles.triggerBase, disabled && styles.triggerDisabled]}>
+        <LinearGradient
+          colors={['rgba(255, 255, 255, 0.92)', 'rgba(240, 249, 255, 0.82)']}
+          start={{x: 0, y: 0}}
+          end={{x: 1, y: 1}}
+          style={StyleSheet.absoluteFill}
+        />
+        <Text
+          numberOfLines={showFullOptionLabels ? undefined : 1}
+          style={[
+            styles.triggerText,
+            !value && styles.triggerPlaceholder,
+          ]}>
+          {selectedLabel}
+        </Text>
+        <View style={styles.chevronBadge}>
+          <MaterialCommunityIcons
+            name={expanded ? 'chevron-up' : 'chevron-down'}
+            size={18}
+            color={ALTSTREAM_COLORS.accents.skyDeep}
+          />
+        </View>
+      </BouncyPressable>
+
+      <DropdownPickerModal
+        visible={expanded}
+        onClose={() => setExpanded(false)}
+        options={options}
+        selectedKey={selectedKey}
+        getKey={getKey}
+        getLabel={getLabel}
+        onChange={onChange}
+        modalTitle={modalTitle}
+        showFullOptionLabels={showFullOptionLabels}
+        tvMode={false}
+      />
     </View>
   );
 };
+
+const styles = StyleSheet.create({
+  triggerBase: {
+    minHeight: 48,
+    backgroundColor: ALTSTREAM_GLASS.surfaceElevated,
+    borderRadius: 16,
+    paddingHorizontal: 14,
+    paddingVertical: 11,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    borderWidth: 1,
+    borderColor: ALTSTREAM_BORDERS.hairlineWhite,
+    overflow: 'hidden',
+    ...ALTSTREAM_SHADOWS.soft,
+  },
+  triggerDisabled: {
+    opacity: 0.45,
+  },
+  triggerText: {
+    fontSize: 14,
+    color: ALTSTREAM_COLORS.text.primary,
+    fontWeight: '700',
+    flex: 1,
+    marginRight: 10,
+  },
+  triggerPlaceholder: {
+    color: ALTSTREAM_COLORS.text.secondary,
+    fontWeight: '500',
+  },
+  chevronBadge: {
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+    backgroundColor: ALTSTREAM_COLORS.accents.skySoft,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  modalBackdrop: {
+    flex: 1,
+    backgroundColor: 'rgba(15, 23, 42, 0.34)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: 24,
+  },
+  modalCardWrap: {
+    width: '92%',
+    maxWidth: 460,
+    maxHeight: '78%',
+  },
+  modalCard: {
+    borderRadius: 24,
+    padding: 18,
+    borderWidth: 1,
+    borderColor: ALTSTREAM_BORDERS.hairlineWhite,
+    overflow: 'hidden',
+    ...ALTSTREAM_SHADOWS.sky,
+  },
+  modalHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 14,
+    paddingHorizontal: 4,
+  },
+  modalTitleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    flex: 1,
+    marginRight: 10,
+  },
+  modalAccentDot: {
+    width: 9,
+    height: 9,
+    borderRadius: 5,
+    backgroundColor: ALTSTREAM_COLORS.accents.sky,
+  },
+  modalTitle: {
+    fontSize: 17,
+    fontWeight: '800',
+    color: ALTSTREAM_COLORS.text.primary,
+    flex: 1,
+  },
+  modalCloseBtn: {
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    backgroundColor: ALTSTREAM_COLORS.accents.skySoft,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  optionsList: {
+    paddingHorizontal: 2,
+    paddingVertical: 2,
+    gap: 8,
+  },
+  optionRow: {
+    paddingVertical: 13,
+    paddingHorizontal: 14,
+    borderRadius: 14,
+    backgroundColor: 'rgba(248, 250, 252, 0.9)',
+    borderWidth: 1,
+    borderColor: ALTSTREAM_BORDERS.subtleSlate,
+  },
+  optionRowSelected: {
+    backgroundColor: ALTSTREAM_COLORS.accents.skySoft,
+    borderColor: 'rgba(14, 165, 233, 0.38)',
+  },
+  optionContent: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    width: '100%',
+  },
+  optionLabel: {
+    fontSize: 15,
+    fontWeight: '600',
+    color: ALTSTREAM_COLORS.text.primary,
+    flex: 1,
+    marginRight: 10,
+  },
+  optionLabelSelected: {
+    fontWeight: '800',
+    color: ALTSTREAM_COLORS.accents.skyDeep,
+  },
+  checkBadge: {
+    width: 26,
+    height: 26,
+    borderRadius: 13,
+    backgroundColor: 'rgba(255, 255, 255, 0.92)',
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 1,
+    borderColor: 'rgba(14, 165, 233, 0.25)',
+  },
+});
 
 const DropdownField = <T,>(props: DropdownFieldProps<T>) =>
   isTV ? <TVDropdownField {...props} /> : <MobileDropdownField {...props} />;

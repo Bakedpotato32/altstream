@@ -31,6 +31,47 @@ import {TVFocusable, TVFocusGuide} from './tv';
 import {useTVFocusBorderColor} from '../lib/tv/useTVFocusBorderColor';
 
 import AppText from './ui/Text';
+import {
+  ALTSTREAM_BORDERS,
+  ALTSTREAM_COLORS,
+  ALTSTREAM_GLASS,
+  ALTSTREAM_SHADOWS,
+  BouncyPressable,
+} from './ui';
+
+function getCategoryAccent(categoryTitle: string): {
+  color: string;
+  tint: string;
+  border: string;
+} {
+  const normalized = categoryTitle.toLowerCase();
+  if (/trend|hot|popular|featured|top|new|latest/.test(normalized)) {
+    return {
+      color: ALTSTREAM_COLORS.accents.coral,
+      tint: ALTSTREAM_COLORS.accents.coralSoft,
+      border: 'rgba(244, 63, 94, 0.28)',
+    };
+  }
+  if (/movie|film|cinema|action|sci|horror|thriller/.test(normalized)) {
+    return {
+      color: ALTSTREAM_COLORS.accents.sky,
+      tint: ALTSTREAM_COLORS.accents.skySoft,
+      border: 'rgba(14, 165, 233, 0.28)',
+    };
+  }
+  if (/series|show|tv|anime|episode|drama|season/.test(normalized)) {
+    return {
+      color: ALTSTREAM_COLORS.accents.emerald,
+      tint: ALTSTREAM_COLORS.accents.emeraldSoft,
+      border: 'rgba(16, 185, 129, 0.28)',
+    };
+  }
+  return {
+    color: ALTSTREAM_COLORS.accents.amber,
+    tint: ALTSTREAM_COLORS.accents.amberSoft,
+    border: 'rgba(245, 158, 11, 0.28)',
+  };
+}
 import {beginUIInteraction, endUIInteraction} from '../lib/performance/idleWork';
 
 const SKELETON_CARD_SPAN = 136;
@@ -145,6 +186,7 @@ const Slider = ({
     enableHoldPreview ? (state?.holdPreviewEnabled ?? true) : false,
   );
   const colors = useM3Colors();
+  const categoryAccent = useMemo(() => getCategoryAccent(title), [title]);
   const focusBorderColor = useTVFocusBorderColor();
   const navigation =
     useNavigation<NativeStackNavigationProp<HomeStackParamList>>();
@@ -279,58 +321,108 @@ const Slider = ({
           justifyContent: 'space-between',
           paddingHorizontal: 20,
         }}>
-        <AppText
-          role="titleLargeEmphasized"
-          style={{
-            color: colors.onBackground,
-            flex: 1,
-            marginRight: 12,
-            minWidth: 0,
-          }}
-          numberOfLines={1}>
-          {title}
-        </AppText>
-        {filter !== 'recent' && (
-          <TVFocusable
-            accessibilityRole="button"
-            accessibilityLabel={`See all ${title}`}
-            onPress={handleMorePress}
-            borderRadius={18}
-            focusScale={1.1}
-            focusBorderColor={focusBorderColor}
+        <View style={{flexDirection: 'row', alignItems: 'center', flex: 1, marginRight: 12, gap: 9, minWidth: 0}}>
+          <View
             style={{
-              alignItems: 'center',
-              backgroundColor: colors.surfaceContainerHigh,
-              borderRadius: 18,
-              flexShrink: 0,
-              justifyContent: 'center',
-              minHeight: 36,
-              // The chevron glyph has ~6dp of empty space on its right, so
-              // less right padding makes both sides look even.
-              paddingLeft: 14,
-              paddingRight: 8,
-            }}>
-            <View
+              width: 5,
+              height: 20,
+              borderRadius: 3,
+              backgroundColor: categoryAccent.color,
+            }}
+          />
+          <AppText
+            role="titleLargeEmphasized"
+            style={{
+              color: ALTSTREAM_COLORS.text.primary,
+              fontWeight: '800',
+              flex: 1,
+              minWidth: 0,
+            }}
+            numberOfLines={1}>
+            {title}
+          </AppText>
+        </View>
+        {filter !== 'recent' && (
+          isTV ? (
+            <TVFocusable
+              accessibilityRole="button"
+              accessibilityLabel={'See all ' + title}
+              onPress={handleMorePress}
+              borderRadius={18}
+              focusScale={1.1}
+              focusBorderColor={focusBorderColor}
               style={{
-                alignItems: 'center',
-                flexDirection: 'row',
-                flexWrap: 'nowrap',
-                height: 24,
+                backgroundColor: categoryAccent.tint,
+                borderRadius: 18,
+                borderWidth: 1,
+                borderColor: categoryAccent.border,
+                flexShrink: 0,
                 justifyContent: 'center',
+                minHeight: 36,
+                paddingLeft: 14,
+                paddingRight: 8,
               }}>
-              <AppText
-                role="labelLargeEmphasized"
-                numberOfLines={1}
-                style={{color: colors.primary, marginRight: 2}}>
-                See all
-              </AppText>
-              <MaterialCommunityIcons
-                name="chevron-right"
-                color={colors.primary}
-                size={18}
-              />
-            </View>
-          </TVFocusable>
+              <View
+                style={{
+                  alignItems: 'center',
+                  flexDirection: 'row',
+                  flexWrap: 'nowrap',
+                  height: 24,
+                  justifyContent: 'center',
+                }}>
+                <AppText
+                  role="labelLargeEmphasized"
+                  numberOfLines={1}
+                  style={{color: categoryAccent.color, marginRight: 2, fontWeight: '700'}}>
+                  See all
+                </AppText>
+                <MaterialCommunityIcons
+                  name="chevron-right"
+                  color={categoryAccent.color}
+                  size={20}
+                />
+              </View>
+            </TVFocusable>
+          ) : (
+            <BouncyPressable
+              accessibilityRole="button"
+              accessibilityLabel={'See all ' + title}
+              onPress={handleMorePress}
+              hapticPreset="lightTap"
+              style={{
+                backgroundColor: ALTSTREAM_GLASS.surfaceElevated,
+                borderRadius: 18,
+                borderWidth: 1,
+                borderColor: categoryAccent.border,
+                flexShrink: 0,
+                justifyContent: 'center',
+                minHeight: 34,
+                paddingLeft: 13,
+                paddingRight: 8,
+                ...ALTSTREAM_SHADOWS.soft,
+              }}>
+              <View
+                style={{
+                  alignItems: 'center',
+                  flexDirection: 'row',
+                  flexWrap: 'nowrap',
+                  height: 22,
+                  justifyContent: 'center',
+                }}>
+                <AppText
+                  role="labelLargeEmphasized"
+                  numberOfLines={1}
+                  style={{color: categoryAccent.color, marginRight: 2, fontWeight: '700'}}>
+                  See all
+                </AppText>
+                <MaterialCommunityIcons
+                  name="chevron-right"
+                  color={categoryAccent.color}
+                  size={18}
+                />
+              </View>
+            </BouncyPressable>
+          )
         )}
       </View>
       {deferPosts ? (

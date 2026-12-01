@@ -1,6 +1,11 @@
 export * from './altstreamTheme';
 export * from './haptics';
 export {
+  AmbientCanvas,
+  type AmbientCanvasProps,
+  type AmbientCanvasVariant,
+} from './AmbientCanvas';
+export {
   GlassSurface,
   GlassCard,
   type GlassSurfaceProps,

@@ -28,6 +28,10 @@ import useDownloadsStore from '../../lib/zustand/downloadsStore';
 import {isSafeExternalUrl} from '../../lib/sandbox/urlGuard';
 import Button from '../../components/ui/Button';
 import AppText from '../../components/ui/Text';
+import {
+  ALTSTREAM_COLORS,
+  AmbientCanvas,
+} from '../../components/ui';
 import {QueryErrorBoundary} from '../../components/ErrorBoundary';
 import SeasonList from '../../components/SeasonList';
 import ScreenOverlayHost from '../../components/ScreenOverlayHost';
@@ -423,12 +427,16 @@ export default function Info({route, navigation}: Props): React.JSX.Element {
   return (
     <QueryErrorBoundary>
       <M3PaletteContext.Provider value={detailColors}>
-        <View style={{backgroundColor: detailColors.background, flex: 1}}>
+        <View style={{backgroundColor: ALTSTREAM_COLORS.canvas.alabaster, flex: 1}}>
+          <AmbientCanvas />
           <View
             pointerEvents="none"
             style={{
+              borderBottomLeftRadius: isTV ? 0 : 28,
+              borderBottomRightRadius: isTV ? 0 : 28,
               height: 340,
               left: 0,
+              overflow: 'hidden',
               position: 'absolute',
               right: 0,
               top: 0,
@@ -499,7 +507,7 @@ export default function Info({route, navigation}: Props): React.JSX.Element {
                 />
                 <View
                   style={{
-                    backgroundColor: detailColors.background,
+                    backgroundColor: 'transparent',
                     paddingHorizontal: 18,
                     paddingTop: 24,
                   }}>
@@ -536,7 +544,7 @@ export default function Info({route, navigation}: Props): React.JSX.Element {
             ListFooterComponent={
               <View
                 style={{
-                  backgroundColor: detailColors.background,
+                  backgroundColor: 'transparent',
                   height: 110 + floatingTabBarInset,
                 }}
               />

@@ -7,6 +7,14 @@ import Button from '../ui/Button';
 import {isTV} from '../../lib/tv/constants';
 import {useTVFocusBorderColor} from '../../lib/tv/useTVFocusBorderColor';
 import {useFloatingTabBarInset} from '../navigation/FloatingTabBarInsetContext';
+import {ALTSTREAM_BORDERS, ALTSTREAM_COLORS, ALTSTREAM_GLASS, ALTSTREAM_SHADOWS, BouncyPressable} from '../ui';
+
+const CHIP_TONES = [
+  {bg: ALTSTREAM_COLORS.accents.skySoft, border: 'rgba(14, 165, 233, 0.30)', text: ALTSTREAM_COLORS.accents.skyDeep},
+  {bg: ALTSTREAM_COLORS.accents.coralSoft, border: 'rgba(244, 63, 94, 0.30)', text: ALTSTREAM_COLORS.accents.coralDeep},
+  {bg: ALTSTREAM_COLORS.accents.emeraldSoft, border: 'rgba(16, 185, 129, 0.30)', text: ALTSTREAM_COLORS.accents.emeraldDeep},
+  {bg: ALTSTREAM_COLORS.accents.amberSoft, border: 'rgba(245, 158, 11, 0.30)', text: ALTSTREAM_COLORS.accents.amberDeep},
+] as const;
 
 interface SearchHistoryProps {
   history: string[];
@@ -306,18 +314,62 @@ const SearchHistory: React.FC<SearchHistoryProps> = ({
           ref={scrollViewRef}
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
-          contentContainerStyle={{paddingBottom: 20 + floatingTabBarInset}}>
-          {visibleHistory.map((item, index) => (
-            <HistoryRow
-              key={`history-${item}`}
-              search={item}
-              index={index}
-              onPress={handleSelect}
-              onRemove={handleRemove}
-              onItemFocus={handleItemFocus}
-              focusBorderColor={focusBorderColor}
-            />
-          ))}
+          contentContainerStyle={{
+            paddingBottom: 24 + floatingTabBarInset,
+            paddingTop: 4,
+          }}>
+          <View style={{flexDirection: 'row', flexWrap: 'wrap', gap: 10}}>
+            {visibleHistory.map((item, index) => {
+              const tone = CHIP_TONES[index % CHIP_TONES.length];
+              return (
+                <BouncyPressable
+                  key={`chip-${item}`}
+                  onPress={() => handleSelect(item)}
+                  hapticPreset="lightTap"
+                  accessibilityRole="button"
+                  accessibilityLabel={`Search for ${item}`}
+                  style={{
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    gap: 8,
+                    backgroundColor: tone.bg,
+                    borderColor: tone.border,
+                    borderWidth: 1,
+                    borderRadius: 999,
+                    paddingLeft: 14,
+                    paddingRight: 8,
+                    paddingVertical: 8,
+                    ...ALTSTREAM_SHADOWS.soft,
+                  }}>
+                  <MaterialCommunityIcons name="history" size={15} color={tone.text} />
+                  <AppText
+                    role="labelLarge"
+                    numberOfLines={1}
+                    style={{color: ALTSTREAM_COLORS.text.primary, fontWeight: '700', maxWidth: 190}}>
+                    {item}
+                  </AppText>
+                  <Pressable
+                    onPress={e => {
+                      e.stopPropagation();
+                      handleRemove(item);
+                    }}
+                    hitSlop={8}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Remove ${item} from history`}
+                    style={{
+                      width: 22,
+                      height: 22,
+                      borderRadius: 11,
+                      backgroundColor: 'rgba(255, 255, 255, 0.85)',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                    }}>
+                    <MaterialCommunityIcons name="close" size={13} color={tone.text} />
+                  </Pressable>
+                </BouncyPressable>
+              );
+            })}
+          </View>
         </ScrollView>
       )}
     </View>

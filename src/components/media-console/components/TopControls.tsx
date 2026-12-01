@@ -13,6 +13,7 @@ import {Back} from './Back';
 import {NullControl} from './NullControl';
 // import {styles} from './styles';
 import type {VideoAnimations} from '../types';
+import {ALTSTREAM_BORDERS, ALTSTREAM_COLORS} from '../../ui/altstreamTheme';
 import {Title} from './Title';
 
 interface TopControlProps {
@@ -61,6 +62,7 @@ export const TopControls = memo(
         showControls={showControls}
         onBack={onBack}
         resetControlTimeout={resetControlTimeout}
+        iconColor={ALTSTREAM_COLORS.text.primary}
       />
     );
 
@@ -75,7 +77,10 @@ export const TopControls = memo(
       />
     );
 
-    const titleBackground = controlAppearance?.titleBackground;
+    const pillOpacity =
+      controlAppearance?.backgroundOpacity && controlAppearance.backgroundOpacity > 0
+        ? Math.max(0.84, controlAppearance.backgroundOpacity)
+        : 0.88;
     return (
       <AnimatedView
         pointerEvents={showControls ? 'box-none' : 'none'}
@@ -83,14 +88,23 @@ export const TopControls = memo(
         <SafeAreaView onLayout={onLayout} style={_styles.topControlGroup}>
           <View style={[_styles.sideControl, {marginRight: Math.max(0, headerRightInset - 48)}]}>
             <View collapsable={false} testID="player-title-background" style={[
-              {flexDirection: 'row', alignItems: 'flex-start', flexShrink: 1, maxWidth: '100%'},
-              titleBackground && {
-                borderRadius: 28 * controlScale, overflow: 'hidden', paddingLeft: 12 * controlScale, paddingRight: 28 * controlScale,
-                backgroundColor: `rgba(0,0,0,${controlAppearance.backgroundOpacity})`,
+              {
+                flexDirection: 'row',
+                alignItems: 'center',
+                flexShrink: 1,
+                maxWidth: '100%',
+                borderRadius: 24 * controlScale,
+                overflow: 'hidden',
+                paddingLeft: 8 * controlScale,
+                paddingRight: 20 * controlScale,
+                paddingVertical: 2 * controlScale,
+                backgroundColor: `rgba(255, 255, 255, ${pillOpacity})`,
+                borderWidth: 1,
+                borderColor: ALTSTREAM_BORDERS.hairlineWhite,
               },
             ]}>
               {backControl}
-              <Title {...title} status={headerStatus} scale={controlScale} />
+              <Title {...title} status={headerStatus} scale={controlScale} lightGlass />
             </View>
           </View>
           <View style={_styles.pullRight}>{volumeControl}</View>

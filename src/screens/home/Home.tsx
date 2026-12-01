@@ -7,7 +7,16 @@ import {
 } from '../../lib/performance/idleWork';
 import {RefreshControl, ScrollView, StyleSheet, View, Modal, Pressable} from 'react-native';
 import LinearGradient from 'react-native-linear-gradient';
-import {ALTSTREAM_COLORS, ALTSTREAM_GRADIENTS} from '../../components/ui/altstreamTheme';
+import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
+import {useSafeAreaInsets} from 'react-native-safe-area-context';
+import {
+  ALTSTREAM_COLORS,
+  ALTSTREAM_GRADIENTS,
+  ALTSTREAM_SHADOWS,
+  AmbientCanvas,
+  BouncyPressable,
+  GlassSurface,
+} from '../../components/ui';
 import {FlashList} from '@shopify/flash-list';
 import Slider from '../../components/Slider';
 import {useBrowsingProvider, useVisibleInstalledProviders} from '../../lib/hooks/useVisibleProviders';
@@ -66,7 +75,9 @@ const HOME_DRAW_DISTANCE = isTV ? 800 : 250;
 const Home = ({}: Props) => {
   const holdPreviewActive = useTitlePreviewStore(state => state.activePreview?.dismissOnRelease === true);
   const colors = useM3Colors();
+  const insets = useSafeAreaInsets();
   const floatingTabBarInset = useFloatingTabBarInset();
+  const [searchRequestKey, setSearchRequestKey] = useState(0);
   const isFocused = useIsFocused();
   const [statusBarScrimVisible, setStatusBarScrimVisible] = useState(false);
   const [isDrawerOpen, setIsDrawerOpen] = useState(false);
@@ -302,14 +313,8 @@ const Home = ({}: Props) => {
   return (
     <QueryErrorBoundary>
       <View style={{flex: 1, backgroundColor: ALTSTREAM_COLORS.canvas.alabaster}}>
+        <AmbientCanvas />
         <StatusBarScrim visible={statusBarScrimVisible} />
-          <LinearGradient
-            pointerEvents="none"
-            colors={[...ALTSTREAM_GRADIENTS.ambientCanvas.colors]}
-            start={{x: ALTSTREAM_GRADIENTS.ambientCanvas.start.x, y: ALTSTREAM_GRADIENTS.ambientCanvas.start.y}}
-            end={{x: ALTSTREAM_GRADIENTS.ambientCanvas.end.x, y: ALTSTREAM_GRADIENTS.ambientCanvas.end.y}}
-            style={StyleSheet.absoluteFill}
-          />
           <Drawer
             open={!isTV && isDrawerOpen}
             onOpen={openDrawer}
@@ -352,7 +357,7 @@ const Home = ({}: Props) => {
               scrollEventThrottle={16}
               showsVerticalScrollIndicator={false}
               style={{backgroundColor: "transparent"}}
-              contentContainerStyle={{paddingBottom: isTV ? 120 : 32 + floatingTabBarInset}}
+              contentContainerStyle={{paddingBottom: isTV ? 120 : 48 + floatingTabBarInset}}
               refreshControl={
                 <RefreshControl
                   colors={[ALTSTREAM_COLORS.accents.sky, ALTSTREAM_COLORS.accents.emerald]}
@@ -365,10 +370,136 @@ const Home = ({}: Props) => {
               }
               ListHeaderComponent={
                 <>
+                  {!isTV && (
+                    <View
+                      style={{
+                        paddingHorizontal: 16,
+                        paddingTop: insets.top + 8,
+                        paddingBottom: 12,
+                      }}>
+                      <GlassSurface
+                        tone="elevated"
+                        radius={24}
+                        shadowTone="sky"
+                        contentStyle={{
+                          flexDirection: 'row',
+                          alignItems: 'center',
+                          justifyContent: 'space-between',
+                          paddingHorizontal: 14,
+                          paddingVertical: 10,
+                        }}>
+                        <View style={{flexDirection: 'row', alignItems: 'center', gap: 9}}>
+                          <LinearGradient
+                            colors={[...ALTSTREAM_GRADIENTS.ocean.colors]}
+                            start={{x: 0, y: 0}}
+                            end={{x: 1, y: 1}}
+                            style={{
+                              width: 32,
+                              height: 32,
+                              borderRadius: 11,
+                              alignItems: 'center',
+                              justifyContent: 'center',
+                            }}>
+                            <MaterialCommunityIcons name="play" size={18} color="#FFFFFF" />
+                          </LinearGradient>
+                          <View style={{flexDirection: 'row', alignItems: 'baseline'}}>
+                            <AppText
+                              role="titleMediumEmphasized"
+                              style={{
+                                color: ALTSTREAM_COLORS.text.primary,
+                                fontWeight: '800',
+                                letterSpacing: -0.3,
+                              }}>
+                              Alt
+                            </AppText>
+                            <AppText
+                              role="titleMediumEmphasized"
+                              style={{
+                                color: ALTSTREAM_COLORS.accents.sky,
+                                fontWeight: '800',
+                                letterSpacing: -0.3,
+                              }}>
+                              Stream
+                            </AppText>
+                          </View>
+                        </View>
+
+                        <View style={{flexDirection: 'row', alignItems: 'center', gap: 8}}>
+                          {!disableDrawer && (
+                            <BouncyPressable
+                              onPress={openDrawer}
+                              hapticPreset="lightTap"
+                              accessibilityRole="button"
+                              accessibilityLabel="Switch content provider"
+                              style={{
+                                flexDirection: 'row',
+                                alignItems: 'center',
+                                gap: 6,
+                                maxWidth: 148,
+                                paddingHorizontal: 12,
+                                paddingVertical: 7,
+                                borderRadius: 999,
+                                backgroundColor: 'rgba(14, 165, 233, 0.11)',
+                                borderWidth: 1,
+                                borderColor: 'rgba(14, 165, 233, 0.28)',
+                              }}>
+                              <View
+                                style={{
+                                  width: 8,
+                                  height: 8,
+                                  borderRadius: 4,
+                                  backgroundColor: ALTSTREAM_COLORS.accents.emerald,
+                                }}
+                              />
+                              <AppText
+                                role="labelMedium"
+                                numberOfLines={1}
+                                style={{
+                                  color: ALTSTREAM_COLORS.text.primary,
+                                  fontWeight: '700',
+                                  flexShrink: 1,
+                                }}>
+                                {provider?.display_name || 'Providers'}
+                              </AppText>
+                              <MaterialCommunityIcons
+                                name="chevron-down"
+                                size={16}
+                                color={ALTSTREAM_COLORS.accents.skyDeep}
+                              />
+                            </BouncyPressable>
+                          )}
+
+                          <BouncyPressable
+                            onPress={() => setSearchRequestKey(k => k + 1)}
+                            hapticPreset="lightTap"
+                            accessibilityRole="button"
+                            accessibilityLabel={'Search in ' + (provider?.display_name || 'provider')}
+                            style={{
+                              width: 38,
+                              height: 38,
+                              borderRadius: 19,
+                              alignItems: 'center',
+                              justifyContent: 'center',
+                              backgroundColor: 'rgba(255, 255, 255, 0.92)',
+                              borderWidth: 1,
+                              borderColor: 'rgba(14, 165, 233, 0.24)',
+                              ...ALTSTREAM_SHADOWS.soft,
+                            }}>
+                            <MaterialCommunityIcons
+                              name="magnify"
+                              size={20}
+                              color={ALTSTREAM_COLORS.accents.skyDeep}
+                            />
+                          </BouncyPressable>
+                        </View>
+                      </GlassSurface>
+                    </View>
+                  )}
                   <HeroOptimized
                     isDrawerOpen={isTV ? isDrawerOpen : drawerSceneActive}
                     isVisible={heroVisible}
                     onOpenDrawer={openDrawer}
+                    searchRequestKey={searchRequestKey}
                   />
                   {showContinueWatching && <ContinueWatching />}
                 </>

@@ -54,6 +54,12 @@ import {useM3Colors} from '../theme/M3PaletteContext';
 import MaterialDialogSurface from './ui/MaterialDialogSurface';
 import LoadingIndicator from './ui/LoadingIndicator';
 import {LEGACY_TERTIARY_BACKGROUND} from '../theme/seeds';
+import {
+  ALTSTREAM_BORDERS,
+  ALTSTREAM_COLORS,
+  ALTSTREAM_GLASS,
+  ALTSTREAM_SHADOWS,
+} from './ui/altstreamTheme';
 import Text from './ui/Text';
 import EpisodeRowContent from './EpisodeRowContent';
 import EpisodeDetailsDialog from './EpisodeDetailsDialog';
@@ -254,10 +260,11 @@ export const EpisodeCardRow: React.FC<EpisodeCardRowProps> = ({
         <View
           className="min-h-[76px] flex-row w-full items-center px-3 py-2"
           style={{
-            backgroundColor: LEGACY_TERTIARY_BACKGROUND,
-            borderRadius: 14,
+            backgroundColor: ALTSTREAM_GLASS.surfaceElevated,
+            borderRadius: 18,
             borderWidth: 1,
-            borderColor: 'rgba(15, 23, 42, 0.08)',
+            borderColor: ALTSTREAM_BORDERS.hairlineWhite,
+            ...ALTSTREAM_SHADOWS.soft,
           }}>
           <TouchableOpacity
             accessibilityRole="button"
@@ -283,7 +290,27 @@ export const EpisodeCardRow: React.FC<EpisodeCardRowProps> = ({
               onShowDetails={onShowDetails}
             />
           </TouchableOpacity>
-          {selectionMark ?? downloadComponent}
+          {selectionMark ?? (
+            <View style={{flexDirection: 'row', alignItems: 'center', gap: 6}}>
+              <TouchableOpacity
+                accessibilityRole="button"
+                accessibilityLabel={`Play ${displayTitle}`}
+                onPress={onPress}
+                style={{
+                  width: 34,
+                  height: 34,
+                  borderRadius: 17,
+                  backgroundColor: ALTSTREAM_COLORS.accents.skySoft,
+                  borderWidth: 1,
+                  borderColor: 'rgba(14, 165, 233, 0.28)',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                }}>
+                <Ionicons name="play" size={16} color={ALTSTREAM_COLORS.accents.skyDeep} />
+              </TouchableOpacity>
+              {downloadComponent}
+            </View>
+          )}
         </View>
       </View>
     );
@@ -324,10 +351,10 @@ export const EpisodeCardRow: React.FC<EpisodeCardRowProps> = ({
             alignItems: 'center',
             paddingHorizontal: 12,
             paddingVertical: 10,
-            backgroundColor: LEGACY_TERTIARY_BACKGROUND,
-            borderRadius: 14,
+            backgroundColor: ALTSTREAM_GLASS.surfaceElevated,
+            borderRadius: 18,
             borderWidth: 1,
-            borderColor: 'rgba(15, 23, 42, 0.08)',
+            borderColor: ALTSTREAM_BORDERS.hairlineWhite,
             gap: 12,
           }}
           focusedStyle={{
@@ -360,12 +387,12 @@ export const EpisodeCardRow: React.FC<EpisodeCardRowProps> = ({
               width: 48,
               height: 48,
               borderRadius: 24,
-              backgroundColor: LEGACY_TERTIARY_BACKGROUND,
+              backgroundColor: ALTSTREAM_GLASS.surfaceElevated,
               alignItems: 'center',
               justifyContent: 'center',
               marginLeft: 8,
               borderWidth: 1,
-              borderColor: 'rgba(15, 23, 42, 0.08)',
+              borderColor: ALTSTREAM_BORDERS.hairlineWhite,
             }}>
             <MaterialCommunityIcons
               name="information-outline"
@@ -413,10 +440,11 @@ const ServerRowItem = ({
         flexDirection: 'row',
         alignItems: 'center',
         padding: 12,
-        backgroundColor: tvFocused ? '#E0F2FE' : LEGACY_TERTIARY_BACKGROUND,
-        borderRadius: 14,
+        backgroundColor: tvFocused ? '#E0F2FE' : ALTSTREAM_GLASS.surfaceElevated,
+        borderRadius: 18,
         borderWidth: tvFocused ? 2.5 : 1,
-        borderColor: tvFocused ? focusBorderColor : 'rgba(15, 23, 42, 0.08)',
+        borderColor: tvFocused ? focusBorderColor : ALTSTREAM_BORDERS.hairlineWhite,
+        ...(!tvFocused ? ALTSTREAM_SHADOWS.soft : {}),
       }}
       onPress={onPress}>
       <View style={{flex: 1, minWidth: 0}}>

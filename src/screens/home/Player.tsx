@@ -1507,6 +1507,28 @@ const Player = ({route}: Props): React.JSX.Element => {
     setCurrentPlaybackTime(activeSkip.to);
   }, [activeSkip]);
 
+  const handleQuickIntroSkip = useCallback(
+    (seconds: number) => {
+      if (settingsStorage.isHapticFeedbackEnabled()) {
+        ReactNativeHapticFeedback.trigger('effectTick', {
+          enableVibrateFallback: true,
+          ignoreAndroidSystemSettings: false,
+        });
+      }
+      const current = videoPositionRef.current.position || 0;
+      const duration = videoPositionRef.current.duration || 0;
+      const target =
+        duration > 0
+          ? Math.min(Math.max(0, duration - 1), current + seconds)
+          : current + seconds;
+      playerRef.current?.seek(target);
+      playbackTimeRef.current = target;
+      setCurrentPlaybackTime(target);
+      setToast(`Skipped +${seconds}s`, 1500);
+    },
+    [setToast, videoPositionRef],
+  );
+
   const handleRemoteSkip = useCallback((seconds: number) => {
     if (settingsStorage.isHapticFeedbackEnabled()) {
       ReactNativeHapticFeedback.trigger('effectTick', {
@@ -3645,7 +3667,25 @@ const Player = ({route}: Props): React.JSX.Element => {
               <View className="mb-2">
                 <AnimatedHourglass sandColor={hourglassSandColor} />
               </View>
-              <Text className="text-white text-lg mt-4">Loading stream...</Text>
+              <View
+                style={{
+                  marginTop: 14,
+                  paddingHorizontal: 16,
+                  paddingVertical: 7,
+                  borderRadius: 999,
+                  backgroundColor: ALTSTREAM_GLASS.surfaceElevated,
+                  borderWidth: 1,
+                  borderColor: ALTSTREAM_BORDERS.hairlineWhite,
+                }}>
+                <Text
+                  style={{
+                    color: ALTSTREAM_COLORS.text.primary,
+                    fontSize: 14,
+                    fontWeight: '700',
+                  }}>
+                  Loading stream...
+                </Text>
+              </View>
             </Animated.View>
           </View>
         </TouchableNativeFeedback>
@@ -3832,17 +3872,34 @@ const Player = ({route}: Props): React.JSX.Element => {
             <AnimatedHourglass sandColor={hourglassSandColor} />
           </Animated.View>
           <TouchableOpacity
-            className="mt-6 flex-row items-center gap-2 px-4 py-2"
+            style={{
+              marginTop: 20,
+              flexDirection: 'row',
+              alignItems: 'center',
+              gap: 8,
+              paddingHorizontal: 16,
+              paddingVertical: 9,
+              borderRadius: 999,
+              backgroundColor: ALTSTREAM_GLASS.surfaceElevated,
+              borderWidth: 1,
+              borderColor: ALTSTREAM_BORDERS.hairlineWhite,
+            }}
             onPress={() => {
               setActiveTab('server');
               setShowSettings(true);
             }}>
             <MaterialIcons
               name={selectedPlayerQuality.icon}
-              size={24}
-              color="white"
+              size={20}
+              color={ALTSTREAM_COLORS.accents.skyDeep}
             />
-            <Text className="text-white text-sm capitalize opacity-80">
+            <Text
+              style={{
+                color: ALTSTREAM_COLORS.text.primary,
+                fontSize: 13,
+                fontWeight: '700',
+                textTransform: 'capitalize',
+              }}>
               {selectedStream?.server || 'Change server'}
             </Text>
           </TouchableOpacity>
@@ -4094,6 +4151,67 @@ const Player = ({route}: Props): React.JSX.Element => {
         <PlayerControlEditor layout={controlLayout} controls={editorControls} color={primary} hiddenControls={hiddenControls} appearance={controlStyle}
           onHaptic={handleControlHaptic}
           onClose={closeControlEditor} onSave={saveControlLayout} />
+      )}
+
+      {/* Quick Intro-Skip Pills (+45s, +60s, +85s) */}
+      {!isTV && processedStreamUrl && !isCasting && !streamLoading && !isPlayerLocked && !editingControls && (
+        <NativeAnimated.View
+          pointerEvents={showControls ? 'auto' : 'none'}
+          style={[
+            controlsOpacityStyle,
+            {
+              position: 'absolute',
+              bottom: actionBottom + (activeSkip ? 52 : 0),
+              right: 20,
+              flexDirection: 'row',
+              alignItems: 'center',
+              gap: 8,
+              zIndex: 64,
+            },
+          ]}>
+          {([
+            {seconds: 45, dot: ALTSTREAM_COLORS.accents.sky},
+            {seconds: 60, dot: ALTSTREAM_COLORS.accents.emerald},
+            {seconds: 85, dot: ALTSTREAM_COLORS.accents.amber},
+          ] as const).map(preset => (
+            <BouncyPressable
+              key={preset.seconds}
+              hapticPreset="lightTap"
+              accessibilityRole="button"
+              accessibilityLabel={`Skip ahead ${preset.seconds} seconds`}
+              onPress={() => handleQuickIntroSkip(preset.seconds)}
+              style={{
+                flexDirection: 'row',
+                alignItems: 'center',
+                gap: 6,
+                backgroundColor: ALTSTREAM_GLASS.surfaceElevated,
+                borderColor: ALTSTREAM_BORDERS.hairlineWhite,
+                borderWidth: 1,
+                borderRadius: 999,
+                paddingVertical: 7,
+                paddingHorizontal: 12,
+                ...ALTSTREAM_SHADOWS.soft,
+              }}>
+              <View
+                style={{
+                  width: 7,
+                  height: 7,
+                  borderRadius: 4,
+                  backgroundColor: preset.dot,
+                }}
+              />
+              <Text
+                style={{
+                  color: ALTSTREAM_COLORS.text.primary,
+                  fontSize: 12,
+                  fontWeight: '800',
+                  letterSpacing: 0.2,
+                }}>
+                +{preset.seconds}s
+              </Text>
+            </BouncyPressable>
+          ))}
+        </NativeAnimated.View>
       )}
 
       {/* Floating Skip Button (Intro/Outro/Recap) */}

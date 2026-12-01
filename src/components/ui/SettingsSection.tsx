@@ -3,6 +3,8 @@ import {View} from 'react-native';
 import Surface from './Surface';
 import AppText from './Text';
 import {isTV} from '../../lib/tv';
+import {ALTSTREAM_COLORS} from './altstreamTheme';
+import {GlassSurface} from './GlassSurface';
 
 interface SettingsSectionProps {
   title: string;
@@ -13,14 +15,24 @@ interface SettingsSectionProps {
 const SettingsSection = ({title, children, headerAction}: SettingsSectionProps) => (
   <View className="mb-6">
     <View className="mb-3 flex-row items-center justify-between">
-      <AppText role="labelLarge" className="text-m3-on-surface-variant">
+      <AppText
+        role="labelLarge"
+        style={{color: ALTSTREAM_COLORS.text.secondary, fontWeight: '700'}}>
         {title}
       </AppText>
       {headerAction}
     </View>
-    <Surface level="low" className={isTV ? undefined : 'overflow-hidden'}>
-      {children}
-    </Surface>
+    {isTV ? (
+      <Surface level="low">{children}</Surface>
+    ) : (
+      <GlassSurface
+        tone="elevated"
+        radius={22}
+        shadowTone="soft"
+        contentStyle={{overflow: 'hidden'}}>
+        {children}
+      </GlassSurface>
+    )}
   </View>
 );
 

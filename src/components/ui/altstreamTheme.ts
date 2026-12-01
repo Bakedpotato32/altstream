@@ -58,8 +58,18 @@ export const ALTSTREAM_GRADIENTS = {
     start: {x: 0, y: 0},
     end: {x: 1, y: 1},
   },
+  emeraldSky: {
+    colors: ['#10B981', '#0EA5E9'],
+    start: {x: 0, y: 0},
+    end: {x: 1, y: 0},
+  },
   sunset: {
     colors: ['#F43F5E', '#F59E0B'],
+    start: {x: 0, y: 0},
+    end: {x: 1, y: 1},
+  },
+  skyAmber: {
+    colors: ['#0EA5E9', '#F59E0B'],
     start: {x: 0, y: 0},
     end: {x: 1, y: 1},
   },
@@ -69,12 +79,12 @@ export const ALTSTREAM_GRADIENTS = {
     end: {x: 1, y: 1},
   },
   ambientCanvas: {
-    colors: ['#F0F9FF', '#F8FAFC', '#ECFDF5'],
+    colors: ['#E0F2FE', '#F8FAFC', '#D1FAE5', '#FEF3C7'],
     start: {x: 0, y: 0},
     end: {x: 1, y: 1},
   },
   ambientWarm: {
-    colors: ['#F0F9FF', '#F8FAFC', '#FFF7ED'],
+    colors: ['#F0F9FF', '#F8FAFC', '#FEF3C7'],
     start: {x: 0, y: 0},
     end: {x: 1, y: 1},
   },

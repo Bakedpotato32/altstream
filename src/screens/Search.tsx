@@ -1,9 +1,13 @@
-import {View, FlatList, Keyboard, StyleSheet} from 'react-native';
-import LinearGradient from 'react-native-linear-gradient';
+import {View, FlatList, Keyboard, useWindowDimensions} from 'react-native';
 import {StatusBar} from 'expo-status-bar';
-import {ALTSTREAM_COLORS, ALTSTREAM_GRADIENTS} from '../components/ui/altstreamTheme';
-import BouncyPressable from '../components/ui/BouncyPressable';
-import {GlassCard} from '../components/ui/GlassSurface';
+import {
+  ALTSTREAM_COLORS,
+  AmbientCanvas,
+  BouncyPressable,
+  GlassCard,
+  GlassSurface,
+} from '../components/ui';
+import MediaPosterCard from '../components/MediaPosterCard';
 import React, {useState, useEffect, useCallback, memo, useRef} from 'react';
 import {useNavigation} from '@react-navigation/native';
 import type {BottomTabNavigationProp} from '@react-navigation/bottom-tabs';
@@ -33,7 +37,15 @@ const MAX_HISTORY_ITEMS = 30; // Maximum number of history items to store
 
 // Memoized search result item to prevent unnecessary re-renders
 const SearchResultItem = memo(
-  ({item, onPress}: {item: OMDBResult; onPress: (title: string) => void}) => {
+  ({
+    item,
+    onPress,
+    gridCardWidth,
+  }: {
+    item: OMDBResult;
+    onPress: (title: string) => void;
+    gridCardWidth: number;
+  }) => {
     const colors = useM3Colors();
     const isSeries = item.Type === 'series';
     const accent = isSeries
@@ -45,6 +57,22 @@ const SearchResultItem = memo(
     const handlePress = useCallback(() => {
       onPress(item.Title);
     }, [item.Title, onPress]);
+
+    if (!isTV) {
+      const posterUri =
+        item.Poster && item.Poster !== 'N/A' ? item.Poster : undefined;
+      return (
+        <MediaPosterCard
+          title={item.Title}
+          subtitle={item.Year}
+          poster={posterUri}
+          cornerTag={isSeries ? 'TV' : 'FILM'}
+          width={gridCardWidth}
+          borderRadius={18}
+          onPress={handlePress}
+        />
+      );
+    }
 
     const cardContent = (
       <GlassCard
@@ -92,27 +120,18 @@ const SearchResultItem = memo(
 
     return (
       <View style={{paddingHorizontal: 16, paddingVertical: 5}}>
-        {isTV ? (
-          <TVFocusable
-            onPress={handlePress}
-            borderRadius={20}
-            focusScale={1}
-            showFocusBorder={true}
-            focusedStyle={{
-              backgroundColor: colors.surfaceContainerHigh,
-            }}
-            accessibilityRole="button"
-            accessibilityLabel={`Search result: ${item.Title}`}>
-            {cardContent}
-          </TVFocusable>
-        ) : (
-          <BouncyPressable
-            onPress={handlePress}
-            accessibilityRole="button"
-            accessibilityLabel={`Search result: ${item.Title}`}>
-            {cardContent}
-          </BouncyPressable>
-        )}
+        <TVFocusable
+          onPress={handlePress}
+          borderRadius={20}
+          focusScale={1}
+          showFocusBorder={true}
+          focusedStyle={{
+            backgroundColor: colors.surfaceContainerHigh,
+          }}
+          accessibilityRole="button"
+          accessibilityLabel={`Search result: ${item.Title}`}>
+          {cardContent}
+        </TVFocusable>
       </View>
     );
   },
@@ -125,6 +144,8 @@ const AnimatedContainer = Animated.View;
 
 const Search = () => {
   const colors = useM3Colors();
+  const {width: windowWidth} = useWindowDimensions();
+  const gridCardWidth = Math.max(88, Math.floor((windowWidth - 32 - 22) / 3));
   const floatingTabBarInset = useFloatingTabBarInset();
   const navigation =
     useNavigation<NativeStackNavigationProp<SearchStackParamList>>();
@@ -348,9 +369,13 @@ const Search = () => {
   // Memoized render function for search results
   const renderSearchResult = useCallback(
     ({item}: {item: OMDBResult}) => (
-      <SearchResultItem item={item} onPress={handleResultPress} />
+      <SearchResultItem
+        item={item}
+        onPress={handleResultPress}
+        gridCardWidth={gridCardWidth}
+      />
     ),
-    [handleResultPress],
+    [gridCardWidth, handleResultPress],
   );
 
   const searchResultKeyExtractor = useCallback(
@@ -364,54 +389,104 @@ const Search = () => {
   return (
     <ScreenSafeArea style={{flex: 1, backgroundColor: ALTSTREAM_COLORS.canvas.alabaster}}>
       <StatusBar style="dark" />
-      <LinearGradient
-        pointerEvents="none"
-        colors={[...ALTSTREAM_GRADIENTS.ambientCanvas.colors]}
-        start={{
-          x: ALTSTREAM_GRADIENTS.ambientCanvas.start.x,
-          y: ALTSTREAM_GRADIENTS.ambientCanvas.start.y,
-        }}
-        end={{
-          x: ALTSTREAM_GRADIENTS.ambientCanvas.end.x,
-          y: ALTSTREAM_GRADIENTS.ambientCanvas.end.y,
-        }}
-        style={StyleSheet.absoluteFill}
-      />
+      <AmbientCanvas variant="warm" />
       {/* Title Section */}
       <HeaderContainer
         {...(!isTV ? {entering: FadeInDown.duration(300)} : {})}
         className="px-4 pt-5">
-        <AppText
-          role="bodyLarge"
-          style={{color: colors.onSurfaceVariant, marginBottom: 18}}>
-          Search across all providers
-        </AppText>
-        <View className="flex-row items-center space-x-3 mb-3">
-          <View className="flex-1">
-            <SearchField
-              ref={searchFieldRef}
-              value={searchText}
-              onChangeText={handleTextChange}
-              onSubmit={handleSearch}
-              onClear={handleClear}
-              placeholder="Search anime..."
-              nextFocusDown={firstItemNode}
-              nextFocusRight={isTV && searchText.length > 0 ? clearBtnNode : undefined}
-              onNodeHandle={setSearchFieldNode}
-            />
-          </View>
-          {isTV && searchText.length > 0 && (
-            <IconButton
-              icon="close"
-              label="Clear search"
-              onPress={handleClear}
-              size={18}
-              nextFocusLeft={searchFieldNode}
-              nextFocusDown={firstItemNode}
-              onNodeHandle={setClearBtnNode}
-            />
-          )}
+        <View style={{flexDirection: 'row', alignItems: 'center', gap: 9, marginBottom: 14}}>
+          <View
+            style={{
+              width: 5,
+              height: 20,
+              borderRadius: 3,
+              backgroundColor: ALTSTREAM_COLORS.accents.coral,
+            }}
+          />
+          <AppText
+            role="titleLargeEmphasized"
+            style={{color: ALTSTREAM_COLORS.text.primary, fontWeight: '800'}}>
+            Search
+          </AppText>
         </View>
+        {isTV ? (
+          <View className="flex-row items-center space-x-3 mb-3">
+            <View className="flex-1">
+              <SearchField
+                ref={searchFieldRef}
+                value={searchText}
+                onChangeText={handleTextChange}
+                onSubmit={handleSearch}
+                onClear={handleClear}
+                placeholder="Search anime, movies & shows..."
+                nextFocusDown={firstItemNode}
+                nextFocusRight={isTV && searchText.length > 0 ? clearBtnNode : undefined}
+                onNodeHandle={setSearchFieldNode}
+              />
+            </View>
+            {searchText.length > 0 && (
+              <IconButton
+                icon="close"
+                label="Clear search"
+                onPress={handleClear}
+                size={18}
+                nextFocusLeft={searchFieldNode}
+                nextFocusDown={firstItemNode}
+                onNodeHandle={setClearBtnNode}
+              />
+            )}
+          </View>
+        ) : (
+          <GlassSurface
+            tone="elevated"
+            radius={22}
+            shadowTone="coral"
+            style={{marginBottom: 12}}
+            contentStyle={{
+              flexDirection: 'row',
+              alignItems: 'center',
+              paddingHorizontal: 8,
+              paddingVertical: 4,
+              gap: 6,
+            }}>
+            <View style={{flex: 1}}>
+              <SearchField
+                ref={searchFieldRef}
+                value={searchText}
+                onChangeText={handleTextChange}
+                onSubmit={handleSearch}
+                onClear={handleClear}
+                placeholder="Search movies, series & anime..."
+                nextFocusDown={firstItemNode}
+                onNodeHandle={setSearchFieldNode}
+              />
+            </View>
+            {searchText.length > 0 && (
+              <BouncyPressable
+                onPress={handleClear}
+                hapticPreset="lightTap"
+                accessibilityRole="button"
+                accessibilityLabel="Clear search"
+                style={{
+                  width: 34,
+                  height: 34,
+                  borderRadius: 17,
+                  backgroundColor: ALTSTREAM_COLORS.accents.coralSoft,
+                  borderWidth: 1,
+                  borderColor: 'rgba(244, 63, 94, 0.25)',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  marginRight: 4,
+                }}>
+                <MaterialCommunityIcons
+                  name="close"
+                  size={17}
+                  color={ALTSTREAM_COLORS.accents.coralDeep}
+                />
+              </BouncyPressable>
+            )}
+          </GlassSurface>
+        )}
       </HeaderContainer>
 
       {/* Search Content */}
@@ -430,10 +505,17 @@ const Search = () => {
           ) : searchResults.length > 0 ? (
             <TVFocusGuide trapFocusLeft={true} trapFocusRight={true} autoFocus={false} style={{flex: 1}}>
               <FlatList
+                key={isTV ? 'tv-search-list' : 'mobile-search-grid-3'}
                 data={searchResults}
+                numColumns={isTV ? 1 : 3}
+                columnWrapperStyle={
+                  isTV
+                    ? undefined
+                    : {gap: 11, paddingHorizontal: 16, marginBottom: 14}
+                }
                 keyExtractor={searchResultKeyExtractor}
                 renderItem={renderSearchResult}
-                contentContainerStyle={{paddingTop: 4, paddingBottom: 16 + floatingTabBarInset}}
+                contentContainerStyle={{paddingTop: 8, paddingBottom: 28 + floatingTabBarInset}}
                 showsVerticalScrollIndicator={false}
                 removeClippedSubviews={true}
                 maxToRenderPerBatch={10}

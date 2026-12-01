@@ -29,8 +29,23 @@ import {
   GLASS_BAR_MIN_BOTTOM_INSET,
   GLASS_BAR_PADDING,
 } from './FloatingTabBarInsetContext';
-import {GlassTabBarItem, type GlassTabItem} from './GlassTabBarItem';
+import {
+  GlassTabBarItem,
+  TAB_ACCENT_COLORS,
+  type GlassTabItem,
+} from './GlassTabBarItem';
 import {useGlassTabBarGesture} from './useGlassTabBarGesture';
+
+function withAlpha(hex: string, alpha: number): string {
+  const clean = hex.replace('#', '');
+  if (clean.length !== 6) {
+    return `rgba(14, 165, 233, ${alpha})`;
+  }
+  const r = parseInt(clean.slice(0, 2), 16);
+  const g = parseInt(clean.slice(2, 4), 16);
+  const b = parseInt(clean.slice(4, 6), 16);
+  return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+}
 
 export type {GlassTabItem};
 
@@ -199,6 +214,20 @@ export const GlassTabBar = React.memo(function GlassTabBar({
   const pillRadius = pillHeight / 2;
   const selectionRadius = showLabels ? 28 : 22;
   const compactText = items.length >= 5;
+  const activeItem = items[selectedIndex];
+  const activeAccentColor =
+    (activeItem && TAB_ACCENT_COLORS[activeItem.icon]) || '#0EA5E9';
+  const selectionStyle = useMemo(
+    () => ({
+      backgroundColor: withAlpha(activeAccentColor, 0.16),
+      borderColor: withAlpha(activeAccentColor, 0.42),
+      shadowColor: activeAccentColor,
+      shadowOffset: {width: 0, height: 4},
+      shadowOpacity: 0.22,
+      shadowRadius: 10,
+    }),
+    [activeAccentColor],
+  );
   const sidePadding = 16;
   const tabWidth =
     barWidth > 0
@@ -253,6 +282,7 @@ export const GlassTabBar = React.memo(function GlassTabBar({
               pointerEvents="none"
               style={[
                 styles.glassSelection,
+                selectionStyle,
                 {width: tabWidth, borderRadius: selectionRadius},
                 lens,
               ]}>

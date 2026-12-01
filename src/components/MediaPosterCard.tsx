@@ -2,11 +2,21 @@ import {NavigationContext} from '@react-navigation/native';
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import React from 'react';
 import {Image, Platform, Pressable, TouchableOpacity, View} from 'react-native';
-import Animated from 'react-native-reanimated';
+import Animated, {
+  useAnimatedStyle,
+  useSharedValue,
+  withSpring,
+} from 'react-native-reanimated';
 
 const ExpoBlurView: React.ComponentType<any> | null =
   Platform.OS === 'ios' ? require('expo-blur').BlurView : null;
-import {ALTSTREAM_BORDERS, ALTSTREAM_COLORS, ALTSTREAM_GLASS, ALTSTREAM_SHADOWS} from './ui/altstreamTheme';
+import {
+  ALTSTREAM_BORDERS,
+  ALTSTREAM_COLORS,
+  ALTSTREAM_GLASS,
+  ALTSTREAM_SHADOWS,
+  ALTSTREAM_SPRING,
+} from './ui/altstreamTheme';
 import {haptics} from './ui/haptics';
 import {useM3Colors} from '../theme/M3PaletteContext';
 import AppText from './ui/Text';
@@ -84,16 +94,36 @@ interface MediaPosterCardProps {
 const MobilePosterTouchable = React.forwardRef<
   View,
   React.ComponentProps<typeof Pressable>
->(({style, children, delayLongPress, ...props}, ref) => (
-  <TouchableOpacity
-    {...(props as React.ComponentProps<typeof TouchableOpacity>)}
-    delayLongPress={delayLongPress ?? undefined}
-    ref={ref as any}
-    activeOpacity={0.65}
-    style={typeof style === 'function' ? style({pressed: false, focused: false}) : style}>
-    {typeof children === 'function' ? children({pressed: false, focused: false}) : children}
-  </TouchableOpacity>
-));
+>(({style, children, delayLongPress, onPressIn, onPressOut, disabled, ...props}, ref) => {
+  const pressScale = useSharedValue(1);
+  const animatedStyle = useAnimatedStyle(() => ({
+    transform: [{scale: pressScale.value}],
+  }));
+
+  return (
+    <Animated.View style={animatedStyle}>
+      <TouchableOpacity
+        {...(props as React.ComponentProps<typeof TouchableOpacity>)}
+        disabled={disabled}
+        delayLongPress={delayLongPress ?? undefined}
+        ref={ref as any}
+        activeOpacity={0.82}
+        onPressIn={e => {
+          if (!disabled) {
+            pressScale.value = withSpring(0.95, ALTSTREAM_SPRING.bouncy);
+          }
+          onPressIn?.(e);
+        }}
+        onPressOut={e => {
+          pressScale.value = withSpring(1, ALTSTREAM_SPRING.bouncy);
+          onPressOut?.(e);
+        }}
+        style={typeof style === 'function' ? style({pressed: false, focused: false}) : style}>
+        {typeof children === 'function' ? children({pressed: false, focused: false}) : children}
+      </TouchableOpacity>
+    </Animated.View>
+  );
+});
 const PosterTouchable = isTV ? Pressable : MobilePosterTouchable;
 
 const MediaPosterCardBase = React.forwardRef<View, MediaPosterCardProps>(
@@ -261,8 +291,11 @@ const MediaPosterCardBase = React.forwardRef<View, MediaPosterCardProps>(
                     overflow: 'hidden',
                     width: selected ? width - 8 : width,
                     position: 'relative',
-                    borderWidth: selected ? 2 : 0,
-                    borderColor: selected ? colors.primary : 'transparent',
+                    borderWidth: selected ? 2 : isTV ? 0 : 1,
+                    borderColor: selected
+                      ? ALTSTREAM_COLORS.accents.sky
+                      : 'rgba(255, 255, 255, 0.9)',
+                    ...(!isTV ? ALTSTREAM_SHADOWS.soft : {}),
                   }}>
                   {badge != null ? (
                     <View
@@ -423,13 +456,14 @@ const MediaPosterCardBase = React.forwardRef<View, MediaPosterCardProps>(
                 <AppText
                   role="labelMediumEmphasized"
                   ellipsizeMode="tail"
-                  numberOfLines={1}
+                  numberOfLines={isTV ? 1 : 2}
                   style={{
                     color: selected
-                      ? colors.onPrimaryContainer
-                      : colors.onSurface,
-                    marginTop: selected ? 4 : 7,
-                    marginHorizontal: selected ? 4 : 0,
+                      ? ALTSTREAM_COLORS.accents.skyDeep
+                      : ALTSTREAM_COLORS.text.primary,
+                    fontWeight: '600',
+                    marginTop: selected ? 5 : 8,
+                    marginHorizontal: selected ? 4 : 1,
                   }}>
                   {title}
                 </AppText>

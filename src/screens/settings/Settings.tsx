@@ -18,6 +18,7 @@ import {
   ALTSTREAM_GLASS,
   ALTSTREAM_GRADIENTS,
 } from '../../components/ui/altstreamTheme';
+import {AmbientCanvas} from '../../components/ui';
 import BouncyPressable from '../../components/ui/BouncyPressable';
 import {GlassSurface} from '../../components/ui/GlassSurface';
 
@@ -330,19 +331,7 @@ const Settings = ({navigation}: Props) => {
   return (
     <ScreenSafeArea style={{flex: 1, backgroundColor: ALTSTREAM_COLORS.canvas.alabaster}}>
       <StatusBar style="dark" />
-      <LinearGradient
-        pointerEvents="none"
-        colors={[...ALTSTREAM_GRADIENTS.ambientCanvas.colors]}
-        start={{
-          x: ALTSTREAM_GRADIENTS.ambientCanvas.start.x,
-          y: ALTSTREAM_GRADIENTS.ambientCanvas.start.y,
-        }}
-        end={{
-          x: ALTSTREAM_GRADIENTS.ambientCanvas.end.x,
-          y: ALTSTREAM_GRADIENTS.ambientCanvas.end.y,
-        }}
-        style={StyleSheet.absoluteFill}
-      />
+      <AmbientCanvas />
       <TVFocusGuide
         autoFocus={true}
         trapFocusRight={true}

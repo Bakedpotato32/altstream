@@ -40,6 +40,8 @@ import {useM3Colors} from '../../theme/M3PaletteContext';
 import CurrentDownloadsSection from '../settings/components/CurrentDownloadsSection';
 import MissingDownloadsSection from '../settings/components/MissingDownloadsSection';
 import DownloadsEmptyState from './components/DownloadsEmptyState';
+import {ALTSTREAM_COLORS, AmbientCanvas} from '../../components/ui';
+import LibrarySegmentedTabs, {setPendingLibrarySegment} from '../../components/library/LibrarySegmentedTabs';
 import DownloadsSelectionBottomBar from './components/DownloadsSelectionBottomBar';
 import DownloadsSelectionHeader from './components/DownloadsSelectionHeader';
 import {useFloatingTabBarInset} from '../../components/navigation/FloatingTabBarInsetContext';
@@ -323,7 +325,8 @@ const Downloads = () => {
       destinations={currentDownloads.length > 0
         ? [currentDownloadActionRef]
         : hasCards ? [firstCardRef] : [exploreButtonRef]}
-      style={{flex: 1, backgroundColor: colors.background, paddingTop: isTV ? 0 : insets.top}}>
+      style={{flex: 1, backgroundColor: ALTSTREAM_COLORS.canvas.alabaster, paddingTop: isTV ? 0 : insets.top}}>
+      <AmbientCanvas variant="warm" />
       <StatusBar style="dark" />
 
       {isSelectionMode ? (
@@ -355,16 +358,26 @@ const Downloads = () => {
                   alignItems: 'center',
                   flexDirection: 'row',
                   justifyContent: 'space-between',
-                  marginBottom: 16,
+                  marginBottom: 12,
                   marginTop: isTV ? 16 : 8,
                   paddingLeft: isTV ? 12 : 6,
                   paddingRight: isTV ? 48 : 6,
                 }}>
-                <AppText
-                  role="headlineLargeEmphasized"
-                  className="text-m3-on-background">
-                  Downloads
-                </AppText>
+                <View style={{flexDirection: 'row', alignItems: 'center', gap: 10}}>
+                  <View
+                    style={{
+                      width: 6,
+                      height: 26,
+                      borderRadius: 3,
+                      backgroundColor: ALTSTREAM_COLORS.accents.amber,
+                    }}
+                  />
+                  <AppText
+                    role="headlineLargeEmphasized"
+                    style={{color: ALTSTREAM_COLORS.text.primary, fontWeight: '800'}}>
+                    Downloads
+                  </AppText>
+                </View>
                 {hasCards ? (
                   <TVFocusable
                     ref={selectButtonRef}
@@ -405,6 +418,19 @@ const Downloads = () => {
                   </TVFocusable>
                 ) : null}
               </View>
+              {!isTV && (
+                <View style={{marginBottom: 14}}>
+                  <LibrarySegmentedTabs
+                    activeTab="downloads"
+                    onSelectTab={tab => {
+                      if (tab === 'watchlist' || tab === 'history') {
+                        setPendingLibrarySegment(tab);
+                        (navigation.getParent() as any)?.navigate('WatchListStack');
+                      }
+                    }}
+                  />
+                </View>
+              )}
               <CurrentDownloadsSection
                 primary={colors.primary}
                 firstActionRef={currentDownloadActionRef}

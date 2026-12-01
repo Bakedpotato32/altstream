@@ -1,9 +1,19 @@
 import React from 'react';
 import {ScrollView, View} from 'react-native';
+import LinearGradient from 'react-native-linear-gradient';
 import Ionicons from '@expo/vector-icons/Ionicons';
+import {
+  ALTSTREAM_BORDERS,
+  ALTSTREAM_COLORS,
+  ALTSTREAM_GLASS,
+  ALTSTREAM_GRADIENTS,
+  ALTSTREAM_SHADOWS,
+  BouncyPressable,
+} from './ui';
 import {useM3Colors} from '../theme/M3PaletteContext';
 import {useTVFocusBorderColor} from '../lib/tv/useTVFocusBorderColor';
 import {EpisodeRange} from '../lib/utils/episodeRanges';
+import {isTV} from '../lib/tv';
 import {TVFocusable} from './tv';
 import Text from './ui/Text';
 
@@ -48,6 +58,91 @@ export const EpisodeResumeCard = React.forwardRef<
   ]
     .filter(Boolean)
     .join(' · ');
+
+  const progressRatio =
+    target.mode === 'resume' && target.progress !== undefined
+      ? Math.min(100, Math.max(4, target.progress * 100))
+      : 0;
+
+  if (!isTV) {
+    return (
+      <BouncyPressable
+        onPress={onPress}
+        hapticPreset="lightTap"
+        accessibilityRole="button"
+        accessibilityLabel={`${HEADINGS[target.mode]} ${details}`}
+        style={{
+          borderRadius: 999,
+          marginBottom: 14,
+          overflow: 'hidden',
+          borderWidth: 1,
+          borderColor: 'rgba(255, 255, 255, 0.78)',
+          ...ALTSTREAM_SHADOWS.sky,
+        }}>
+        <LinearGradient
+          colors={[...ALTSTREAM_GRADIENTS.ocean.colors]}
+          start={{x: 0, y: 0}}
+          end={{x: 1, y: 0}}
+          style={{
+            alignItems: 'center',
+            flexDirection: 'row',
+            gap: 14,
+            paddingHorizontal: 16,
+            paddingVertical: 13,
+          }}>
+          <View
+            style={{
+              width: 40,
+              height: 40,
+              borderRadius: 20,
+              backgroundColor: 'rgba(255, 255, 255, 0.24)',
+              borderWidth: 1,
+              borderColor: 'rgba(255, 255, 255, 0.48)',
+              alignItems: 'center',
+              justifyContent: 'center',
+            }}>
+            <Ionicons
+              name={target.mode === 'next' ? 'play-skip-forward' : 'play'}
+              size={20}
+              color="#FFFFFF"
+            />
+          </View>
+          <View style={{flex: 1}}>
+            <Text
+              role="titleMedium"
+              style={{color: '#FFFFFF', fontWeight: '800'}}>
+              {HEADINGS[target.mode]}
+            </Text>
+            <Text
+              role="bodyMedium"
+              numberOfLines={1}
+              style={{color: 'rgba(255, 255, 255, 0.92)', fontWeight: '500'}}>
+              {details}
+            </Text>
+            {progressRatio > 0 && (
+              <View
+                style={{
+                  backgroundColor: 'rgba(255, 255, 255, 0.28)',
+                  borderRadius: 999,
+                  height: 4,
+                  marginTop: 6,
+                  overflow: 'hidden',
+                }}>
+                <View
+                  style={{
+                    backgroundColor: '#FFFFFF',
+                    height: 4,
+                    borderRadius: 999,
+                    width: `${progressRatio}%`,
+                  }}
+                />
+              </View>
+            )}
+          </View>
+        </LinearGradient>
+      </BouncyPressable>
+    );
+  }
 
   return (
     <TVFocusable
@@ -135,10 +230,12 @@ export const EpisodeRangeChips: React.FC<{
             onPress={() => onSelect(range)}
             style={{
               backgroundColor: selected
-                ? colors.secondaryContainer
-                : colors.surfaceContainerHigh,
-              borderColor: selected ? 'transparent' : colors.outlineVariant,
-              borderRadius: 16,
+                ? ALTSTREAM_COLORS.accents.skySoft
+                : ALTSTREAM_GLASS.surfaceElevated,
+              borderColor: selected
+                ? 'rgba(14, 165, 233, 0.36)'
+                : ALTSTREAM_BORDERS.hairlineWhite,
+              borderRadius: 999,
               borderWidth: 1,
               paddingHorizontal: 16,
               paddingVertical: 8,
@@ -147,8 +244,9 @@ export const EpisodeRangeChips: React.FC<{
               role="labelLarge"
               style={{
                 color: selected
-                  ? colors.onSecondaryContainer
-                  : colors.onSurfaceVariant,
+                  ? ALTSTREAM_COLORS.accents.skyDeep
+                  : ALTSTREAM_COLORS.text.secondary,
+                fontWeight: selected ? '700' : '600',
               }}>
               {label}
             </Text>
