@@ -2,6 +2,7 @@ import React from 'react';
 import {Text, View} from 'react-native';
 import {settingsStorage} from '../lib/storage';
 import {StyleSlider} from './PlayerControlStyleEditor';
+import {ALTSTREAM_COLORS} from './ui/altstreamTheme';
 
 export type SubtitleQuickStyle = {
   fontSize: number;
@@ -25,7 +26,7 @@ export default function PlayerSubtitleStyleEditor({value, color, onChange}: {
   const percent = (n: number) => `${Math.round(n * 100)}%`;
   return (
     <View>
-      <Text style={{color: '#999', fontSize: 11}}>
+      <Text style={{color: ALTSTREAM_COLORS.text.secondary, fontSize: 11}}>
         Changes apply automatically to this video and future playback.
       </Text>
       <View style={{height: 110, marginTop: 12, backgroundColor: '#202020', borderRadius: 16, justifyContent: 'flex-end', alignItems: 'center', overflow: 'hidden', paddingBottom: Math.min(value.paddingBottom + 8, 60)}}>

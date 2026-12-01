@@ -20,6 +20,7 @@ import {
 } from '../lib/providerOrder';
 import ProviderIcon from './ProviderIcon';
 import ProviderAdultBadge from './ProviderAdultBadge';
+import {ALTSTREAM_COLORS} from './ui/altstreamTheme';
 
 const LONG_PRESS_MS = 300;
 const SETTLE_MS = 120;
@@ -246,10 +247,10 @@ const ProviderRow = memo(
 
     const backgroundStyle = useAnimatedStyle(() => {
       const lifted = dragFrom.get() === index;
-      let opacity = isSelected ? 0.1 : 0;
-      if (pressed.get()) opacity = Math.max(opacity, 0.06);
-      if (lifted) opacity = 0.16;
-      return {backgroundColor: `rgba(255, 255, 255, ${opacity})`};
+      let opacity = isSelected ? 0.14 : 0;
+      if (pressed.get()) opacity = Math.max(opacity, 0.08);
+      if (lifted) opacity = 0.2;
+      return {backgroundColor: `rgba(14, 165, 233, ${opacity})`};
     });
 
     return (
@@ -265,11 +266,11 @@ const ProviderRow = memo(
             style={[
               {
                 alignItems: 'center',
-                borderRadius: 8,
+                borderRadius: 12,
                 flexDirection: 'row',
                 justifyContent: 'space-between',
-                paddingHorizontal: 16,
-                paddingVertical: 14,
+                paddingHorizontal: 14,
+                paddingVertical: 13,
               },
               backgroundStyle,
             ]}>
@@ -278,15 +279,19 @@ const ProviderRow = memo(
                 uri={item.icon}
                 name={item.display_name}
                 size={20}
-                background="rgba(255, 255, 255, 0.08)"
-                color={isSelected ? primary : '#888'}
+                background={ALTSTREAM_COLORS.canvas.skyMist}
+                color={isSelected ? primary : ALTSTREAM_COLORS.text.secondary}
               />
               <Text
                 numberOfLines={1}
-                className={`ml-2.5 text-[15.5px] ${
-                  isSelected ? 'text-white font-medium' : 'text-gray-400'
-                }`}
-                style={{flexShrink: 1}}>
+                className="ml-2.5 text-[15.5px]"
+                style={{
+                  flexShrink: 1,
+                  color: isSelected
+                    ? ALTSTREAM_COLORS.text.primary
+                    : ALTSTREAM_COLORS.text.secondary,
+                  fontWeight: isSelected ? '700' : '500',
+                }}>
                 {item.display_name}
               </Text>
               {item.adult === true && <ProviderAdultBadge />}

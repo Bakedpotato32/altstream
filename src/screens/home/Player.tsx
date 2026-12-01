@@ -4197,7 +4197,7 @@ const Player = ({route}: Props): React.JSX.Element => {
                   borderColor: ALTSTREAM_BORDERS.hairlineWhite,
                   borderWidth: 1,
                   borderBottomWidth: 0,
-                  ...ALTSTREAM_SHADOWS.skyGlow,
+                  ...ALTSTREAM_SHADOWS.sky,
                 }}
                 onPress={e => e.stopPropagation()}>
                 {isTV && (
@@ -4558,7 +4558,7 @@ const Player = ({route}: Props): React.JSX.Element => {
                   borderLeftWidth: 1,
                   borderColor: ALTSTREAM_BORDERS.hairlineWhite,
                   zIndex: 100,
-                  ...ALTSTREAM_SHADOWS.skyGlow,
+                  ...ALTSTREAM_SHADOWS.sky,
                 },
               ]}
               pointerEvents={showEpisodeSidebar ? 'auto' : 'none'}>
@@ -4609,7 +4609,7 @@ const Player = ({route}: Props): React.JSX.Element => {
                       }}>
                       <Text
                         style={{
-                          color: ALTSTREAM_COLORS.accents.skyDark,
+                          color: ALTSTREAM_COLORS.accents.skyDeep,
                           fontSize: 12,
                           fontWeight: '700',
                         }}>

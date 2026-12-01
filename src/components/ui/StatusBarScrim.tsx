@@ -5,11 +5,15 @@ import {useSafeAreaInsets} from 'react-native-safe-area-context';
 const StatusBarScrim = ({visible}: {visible: boolean}) => {
   const insets = useSafeAreaInsets();
 
+  if (!visible || insets.top <= 0) {
+    return null;
+  }
+
   return (
     <View
       pointerEvents="none"
       style={{
-        backgroundColor: visible ? 'rgba(248, 250, 252, 0.92)' : 'transparent',
+        backgroundColor: 'rgba(248, 250, 252, 0.92)',
         height: insets.top,
         left: 0,
         position: 'absolute',

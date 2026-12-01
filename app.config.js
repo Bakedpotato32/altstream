@@ -36,6 +36,10 @@ const proxyApiUrl =
 module.exports = () => {
   const IS_PLAYSTORE = process.env.APP_VARIANT === 'playstore';
   const IS_TV = process.env.EXPO_TV === '1' || process.env.APP_VARIANT === 'tv';
+  const ANDROID_ABIS = (process.env.REACT_NATIVE_ARCHITECTURES || 'armeabi-v7a,arm64-v8a')
+    .split(',')
+    .map(abi => abi.trim())
+    .filter(Boolean);
   const PACKAGE_NAME = 'com.bakedpotato32.altstream';
   const APP_SCHEME = 'altstream';
   const hasAndroidGoogleServices = hasMatchingAndroidGoogleServices(
@@ -121,7 +125,7 @@ module.exports = () => {
             abi: {
               enable: true,
               reset: false,
-              include: ['armeabi-v7a', 'arm64-v8a'],
+              include: ANDROID_ABIS,
               universalApk: true,
             },
           },
@@ -131,7 +135,7 @@ module.exports = () => {
                 abi: {
                   enable: true,
                   reset: false,
-                  include: ['armeabi-v7a', 'arm64-v8a'],
+                  include: ANDROID_ABIS,
                 },
               },
             },
@@ -167,6 +171,7 @@ module.exports = () => {
       name: 'AltStream',
       scheme: [APP_SCHEME, 'vega-cast'],
       displayName: 'AltStream',
+      icon: './assets/icon.png',
       jsEngine: 'hermes',
       newArchEnabled: true,
       autolinking: {
@@ -235,6 +240,7 @@ module.exports = () => {
         allowBackup: true,
         adaptiveIcon: {
           foregroundImage: './assets/adaptive_icon.png',
+          backgroundImage: './assets/adaptive_icon_background.png',
           backgroundColor: '#F0F9FF',
         },
         launchMode: 'singleTask',

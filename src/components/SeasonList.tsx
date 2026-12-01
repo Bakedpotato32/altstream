@@ -95,8 +95,8 @@ import {
   resolveTorrentStream,
 } from '../lib/torrentStream';
 
-const CONTROL_TEXT = '#F5F0EF';
-const CONTROL_TEXT_MUTED = '#D4CBC9';
+const CONTROL_TEXT = '#0F172A';
+const CONTROL_TEXT_MUTED = '#475569';
 // const CONTROL_OUTLINE = '#494240';
 
 interface SeasonListProps {
@@ -257,7 +257,7 @@ export const EpisodeCardRow: React.FC<EpisodeCardRowProps> = ({
             backgroundColor: LEGACY_TERTIARY_BACKGROUND,
             borderRadius: 14,
             borderWidth: 1,
-            borderColor: 'rgba(255,255,255,0.08)',
+            borderColor: 'rgba(15, 23, 42, 0.08)',
           }}>
           <TouchableOpacity
             accessibilityRole="button"
@@ -365,7 +365,7 @@ export const EpisodeCardRow: React.FC<EpisodeCardRowProps> = ({
               justifyContent: 'center',
               marginLeft: 8,
               borderWidth: 1,
-              borderColor: 'rgba(255, 255, 255, 0.08)',
+              borderColor: 'rgba(15, 23, 42, 0.08)',
             }}>
             <MaterialCommunityIcons
               name="information-outline"
@@ -434,7 +434,7 @@ const ServerRowItem = ({
               <View
                 key={`tag-${tagIndex}`}
                 className="rounded-md px-2 py-0.5"
-                style={{backgroundColor: 'rgba(255,255,255,0.12)'}}>
+                style={{backgroundColor: '#E0F2FE'}}>
                 <Text
                   className="text-[10px] font-bold uppercase tracking-wider"
                   style={{color: CONTROL_TEXT}}>
@@ -2290,7 +2290,7 @@ const SeasonList: React.FC<SeasonListProps> = props => {
   if (!props.LinkList || props.LinkList.length === 0) {
     return (
       <View className="p-4">
-        <Text className="text-white text-center">No Streams Available</Text>
+        <Text className="text-center" style={{color: '#475569'}}>No Streams Available</Text>
       </View>
     );
   }

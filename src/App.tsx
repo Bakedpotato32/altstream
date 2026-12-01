@@ -23,7 +23,6 @@ import {
   NavigationContainer,
   createNavigationContainerRef,
 } from '@react-navigation/native';
-import {BlurTargetView} from 'expo-blur';
 import {
   createBottomTabNavigator,
   type BottomTabBarProps,
@@ -103,11 +102,6 @@ import {
 } from './lib/sync/syncService';
 import StreamingTabBar from './components/navigation/StreamingTabBar';
 import {
-  createTabBarOverlayStore,
-  TabBarOverlayOutlet,
-  TabBarOverlayPublisher,
-} from './components/navigation/TabBarOverlayHost';
-import {
   FloatingTabBarInsetContext,
   getGlassTabBarClearance,
   isTabRouteOnSubpage,
@@ -123,7 +117,10 @@ import {
 } from './lib/utils/firebaseSafe';
 
 enableScreens(true);
-enableFreeze(true);
+// Keep react-freeze disabled: freezing blurred stack screens on Android
+// frequently leaves the returning screen stuck on a solid/blank canvas during
+// native-stack pop gestures.
+enableFreeze(false);
 
 const NAVIGATION_PREF_KEYS = new Set<string>([
   SettingsKeys.GLASS_TAB_BAR,
@@ -377,14 +374,15 @@ const openAddSourceScreen = (payload: SourceIntentPayload): void => {
 
 const stackScreenOptions = {
   headerShown: false,
-  animation: 'ios_from_right',
+  animation: Platform.OS === 'android' ? 'slide_from_right' : 'ios_from_right',
   animationDuration: 200,
-  freezeOnBlur: true,
+  freezeOnBlur: false,
+  contentStyle: {backgroundColor: '#F8FAFC'},
 } as const;
 
 const rootStackScreenOptions = {
   ...stackScreenOptions,
-  contentStyle: {backgroundColor: 'transparent'},
+  contentStyle: {backgroundColor: '#F8FAFC'},
 } as const;
 
 const navigationTheme = {
@@ -408,7 +406,7 @@ const navigationTheme = {
   },
   dark: false,
   colors: {
-    background: 'transparent',
+    background: '#F8FAFC',
     card: '#FFFFFF',
     primary: '#0EA5E9',
     text: '#0F172A',
@@ -424,6 +422,7 @@ const playerScreenOptions = ({route}: {route: {params?: object}}) => {
       settingsStorage.isAlwaysCastMode());
   const autoRotate = !isTV && settingsStorage.isPlayerAutoRotateEnabled();
   return {
+    contentStyle: {backgroundColor: '#000000'},
     orientation: getPlayerOrientation({
       isTV,
       remote: isRemotePortrait,
@@ -570,7 +569,7 @@ function DownloadsStackScreen() {
 function SettingsStackScreen() {
   const insets = useSafeAreaInsets();
   const subpageOptions = useMemo(
-    () => ({contentStyle: {flex: 1, paddingTop: isTV ? 0 : insets.top}}),
+    () => ({contentStyle: {flex: 1, backgroundColor: '#F8FAFC', paddingTop: isTV ? 0 : insets.top}}),
     [insets.top],
   );
 
@@ -657,22 +656,11 @@ function TabStack() {
       popToTopOnBlur: false,
       tabBarPosition: isLargeScreen ? ('left' as const) : ('bottom' as const),
       headerShown: false,
-      freezeOnBlur: true,
+      freezeOnBlur: false,
       tabBarHideOnKeyboard: true,
     }),
     [isLargeScreen],
   );
-  const useAndroidBlurTarget = Platform.OS === 'android' && !isTV;
-  const useGlassOverlay = !isLargeScreen && glassTabBar;
-  const blurTargetRef = React.useRef<View>(null);
-  const [blurTarget, setBlurTarget] = useState<View | undefined>(undefined);
-  const [overlayStore] = useState(createTabBarOverlayStore);
-
-  useEffect(() => {
-    if (useAndroidBlurTarget && blurTargetRef.current) {
-      setBlurTarget(blurTargetRef.current);
-    }
-  }, [useAndroidBlurTarget]);
 
   const renderScreenLayout = useCallback(
     ({children, route, navigation}: TabScreenLayoutProps) => (
@@ -688,16 +676,11 @@ function TabStack() {
   );
 
   const renderTabBar = useCallback(
-    (props: BottomTabBarProps) =>
-      useAndroidBlurTarget && useGlassOverlay ? (
-        <TabBarOverlayPublisher store={overlayStore} tabBarProps={props} />
-      ) : (
-        <StreamingTabBar {...props} />
-      ),
-    [overlayStore, useAndroidBlurTarget, useGlassOverlay],
+    (props: BottomTabBarProps) => <StreamingTabBar {...props} />,
+    [],
   );
 
-  const tabs = (
+  return (
     <Tab.Navigator
       screenListeners={navigationWorkListeners}
       detachInactiveScreens
@@ -732,21 +715,6 @@ function TabStack() {
         options={settingsTabOptions}
       />
     </Tab.Navigator>
-  );
-
-  if (!useAndroidBlurTarget) {
-    return tabs;
-  }
-
-  return (
-    <View style={{flex: 1}}>
-      <BlurTargetView ref={blurTargetRef} style={{flex: 1}}>
-        {tabs}
-      </BlurTargetView>
-      {useGlassOverlay ? (
-        <TabBarOverlayOutlet store={overlayStore} blurTarget={blurTarget} />
-      ) : null}
-    </View>
   );
 }
 

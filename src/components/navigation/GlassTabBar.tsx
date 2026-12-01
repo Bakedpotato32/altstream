@@ -1,7 +1,9 @@
 import React, {useCallback, useEffect, useMemo, useRef, useState} from 'react';
-import {BlurView} from 'expo-blur';
 import LinearGradient from 'react-native-linear-gradient';
 import {GestureDetector} from 'react-native-gesture-handler';
+
+const ExpoBlurView: React.ComponentType<any> | null =
+  Platform.OS === 'ios' ? require('expo-blur').BlurView : null;
 import Animated, {
   Easing,
   runOnJS,
@@ -62,13 +64,12 @@ const GlassTabBarBackdrop = React.memo(function GlassTabBarBackdrop({
 
   return (
     <View pointerEvents="none" style={StyleSheet.absoluteFill}>
-      {blurActive && (Platform.OS === 'ios' || blurTarget) && (
-        <BlurView
+      {blurActive && Platform.OS === 'ios' && ExpoBlurView && (
+        <ExpoBlurView
           style={StyleSheet.absoluteFill}
           tint="systemChromeMaterialLight"
           intensity={75}
           blurReductionFactor={3.5}
-          blurMethod={blurTarget ? 'dimezisBlurView' : undefined}
           blurTarget={blurTargetRef}
         />
       )}
@@ -239,7 +240,7 @@ export const GlassTabBar = React.memo(function GlassTabBar({
                 borderRadius: pillRadius,
                 paddingHorizontal: GLASS_BAR_PADDING,
                 backgroundColor:
-                  Platform.OS === 'ios' || blurTarget
+                  Platform.OS === 'ios'
                     ? 'transparent'
                     : 'rgba(255, 255, 255, 0.90)',
               },

@@ -335,8 +335,8 @@ const WafWebViewDialog = () => {
           <View className="flex-row items-center gap-3 px-4 py-3">
             <TVTouchable
               onPress={() => webViewRef.current?.reload()}
-              className="px-4 py-2 rounded-md bg-white/10">
-              <AppText className="text-white text-sm">Reload</AppText>
+              className="px-4 py-2 rounded-md bg-slate-200/80">
+              <AppText className="text-slate-900 text-sm font-medium">Reload</AppText>
             </TVTouchable>
             <TVTouchable
               hasTVPreferredFocus

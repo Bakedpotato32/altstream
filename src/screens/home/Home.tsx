@@ -27,7 +27,6 @@ import ProviderDrawer from '../../components/ProviderDrawer';
 import {NativeStackScreenProps} from '@react-navigation/native-stack';
 import {HomeStackParamList} from '../../App';
 import {Drawer} from 'react-native-drawer-layout';
-import {GestureHandlerRootView} from 'react-native-gesture-handler';
 import {Post} from '../../lib/providers/types';
 import Tutorial from '../../components/Touturial';
 import {QueryErrorBoundary} from '../../components/ErrorBoundary';
@@ -288,7 +287,7 @@ const Home = ({}: Props) => {
     installedProviders.length === 0 ||
     !provider?.value
   ) {
-    return <ScrollView contentContainerStyle={{flexGrow: 1, paddingTop: isTV ? 12 : 32, paddingBottom: isTV ? 0 : floatingTabBarInset}}>
+    return <ScrollView style={{flex: 1, backgroundColor: ALTSTREAM_COLORS.canvas.alabaster}} contentContainerStyle={{flexGrow: 1, paddingTop: isTV ? 12 : 32, paddingBottom: isTV ? 0 : floatingTabBarInset}}>
       {showContinueWatching && <ContinueWatching localOnly />}
       <View style={{flex: 1, minHeight: 400}}>
         {hasInstalledProviders && installedProviders.length === 0 ? (
@@ -302,9 +301,8 @@ const Home = ({}: Props) => {
 
   return (
     <QueryErrorBoundary>
-      <GestureHandlerRootView style={{flex: 1}}>
+      <View style={{flex: 1, backgroundColor: ALTSTREAM_COLORS.canvas.alabaster}}>
         <StatusBarScrim visible={statusBarScrimVisible} />
-        <View style={{flex: 1, backgroundColor: ALTSTREAM_COLORS.canvas.alabaster}}>
           <LinearGradient
             pointerEvents="none"
             colors={[...ALTSTREAM_GRADIENTS.ambientCanvas.colors]}
@@ -413,8 +411,7 @@ const Home = ({}: Props) => {
               </View>
             </Modal>
           ) : null}
-        </View>
-      </GestureHandlerRootView>
+      </View>
     </QueryErrorBoundary>
   );
 };

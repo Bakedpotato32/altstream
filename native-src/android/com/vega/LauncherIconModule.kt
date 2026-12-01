@@ -28,7 +28,6 @@ class LauncherIconModule(reactContext: ReactApplicationContext) : ReactContextBa
             "tomato" to "LauncherTomato",
             "gray" to "LauncherGray",
             "blue" to "LauncherBlue",
-            "lavender" to "LauncherLavender",
         )
         private val ALL_ALIASES = ALIASES.values + DEFAULT_ALIAS
     }
@@ -55,7 +54,6 @@ class LauncherIconModule(reactContext: ReactApplicationContext) : ReactContextBa
             "tomato" to R.style.BootTheme_Tomato,
             "gray" to R.style.BootTheme_Gray,
             "blue" to R.style.BootTheme_Blue,
-            "lavender" to R.style.BootTheme_Lavender,
         )
         val selectedAlias = ALIASES[icon]
         val selectedSplashTheme = splashThemes[icon]

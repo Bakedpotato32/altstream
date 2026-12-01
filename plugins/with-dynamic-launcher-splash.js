@@ -10,11 +10,42 @@ const {
 } = require('expo/config-plugins');
 
 const variants = [
-  {id: 'White', color: '#FFFFFFFF', enabled: false},
-  {id: 'Tomato', color: '#FFFF6347', enabled: false},
-  {id: 'Gray', color: '#FF9E9E9E', enabled: false},
-  {id: 'Blue', color: '#FF2196F3', enabled: false},
-  {id: 'Lavender', color: '#FFB2A4D4', enabled: false},
+  {
+    id: 'White',
+    color: '#FF0EA5E9',
+    splashColor: '#0EA5E9',
+    bgStart: '#F0F9FF',
+    bgCenter: '#ECFDF5',
+    bgEnd: '#FFF7ED',
+    enabled: false,
+  },
+  {
+    id: 'Tomato',
+    color: '#FFF43F5E',
+    splashColor: '#F43F5E',
+    bgStart: '#FFF7ED',
+    bgCenter: '#FFE4E6',
+    bgEnd: '#F0F9FF',
+    enabled: false,
+  },
+  {
+    id: 'Gray',
+    color: '#FF10B981',
+    splashColor: '#10B981',
+    bgStart: '#ECFDF5',
+    bgCenter: '#F1F5F9',
+    bgEnd: '#E0F2FE',
+    enabled: false,
+  },
+  {
+    id: 'Blue',
+    color: '#FF0EA5E9',
+    splashColor: '#0284C7',
+    bgStart: '#E0F2FE',
+    bgCenter: '#BAE6FD',
+    bgEnd: '#ECFDF5',
+    enabled: false,
+  },
 ];
 
 const setStyleItem = (style, name, value) => {
@@ -120,6 +151,7 @@ const withLauncherStyles = config =>
       ['postBootSplashTheme', '@style/AppTheme'],
       ['bootSplashBackground', '@color/bootsplash_background'],
       ['android:windowBackground', '@drawable/vega_bootsplash_background'],
+      ['android:windowLightStatusBar', 'true'],
     ]);
     for (const variant of variants) {
       upsertStyle(styles, `BootTheme.${variant.id}`, 'BootTheme.Base', [
@@ -140,14 +172,12 @@ const bootThemeMethod = `  private fun getBootTheme(): Int {
       "LauncherTomato" -> "tomato"
       "LauncherGray" -> "gray"
       "LauncherBlue" -> "blue"
-      "LauncherLavender" -> "lavender"
       else -> "white"
     }
     return when (selectedIcon) {
       "tomato" -> R.style.BootTheme_Tomato
       "gray" -> R.style.BootTheme_Gray
       "blue" -> R.style.BootTheme_Blue
-      "lavender" -> R.style.BootTheme_Lavender
       else -> R.style.BootTheme_White
     }
   }
@@ -214,21 +244,37 @@ const writeLauncherResources = resRoot => {
   fs.mkdirSync(drawableV26, {recursive: true});
   for (const variant of variants) {
     const id = variant.id.toLowerCase();
+    const bgStart = variant.bgStart || '#F0F9FF';
+    const bgCenter = variant.bgCenter || '#ECFDF5';
+    const bgEnd = variant.bgEnd || '#FFF7ED';
+    fs.writeFileSync(
+      path.join(drawable, `ic_launcher_bg_${id}.xml`),
+      `<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+    <gradient
+        android:angle="315"
+        android:startColor="${bgStart}"
+        android:centerColor="${bgCenter}"
+        android:endColor="${bgEnd}" />
+</shape>\n`,
+    );
+    // Preserve full-color AltStream adaptive foreground (never tint src_in white).
     fs.writeFileSync(
       path.join(drawable, `ic_launcher_foreground_${id}.xml`),
       `<inset xmlns:android="http://schemas.android.com/apk/res/android"
-    android:inset="3%">
-    <bitmap
-        android:gravity="fill"
-        android:src="@mipmap/ic_launcher_foreground"
-        android:tint="${variant.color}"
-        android:tintMode="src_in" />
-</inset>\n`,
+    android:inset="0%"
+    android:drawable="@mipmap/ic_launcher_foreground" />\n`,
+    );
+    fs.writeFileSync(
+      path.join(drawable, `ic_launcher_${id}.xml`),
+      `<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:drawable="@drawable/ic_launcher_bg_${id}" />
+    <item android:drawable="@drawable/ic_launcher_foreground_${id}" />
+</layer-list>\n`,
     );
     fs.writeFileSync(
       path.join(drawableV26, `ic_launcher_${id}.xml`),
       `<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
-    <background android:drawable="@color/iconBackground" />
+    <background android:drawable="@drawable/ic_launcher_bg_${id}" />
     <foreground android:drawable="@drawable/ic_launcher_foreground_${id}" />
 </adaptive-icon>\n`,
     );

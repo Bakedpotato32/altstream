@@ -95,12 +95,12 @@ const withAndroidNativeConfig = config => {
 
       if (existingTextColor) {
         // Update existing
-        existingTextColor._ = '@android:color/white';
+        existingTextColor._ = '#0F172A';
       } else {
         // Add new text color item
         styleElement.item.push({
           $: {name: 'android:textColor'},
-          _: '@android:color/white',
+          _: '#0F172A',
         });
       }
     };

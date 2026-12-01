@@ -68,7 +68,7 @@ const PlayerMenuRow = React.forwardRef<View, PlayerMenuRowProps>(({
                 style={{backgroundColor: ALTSTREAM_COLORS.accents.skySoft}}>
                 <Text
                   className="text-[10px] font-bold uppercase tracking-wider"
-                  style={{color: ALTSTREAM_COLORS.accents.skyDark}}>
+                  style={{color: ALTSTREAM_COLORS.accents.skyDeep}}>
                   {t}
                 </Text>
               </View>

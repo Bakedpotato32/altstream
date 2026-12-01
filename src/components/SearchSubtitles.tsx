@@ -360,7 +360,7 @@ const SearchSubtitles = ({
                             className="rounded-lg px-2 py-1 text-xs font-semibold"
                             style={{
                               backgroundColor: ALTSTREAM_COLORS.accents.skySoft,
-                              color: ALTSTREAM_COLORS.accents.skyDark,
+                              color: ALTSTREAM_COLORS.accents.skyDeep,
                             }}>
                             S{result?.SeriesSeason}
                           </AppText>
@@ -370,7 +370,7 @@ const SearchSubtitles = ({
                             className="rounded-lg px-2 py-1 text-xs font-semibold"
                             style={{
                               backgroundColor: ALTSTREAM_COLORS.accents.emeraldSoft,
-                              color: ALTSTREAM_COLORS.accents.emeraldDark,
+                              color: ALTSTREAM_COLORS.accents.emeraldDeep,
                             }}>
                             E{result?.SeriesEpisode}
                           </AppText>

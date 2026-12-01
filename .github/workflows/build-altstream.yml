@@ -20,6 +20,7 @@ jobs:
       CI: '1'
       APP_VARIANT: standalone
       EXPO_NO_TELEMETRY: '1'
+      REACT_NATIVE_ARCHITECTURES: arm64-v8a
       TMDB_API_KEY: ${{ secrets.TMDB_API_KEY }}
       PROXY_API_URL: ${{ secrets.PROXY_API_URL }}
     steps:
@@ -57,8 +58,6 @@ jobs:
             fi
             sleep 10
           done
-
-      - uses: ./.github/actions/ffmpeg-armv7
 
       - name: Install dependencies
         run: npm ci
@@ -99,7 +98,8 @@ jobs:
           cd android
           ./gradlew :app:assembleRelease --build-cache --no-daemon --max-workers=1 --no-parallel --console=plain --stacktrace \
             '-Dorg.gradle.jvmargs=-Xmx4096m -XX:MaxMetaspaceSize=768m -XX:+UseSerialGC' \
-            -Pkotlin.compiler.execution.strategy=in-process
+            -Pkotlin.compiler.execution.strategy=in-process \
+            -PreactNativeArchitectures=arm64-v8a
 
       - name: Verify and stage APK
         shell: bash
@@ -114,7 +114,7 @@ jobs:
             exit 1
           fi
           APK_FILE="${APKS[0]}"
-          python3 scripts/check-ffmpeg-abis.py "$APK_FILE"
+          python3 scripts/check-ffmpeg-abis.py "$APK_FILE" --abis arm64-v8a
 
           APKSIGNER=$(find "$ANDROID_HOME/build-tools" -name apksigner 2>/dev/null | sort -V | tail -n 1 || true)
           if [ -n "$APKSIGNER" ]; then

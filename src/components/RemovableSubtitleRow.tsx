@@ -2,8 +2,9 @@ import React from 'react';
 import {View} from 'react-native';
 import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import {TVFocusable} from './tv';
+import {ALTSTREAM_COLORS} from './ui/altstreamTheme';
 
-export default function RemovableSubtitleRow({children, title, onRemove, color = 'rgba(255,255,255,0.8)', onTVFocus}: {
+export default function RemovableSubtitleRow({children, title, onRemove, color = ALTSTREAM_COLORS.text.secondary, onTVFocus}: {
   children: React.ReactNode; title: string; onRemove?: () => void; color?: string; onTVFocus?: () => void;
 }) {
   if (!onRemove) return <>{children}</>;

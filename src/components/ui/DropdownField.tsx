@@ -154,7 +154,7 @@ const TVDropdownField = <T,>({
                 padding: 20,
                 borderWidth: 1,
                 borderColor: ALTSTREAM_BORDERS.hairlineWhite,
-                ...ALTSTREAM_SHADOWS.skyGlow,
+                ...ALTSTREAM_SHADOWS.sky,
                 zIndex: 10,
                 overflow: 'hidden',
               }}>

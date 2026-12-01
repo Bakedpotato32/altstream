@@ -9,6 +9,7 @@ import PlayerSubtitleStyleEditor, {readSubtitleQuickStyle, SubtitleQuickStyle} f
 import {defaultPlayerControlStyle, PlayerControlStyle} from '../lib/player/controlStyle';
 import {DEFAULT_HIDDEN_PLAYER_CONTROLS, defaultPlayerControlLayout, getTopControlLimit, PlayerControlId, PlayerControlLayout} from '../lib/player/controlLayout';
 import type {PlayerControl} from './PlayerControlBar';
+import {ALTSTREAM_BORDERS, ALTSTREAM_COLORS, ALTSTREAM_SHADOWS} from './ui/altstreamTheme';
 
 type Ambient = {enabled: boolean; intensity: number; spread: number; responseMs: number};
 type Props = {
@@ -49,22 +50,22 @@ function PlayerControlEditor({layout, controls, color, hiddenControls, appearanc
   return (
     <Modal visible transparent statusBarTranslucent navigationBarTranslucent
       onRequestClose={onClose} animationType="fade">
-      <GestureHandlerRootView style={{flex: 1, backgroundColor: 'rgba(0,0,0,0.62)',
+      <GestureHandlerRootView style={{flex: 1, backgroundColor: 'rgba(15, 23, 42, 0.36)',
         alignItems: 'center', justifyContent: 'center', paddingVertical: 8}}>
         <TVFocusGuide trapFocusLeft trapFocusRight trapFocusUp trapFocusDown
           style={{width: '92%', maxWidth: 600, maxHeight: height - 24, padding: 14,
-            borderRadius: 22, backgroundColor: '#151515', borderWidth: 1, borderColor: '#333'}}>
+            borderRadius: 22, backgroundColor: ALTSTREAM_COLORS.canvas.alabaster, borderWidth: 1, borderColor: ALTSTREAM_BORDERS.hairlineWhite, ...ALTSTREAM_SHADOWS.sky}}>
           <View style={{flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 10}}>
-            <Text style={{flex: 1, color: '#eee', fontSize: 16}}>Player controls</Text>
+            <Text style={{flex: 1, color: ALTSTREAM_COLORS.text.primary, fontSize: 16, fontWeight: '700'}}>Player controls</Text>
             <TVFocusable accessibilityLabel="Reset" onPress={() => {
               if (tab === 'arrange') {setDraft(defaultPlayerControlLayout()); setHidden([...DEFAULT_HIDDEN_PLAYER_CONTROLS]);}
               else if (tab === 'style') {
                 setStyle(defaultPlayerControlStyle());
                 setAmbient({enabled: false, intensity: 0.35, spread: 1, responseMs: 220});
               } else setSubtitle({fontSize: 16, textOpacity: 1, opacity: 1, paddingBottom: 10});
-            }} style={{padding: 8}}><Text style={{color: '#bbb'}}>Reset</Text></TVFocusable>
+            }} style={{padding: 8}}><Text style={{color: ALTSTREAM_COLORS.text.secondary, fontWeight: '600'}}>Reset</Text></TVFocusable>
             <TVFocusable hasTVPreferredFocus accessibilityLabel="Close" onPress={onClose}
-              style={{padding: 8}}><Text style={{color}}>Close</Text></TVFocusable>
+              style={{padding: 8}}><Text style={{color, fontWeight: '700'}}>Close</Text></TVFocusable>
           </View>
           <View style={{flexDirection: 'row', gap: 8, marginBottom: 10}}>
             {(['arrange', 'style', 'subtitles'] as const).map(item => (
@@ -74,9 +75,10 @@ function PlayerControlEditor({layout, controls, color, hiddenControls, appearanc
                 registerScreenFocus={false} accessibilityRole="tab"
                 accessibilityLabel={item === 'arrange' ? 'Arrange' : item === 'style' ? 'Style' : 'Subtitles'}
                 accessibilityState={{selected: tab === item}} onPress={() => setTab(item)}
-                style={{paddingHorizontal: 16, paddingVertical: 8, borderRadius: 16,
-                  backgroundColor: tab === item ? '#353535' : '#202020'}}>
-                <Text style={{color: tab === item ? 'white' : '#999'}}>
+                style={{paddingHorizontal: 16, paddingVertical: 8, borderRadius: 16, borderWidth: 1,
+                  borderColor: tab === item ? color : ALTSTREAM_BORDERS.subtleSlate,
+                  backgroundColor: tab === item ? ALTSTREAM_COLORS.accents.skySoft : '#FFFFFF'}}>
+                <Text style={{color: tab === item ? ALTSTREAM_COLORS.text.primary : ALTSTREAM_COLORS.text.secondary, fontWeight: tab === item ? '700' : '500'}}>
                   {item === 'arrange' ? 'Arrange' : item === 'style' ? 'Style' : 'Subtitles'}
                 </Text>
               </TVFocusable>

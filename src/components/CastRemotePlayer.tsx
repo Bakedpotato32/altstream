@@ -236,7 +236,7 @@ const CastRemotePlayer = ({
             backgroundColor: ALTSTREAM_GLASS.surfaceElevated,
             borderWidth: 1,
             borderColor: ALTSTREAM_BORDERS.hairlineWhite,
-            ...ALTSTREAM_SHADOWS.skyGlow,
+            ...ALTSTREAM_SHADOWS.sky,
           }}>
           <MaterialIcons name="cast-connected" size={42} color={accentColor} />
         </View>
@@ -265,7 +265,7 @@ const CastRemotePlayer = ({
           backgroundColor: ALTSTREAM_GLASS.surfaceElevated,
           borderWidth: 1,
           borderColor: ALTSTREAM_BORDERS.hairlineWhite,
-          ...ALTSTREAM_SHADOWS.skyGlow,
+          ...ALTSTREAM_SHADOWS.sky,
         }}>
         <View className="flex-row items-center">
           <Pressable
@@ -387,10 +387,10 @@ const CastRemotePlayer = ({
               borderWidth: 1,
               borderColor: ALTSTREAM_BORDERS.subtleSlate,
             }}>
-            <MaterialIcons name="stop-circle" size={22} color={ALTSTREAM_COLORS.accents.coralDark} />
+            <MaterialIcons name="stop-circle" size={22} color={ALTSTREAM_COLORS.accents.coralDeep} />
             <Text
               className="text-xs font-semibold ml-2"
-              style={{color: ALTSTREAM_COLORS.accents.coralDark}}>
+              style={{color: ALTSTREAM_COLORS.accents.coralDeep}}>
               Stop casting
             </Text>
           </BouncyPressable>

@@ -7,7 +7,6 @@ import {
   type ViewProps,
   type ViewStyle,
 } from 'react-native';
-import {BlurView} from '@react-native-community/blur';
 import LinearGradient from 'react-native-linear-gradient';
 import {
   ALTSTREAM_BORDERS,
@@ -19,6 +18,13 @@ import {
   type AltStreamShadowTone,
 } from './altstreamTheme';
 
+const NativeBlurView: React.ComponentType<any> | null =
+  Platform.OS === 'ios'
+    ? // Lazy-load native blur only on iOS; Android uses pure translucent layers
+      // so native-stack back transitions never freeze the SurfaceView/Window.
+      require('@react-native-community/blur').BlurView
+    : null;
+
 export type GlassTone = 'neutral' | 'elevated' | 'sky' | 'mint' | 'peach';
 
 export interface GlassSurfaceProps extends ViewProps {
@@ -26,9 +32,10 @@ export interface GlassSurfaceProps extends ViewProps {
   shadowTone?: AltStreamShadowTone | 'none';
   radius?: number;
   /**
-   * Live native blur via `@react-native-community/blur`.
-   * Defaults to true on iOS and false on Android so scrolling lists stay smooth;
-   * pass `enableBlur` explicitly for static Android surfaces or floating bars.
+   * Live native blur via `@react-native-community/blur` on iOS.
+   * On Android, native BlurView inside native-stack screens can freeze the
+   * Window/SurfaceView during pop transitions, so Android always renders a
+   * pure translucent frosted-glass View stack instead.
    */
   enableBlur?: boolean;
   blurAmount?: number;
@@ -43,6 +50,14 @@ const TONE_BACKGROUND: Record<GlassTone, string> = {
   sky: ALTSTREAM_GLASS.surfaceSky,
   mint: ALTSTREAM_GLASS.surfaceMint,
   peach: ALTSTREAM_GLASS.surfacePeach,
+};
+
+const TONE_FROSTED_ANDROID: Record<GlassTone, string> = {
+  neutral: 'rgba(255, 255, 255, 0.84)',
+  elevated: 'rgba(255, 255, 255, 0.92)',
+  sky: 'rgba(240, 249, 255, 0.88)',
+  mint: 'rgba(236, 253, 245, 0.88)',
+  peach: 'rgba(255, 247, 237, 0.88)',
 };
 
 const TONE_BORDER: Record<GlassTone, string> = {
@@ -71,6 +86,11 @@ export const GlassSurface = ({
   const resolvedBorderColor = borderColor ?? TONE_BORDER[tone];
   const gradient =
     gradientPreset === 'none' ? null : ALTSTREAM_GRADIENTS[gradientPreset];
+  const useNativeBlur = Platform.OS === 'ios' && enableBlur && NativeBlurView !== null;
+  const surfaceBackground =
+    Platform.OS === 'android' && enableBlur
+      ? TONE_FROSTED_ANDROID[tone]
+      : TONE_BACKGROUND[tone];
 
   return (
     <View
@@ -87,14 +107,14 @@ export const GlassSurface = ({
         style={[
           styles.innerClip,
           {
-            backgroundColor: TONE_BACKGROUND[tone],
+            backgroundColor: surfaceBackground,
             borderColor: resolvedBorderColor,
             borderRadius: radius,
           },
         ]}>
-        {enableBlur ? (
+        {useNativeBlur ? (
           <View pointerEvents="none" style={StyleSheet.absoluteFill}>
-            <BlurView
+            <NativeBlurView
               style={StyleSheet.absoluteFill}
               blurType="light"
               blurAmount={blurAmount}

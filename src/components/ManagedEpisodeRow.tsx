@@ -73,7 +73,7 @@ export default function ManagedEpisodeRow({
         backgroundColor: LEGACY_TERTIARY_BACKGROUND,
         borderWidth: 1,
         borderColor:
-          selected && selecting ? colors.primary : 'rgba(255,255,255,0.08)',
+          selected && selecting ? colors.primary : colors.outlineVariant,
       }}>
       <TVFocusable
         ref={controlRef}
@@ -116,8 +116,8 @@ export default function ManagedEpisodeRow({
           description={description}
           thumbnail={thumbnail}
           accentColor={colors.primary}
-          textColor="#F5F0EF"
-          mutedTextColor="#D4CBC9"
+          textColor={colors.onSurface}
+          mutedTextColor={colors.onSurfaceVariant}
           onShowDetails={selecting ? undefined : onShowDetails}
         />
       </TVFocusable>

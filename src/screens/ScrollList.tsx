@@ -1,5 +1,5 @@
 import ScreenSafeArea from '../components/ui/ScreenSafeArea';
-import { View, Pressable, useWindowDimensions } from 'react-native';
+import { Platform, View, Pressable, useWindowDimensions } from 'react-native';
 import React, { useEffect, useState, useRef, useMemo, useCallback, memo } from 'react';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { HomeStackParamList, SearchStackParamList } from '../App';
@@ -10,7 +10,9 @@ import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import {useBrowsingProvider} from '../lib/hooks/useVisibleProviders';
 import { settingsStorage } from '../lib/storage';
 import { FlashList } from '@shopify/flash-list';
-import { BlurView } from 'expo-blur';
+
+const ExpoBlurView: React.ComponentType<any> | null =
+  Platform.OS === 'ios' ? require('expo-blur').BlurView : null;
 import SkeletonLoader from '../components/Skeleton';
 import { providerManager } from '../lib/services/ProviderManager';
 import IconButton from '../components/ui/IconButton';
@@ -142,7 +144,7 @@ const ScrollListCard = memo(({
           backgroundColor: colors.surfaceContainerHigh,
           // Fixed width so focus does not shrink the poster.
           borderWidth: isTV ? 3 : 1,
-          borderColor: isFocused ? focusBorderColor : 'rgba(255, 255, 255, 0.08)',
+          borderColor: isFocused ? focusBorderColor : 'rgba(15, 23, 42, 0.08)',
         }}>
         <Image
           source={{
@@ -173,43 +175,64 @@ const ScrollListCard = memo(({
               shadowOpacity: 0.35,
               shadowRadius: 4,
             }}>
-            <BlurView
-              intensity={45}
-              tint="systemMaterialDark"
-              style={{
-                backgroundColor: 'rgba(0, 0, 0, 0.20)',
-                paddingHorizontal: 6,
-                paddingVertical: 2,
-              }}>
-              <AppText
-                role="labelSmallEmphasized"
+            {Platform.OS === 'ios' && ExpoBlurView ? (
+              <ExpoBlurView
+                intensity={45}
+                tint="systemMaterialDark"
                 style={{
-                  color: '#FFFFFF',
-                  fontWeight: '800',
-                  fontSize: 9.5,
-                  letterSpacing: 0.5,
-                  textShadowColor: 'rgba(0, 0, 0, 0.85)',
-                  textShadowOffset: { width: 0, height: 1 },
-                  textShadowRadius: 3,
+                  backgroundColor: 'rgba(0, 0, 0, 0.20)',
+                  paddingHorizontal: 6,
+                  paddingVertical: 2,
                 }}>
-                {activeTag.toUpperCase()}
-              </AppText>
-            </BlurView>
+                <AppText
+                  role="labelSmallEmphasized"
+                  style={{
+                    color: '#FFFFFF',
+                    fontWeight: '800',
+                    fontSize: 9.5,
+                    letterSpacing: 0.5,
+                    textShadowColor: 'rgba(0, 0, 0, 0.85)',
+                    textShadowOffset: { width: 0, height: 1 },
+                    textShadowRadius: 3,
+                  }}>
+                  {activeTag.toUpperCase()}
+                </AppText>
+              </ExpoBlurView>
+            ) : (
+              <View
+                style={{
+                  backgroundColor: 'rgba(15, 23, 42, 0.78)',
+                  paddingHorizontal: 6,
+                  paddingVertical: 2,
+                }}>
+                <AppText
+                  role="labelSmallEmphasized"
+                  style={{
+                    color: '#FFFFFF',
+                    fontWeight: '800',
+                    fontSize: 9.5,
+                    letterSpacing: 0.5,
+                  }}>
+                  {activeTag.toUpperCase()}
+                </AppText>
+              </View>
+            )}
           </View>
         ) : null}
       </View>
       <AppText
         role={viewType === 1 ? 'bodySmall' : 'bodyLargeEmphasized'}
         numberOfLines={2}
-        style={
+        style={[
           viewType === 1
             ? { width: gridPosterWidth, marginTop: 6 }
-            : undefined
-        }
+            : undefined,
+          { color: isFocused ? colors.primary : colors.onSurface },
+        ]}
         className={
           viewType === 1
-            ? `text-center ${isFocused ? 'text-white font-bold' : 'text-m3-on-surface'}`
-            : `ml-3.5 flex-1 ${isFocused ? 'text-white font-bold' : 'text-m3-on-surface'}`
+            ? `text-center ${isFocused ? 'font-bold' : ''}`
+            : `ml-3.5 flex-1 ${isFocused ? 'font-bold' : ''}`
         }>
         {item.title}
       </AppText>

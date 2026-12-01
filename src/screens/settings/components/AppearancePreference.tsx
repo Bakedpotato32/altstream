@@ -9,18 +9,26 @@ import {useM3Colors} from '../../../theme/M3PaletteContext';
 import AppText from '../../../components/ui/Text';
 import Surface from '../../../components/ui/Surface';
 import SettingsSwitchRow from '../../../components/ui/SettingsSwitchRow';
-import {setLauncherIcon, type LauncherIcon} from '../../../lib/launcherIcon';
+import {
+  LAUNCHER_ICON_METADATA,
+  setLauncherIcon,
+  type LauncherIcon,
+} from '../../../lib/launcherIcon';
 import {settingsStorage} from '../../../lib/storage';
 import {TVFocusable} from '../../../components/tv/TVFocusable';
 import {isTV} from '../../../lib/tv';
 
-const LAUNCHER_ICONS: Array<{id: LauncherIcon; label: string; color: string}> =
-  [
-    {id: 'white', label: 'White', color: '#FFFFFF'},
-    {id: 'tomato', label: 'Coral', color: '#F43F5E'},
-    {id: 'gray', label: 'Slate', color: '#64748B'},
-    {id: 'blue', label: 'Sky Blue', color: '#0EA5E9'},
-  ];
+const LAUNCHER_ICONS: Array<{
+  id: LauncherIcon;
+  label: string;
+  color: string;
+  accent: string;
+}> = [
+  {id: 'white', ...LAUNCHER_ICON_METADATA.white, color: LAUNCHER_ICON_METADATA.white.background},
+  {id: 'blue', ...LAUNCHER_ICON_METADATA.blue, color: LAUNCHER_ICON_METADATA.blue.background},
+  {id: 'gray', ...LAUNCHER_ICON_METADATA.gray, color: LAUNCHER_ICON_METADATA.gray.background},
+  {id: 'tomato', ...LAUNCHER_ICON_METADATA.tomato, color: LAUNCHER_ICON_METADATA.tomato.background},
+];
 
 const AppearancePreference = () => {
   const source = useThemeStore(state => state.source);
@@ -186,17 +194,9 @@ const AppearancePreference = () => {
                       width: 52,
                     }}>
                     <MaterialCommunityIcons
-                      name={isSelected ? 'check' : 'rocket-launch-outline'}
+                      name={isSelected ? 'check' : 'play-circle-outline'}
                       size={22}
-                      color={
-                        isSelected
-                          ? icon.id === 'white'
-                            ? '#211F1E'
-                            : colors.scrim
-                          : icon.id === 'white'
-                            ? '#211F1E'
-                            : '#17100F'
-                      }
+                      color={icon.accent}
                     />
                   </TVFocusable>
                 );

@@ -7,7 +7,7 @@ import SkeletonLoader from './Skeleton';
 // Downloads use the shared native shimmer; season placeholders remain static.
 const EpisodeListSkeleton = ({downloaded = false}: {downloaded?: boolean}) => {
   const colors = useM3Colors();
-  const fill = downloaded ? colors.surfaceContainerHighest : '#333333';
+  const fill = colors.surfaceContainerHighest;
   if (downloaded) {
     const block = (width: number | string, height: number, radius: number) => (
       <SkeletonLoader width={width} height={height} marginVertical={0}
@@ -41,7 +41,7 @@ const EpisodeListSkeleton = ({downloaded = false}: {downloaded?: boolean}) => {
             borderRadius: downloaded ? 20 : 14,
             paddingHorizontal: downloaded ? 16 : 12,
             backgroundColor: downloaded ? colors.surfaceContainerHigh : LEGACY_TERTIARY_BACKGROUND,
-            borderColor: downloaded ? colors.outlineVariant : 'rgba(255,255,255,0.08)',
+            borderColor: colors.outlineVariant,
           }]}>
             <View style={{width: downloaded ? 80 : 88, height: downloaded ? 45 : 56, borderRadius: downloaded ? 12 : 4, backgroundColor: fill}} />
             <View style={styles.text}>

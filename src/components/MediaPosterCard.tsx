@@ -1,9 +1,11 @@
 import {NavigationContext} from '@react-navigation/native';
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import React from 'react';
-import {Image, Pressable, TouchableOpacity, View} from 'react-native';
+import {Image, Platform, Pressable, TouchableOpacity, View} from 'react-native';
 import Animated from 'react-native-reanimated';
-import {BlurView} from 'expo-blur';
+
+const ExpoBlurView: React.ComponentType<any> | null =
+  Platform.OS === 'ios' ? require('expo-blur').BlurView : null;
 import {ALTSTREAM_BORDERS, ALTSTREAM_COLORS, ALTSTREAM_GLASS, ALTSTREAM_SHADOWS} from './ui/altstreamTheme';
 import {haptics} from './ui/haptics';
 import {useM3Colors} from '../theme/M3PaletteContext';
@@ -299,25 +301,45 @@ const MediaPosterCardBase = React.forwardRef<View, MediaPosterCardProps>(
                         borderColor: ALTSTREAM_BORDERS.innerWhite,
                         ...ALTSTREAM_SHADOWS.sky,
                       }}>
-                      <BlurView
-                        intensity={45}
-                        tint="systemMaterialLight"
-                        style={{
-                          backgroundColor: ALTSTREAM_GLASS.surfaceElevated,
-                          paddingHorizontal: 7,
-                          paddingVertical: 2.5,
-                        }}>
-                        <AppText
-                          role="labelSmallEmphasized"
+                      {Platform.OS === 'ios' && ExpoBlurView ? (
+                        <ExpoBlurView
+                          intensity={45}
+                          tint="systemMaterialLight"
                           style={{
-                            color: ALTSTREAM_COLORS.accents.skyDeep,
-                            fontWeight: '800',
-                            fontSize: 10,
-                            letterSpacing: 0.6,
+                            backgroundColor: ALTSTREAM_GLASS.surfaceElevated,
+                            paddingHorizontal: 7,
+                            paddingVertical: 2.5,
                           }}>
-                          {activeTag.trim().toUpperCase()}
-                        </AppText>
-                      </BlurView>
+                          <AppText
+                            role="labelSmallEmphasized"
+                            style={{
+                              color: ALTSTREAM_COLORS.accents.skyDeep,
+                              fontWeight: '800',
+                              fontSize: 10,
+                              letterSpacing: 0.6,
+                            }}>
+                            {activeTag.trim().toUpperCase()}
+                          </AppText>
+                        </ExpoBlurView>
+                      ) : (
+                        <View
+                          style={{
+                            backgroundColor: 'rgba(255, 255, 255, 0.92)',
+                            paddingHorizontal: 7,
+                            paddingVertical: 2.5,
+                          }}>
+                          <AppText
+                            role="labelSmallEmphasized"
+                            style={{
+                              color: ALTSTREAM_COLORS.accents.skyDeep,
+                              fontWeight: '800',
+                              fontSize: 10,
+                              letterSpacing: 0.6,
+                            }}>
+                            {activeTag.trim().toUpperCase()}
+                          </AppText>
+                        </View>
+                      )}
                     </View>
                   ) : null}
 

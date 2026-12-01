@@ -181,8 +181,11 @@ export default function Info({route, navigation}: Props): React.JSX.Element {
   useFocusEffect(
     useCallback(() => {
       const onBack = () => {
-        navigation.goBack();
-        return true;
+        if (navigation.canGoBack()) {
+          navigation.goBack();
+          return true;
+        }
+        return false;
       };
       const sub = BackHandler.addEventListener('hardwareBackPress', onBack);
       return () => sub.remove();

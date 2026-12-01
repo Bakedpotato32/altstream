@@ -52,7 +52,7 @@ export default function PlayerMoreMenu({
             borderRadius: 20,
             borderWidth: 1,
             borderColor: ALTSTREAM_BORDERS.hairlineWhite,
-            ...ALTSTREAM_SHADOWS.skyGlow,
+            ...ALTSTREAM_SHADOWS.sky,
           }}>
           <View
             style={{

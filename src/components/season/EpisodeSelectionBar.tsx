@@ -203,22 +203,25 @@ export const EpisodeSelectCheck = ({
 }: {
   selected: boolean;
   color: string;
-}) => (
-  <View
-    style={{
-      alignItems: 'center',
-      height: 48,
-      justifyContent: 'center',
-      width: 48,
-    }}>
-    <MaterialCommunityIcons
-      name={
-        selected ? 'checkbox-marked-circle' : 'checkbox-blank-circle-outline'
-      }
-      size={26}
-      color={selected ? color : '#D4CBC9'}
-    />
-  </View>
-);
+}) => {
+  const colors = useM3Colors();
+  return (
+    <View
+      style={{
+        alignItems: 'center',
+        height: 48,
+        justifyContent: 'center',
+        width: 48,
+      }}>
+      <MaterialCommunityIcons
+        name={
+          selected ? 'checkbox-marked-circle' : 'checkbox-blank-circle-outline'
+        }
+        size={26}
+        color={selected ? color : colors.onSurfaceVariant}
+      />
+    </View>
+  );
+};
 
 export default EpisodeSelectionBar;

@@ -106,11 +106,32 @@ export const scheduleDeferredRender = (render: () => void): (() => void) => {
   };
 };
 
+const navigationInteractionTimers = new Map<string, ReturnType<typeof setTimeout>>();
+
 export const navigationWorkListeners = {
-  transitionStart: (event: {target?: string}) =>
-    beginUIInteraction('navigation:' + event.target),
-  transitionEnd: (event: {target?: string}) =>
-    endUIInteraction('navigation:' + event.target),
+  transitionStart: (event: {target?: string}) => {
+    const key = 'navigation:' + event.target;
+    const existing = navigationInteractionTimers.get(key);
+    if (existing) clearTimeout(existing);
+    beginUIInteraction(key);
+    // Guard against cancelled/interrupted Android back gestures where transitionEnd never fires.
+    navigationInteractionTimers.set(
+      key,
+      setTimeout(() => {
+        navigationInteractionTimers.delete(key);
+        endUIInteraction(key);
+      }, 1500),
+    );
+  },
+  transitionEnd: (event: {target?: string}) => {
+    const key = 'navigation:' + event.target;
+    const existing = navigationInteractionTimers.get(key);
+    if (existing) {
+      clearTimeout(existing);
+      navigationInteractionTimers.delete(key);
+    }
+    endUIInteraction(key);
+  },
 };
 
 const interactionCommits = new Set<() => void>();

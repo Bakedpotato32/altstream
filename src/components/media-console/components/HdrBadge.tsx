@@ -91,7 +91,7 @@ export default function HdrBadge({videoView, source, suspended, scale, backgroun
             backgroundColor: ALTSTREAM_GLASS.surfaceElevated,
             borderWidth: 1,
             borderColor: ALTSTREAM_BORDERS.hairlineWhite,
-            ...ALTSTREAM_SHADOWS.skyGlow,
+            ...ALTSTREAM_SHADOWS.sky,
           }}>
           <Text style={{color: ALTSTREAM_COLORS.text.primary, fontSize: 19, fontWeight: '700', marginBottom: 12}}>HDR playback</Text>
           {[
@@ -106,7 +106,7 @@ export default function HdrBadge({videoView, source, suspended, scale, backgroun
           )}
           <TVFocusable registerScreenFocus={false} hasTVPreferredFocus accessibilityLabel="Close HDR details"
             onPress={() => {setDetails(null); onInteract();}} style={{alignSelf: 'flex-end', padding: 12}}>
-            <Text style={{color: ALTSTREAM_COLORS.accents.skyDark, fontWeight: '700'}}>Close</Text>
+            <Text style={{color: ALTSTREAM_COLORS.accents.skyDeep, fontWeight: '700'}}>Close</Text>
           </TVFocusable>
         </TVFocusGuide>
       </View>

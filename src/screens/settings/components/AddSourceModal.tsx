@@ -218,7 +218,7 @@ export const AddSourceModal: React.FC<AddSourceModalProps> = ({
             How to create provider{' '}
             <Text
               accessibilityRole="link"
-              style={{color: '#38BDF8', fontSize: 14, lineHeight: 20}}
+              style={{color: '#0284C7', fontSize: 14, lineHeight: 20}}
               onPress={() => Linking.openURL(socialLinks.github)}>
               here
             </Text>
