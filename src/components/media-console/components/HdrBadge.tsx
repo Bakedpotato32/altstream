@@ -3,6 +3,12 @@ import React, {useEffect, useState} from 'react';
 import HdrFormatIcon, {hdrIconWidth} from './HdrFormatIcon';
 import {AppState, findNodeHandle, Modal, NativeModules, Platform, Text, View} from 'react-native';
 import {TVFocusable, TVFocusGuide} from '../../tv';
+import {
+  ALTSTREAM_BORDERS,
+  ALTSTREAM_COLORS,
+  ALTSTREAM_GLASS,
+  ALTSTREAM_SHADOWS,
+} from '../../ui/altstreamTheme';
 
 type HdrStatus = {
   type: string; codec: string; resolution: string; transfer: string;
@@ -62,7 +68,10 @@ export default function HdrBadge({videoView, source, suspended, scale, backgroun
   }, [width, onWidthChange]);
   return <>
     {status && <View style={{justifyContent: 'center', marginRight: 20 * scale,
-      backgroundColor: `rgba(0,0,0,${backgroundOpacity})`, borderRadius: 20 * scale}}>
+      backgroundColor: `rgba(255,255,255,${backgroundOpacity > 0 ? backgroundOpacity : 0.84})`,
+      borderWidth: 1,
+      borderColor: ALTSTREAM_BORDERS.hairlineWhite,
+      borderRadius: 20 * scale}}>
       <TVFocusable registerScreenFocus={false} accessibilityRole="button" accessibilityLabel="HDR playback details"
         onPress={() => {onInteract(); setDetails(status);}}
         borderRadius={20 * scale} style={{...topControlPillStyle(scale), width: buttonWidth,
@@ -72,23 +81,32 @@ export default function HdrBadge({videoView, source, suspended, scale, backgroun
     </View>}
     {details && <Modal transparent visible animationType="fade" statusBarTranslucent navigationBarTranslucent
       onRequestClose={() => {setDetails(null); onInteract();}}>
-      <View style={{flex: 1, backgroundColor: '#000a', justifyContent: 'center', alignItems: 'center', padding: 20}}>
+      <View style={{flex: 1, backgroundColor: 'rgba(15, 23, 42, 0.36)', justifyContent: 'center', alignItems: 'center', padding: 20}}>
         <TVFocusGuide trapFocusUp trapFocusDown trapFocusLeft trapFocusRight
-          style={{width: '100%', maxWidth: 440, padding: 20, borderRadius: 20, backgroundColor: '#171717'}}>
-          <Text style={{color: '#eee', fontSize: 19, fontWeight: '700', marginBottom: 12}}>HDR playback</Text>
+          style={{
+            width: '100%',
+            maxWidth: 440,
+            padding: 20,
+            borderRadius: 20,
+            backgroundColor: ALTSTREAM_GLASS.surfaceElevated,
+            borderWidth: 1,
+            borderColor: ALTSTREAM_BORDERS.hairlineWhite,
+            ...ALTSTREAM_SHADOWS.skyGlow,
+          }}>
+          <Text style={{color: ALTSTREAM_COLORS.text.primary, fontSize: 19, fontWeight: '700', marginBottom: 12}}>HDR playback</Text>
           {[
             ['Format', details.type], ['Resolution', details.resolution], ['Codec', details.codec],
             ['Transfer', details.transfer], ['Color space', details.colorSpace],
             ['HDR/SDR brightness ratio', typeof details.headroom === 'number' ? `${details.headroom.toFixed(2)}×` : 'Not reported'], ['Display supports', details.displayTypes],
-          ].map(([label, value]) => <Text key={label} style={{color: '#ccc', fontSize: 13, marginBottom: 8}}>{label}: {value}</Text>)}
+          ].map(([label, value]) => <Text key={label} style={{color: ALTSTREAM_COLORS.text.secondary, fontSize: 13, marginBottom: 8}}>{label}: {value}</Text>)}
           {typeof details.maxCllNits === 'number' && Number.isFinite(details.maxCllNits) && details.maxCllNits > 0 && details.maxCllNits <= 10000 && (
-            <Text style={{color: '#ccc', fontSize: 13, marginBottom: 8}}>
+            <Text style={{color: ALTSTREAM_COLORS.text.secondary, fontSize: 13, marginBottom: 8}}>
               Video peak: {details.maxCllNits} nits (metadata, MaxCLL)
             </Text>
           )}
           <TVFocusable registerScreenFocus={false} hasTVPreferredFocus accessibilityLabel="Close HDR details"
             onPress={() => {setDetails(null); onInteract();}} style={{alignSelf: 'flex-end', padding: 12}}>
-            <Text style={{color: '#eee'}}>Close</Text>
+            <Text style={{color: ALTSTREAM_COLORS.accents.skyDark, fontWeight: '700'}}>Close</Text>
           </TVFocusable>
         </TVFocusGuide>
       </View>

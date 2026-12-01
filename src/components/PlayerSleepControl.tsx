@@ -7,6 +7,11 @@ import {isTV} from '../lib/tv';
 import {TVFocusable} from './tv';
 import {useM3HostTheme} from '../theme/M3PaletteContext';
 import {
+  ALTSTREAM_BORDERS,
+  ALTSTREAM_COLORS,
+  ALTSTREAM_GLASS,
+} from './ui/altstreamTheme';
+import {
   MAX_SLEEP_MINUTES,
   SLEEP_TIMER_OPTIONS,
   SleepTimerOption,
@@ -26,7 +31,9 @@ const roundButton = {
   width: 36,
   height: 36,
   borderRadius: 18,
-  backgroundColor: '#262626',
+  backgroundColor: ALTSTREAM_COLORS.accents.skySoft,
+  borderWidth: 1,
+  borderColor: ALTSTREAM_BORDERS.subtleSlate,
   alignItems: 'center' as const,
   justifyContent: 'center' as const,
 };
@@ -56,7 +63,7 @@ const PlayerSleepControl = forwardRef<View, Props>(
         contentContainerStyle={{paddingHorizontal: 8, paddingBottom: 8}}>
         <Text
           style={{
-            color: 'white',
+            color: ALTSTREAM_COLORS.text.primary,
             fontSize: 15,
             fontWeight: '700',
             textAlign: 'center',
@@ -67,7 +74,7 @@ const PlayerSleepControl = forwardRef<View, Props>(
         <Text
           accessibilityLiveRegion="polite"
           style={{
-            color: 'white',
+            color: ALTSTREAM_COLORS.text.primary,
             fontSize: 19,
             fontWeight: '700',
             textAlign: 'center',
@@ -100,7 +107,11 @@ const PlayerSleepControl = forwardRef<View, Props>(
             <MaterialCommunityIcons
               name="minus"
               size={22}
-              color={draft === 0 ? '#777777' : 'white'}
+              color={
+                draft === 0
+                  ? ALTSTREAM_COLORS.text.muted
+                  : ALTSTREAM_COLORS.text.primary
+              }
             />
           </TVFocusable>
           <View style={{flex: 1}}>
@@ -108,7 +119,7 @@ const PlayerSleepControl = forwardRef<View, Props>(
               <View
                 style={{
                   height: 6,
-                  backgroundColor: '#555555',
+                  backgroundColor: '#CBD5E1',
                   borderRadius: 3,
                   overflow: 'hidden',
                 }}>
@@ -138,9 +149,9 @@ const PlayerSleepControl = forwardRef<View, Props>(
                   colors={{
                     thumbColor: accentColor,
                     activeTrackColor: accentColor,
-                    inactiveTrackColor: '#555555',
-                    activeTickColor: '#171717',
-                    inactiveTickColor: '#999999',
+                    inactiveTrackColor: '#CBD5E1',
+                    activeTickColor: '#FFFFFF',
+                    inactiveTickColor: '#94A3B8',
                   }}
                   modifiers={[fillMaxWidth()]}
                 />
@@ -159,13 +170,17 @@ const PlayerSleepControl = forwardRef<View, Props>(
             <MaterialCommunityIcons
               name="plus"
               size={22}
-              color={draft >= MAX_SLEEP_MINUTES ? '#777777' : 'white'}
+              color={
+                draft >= MAX_SLEEP_MINUTES
+                  ? ALTSTREAM_COLORS.text.muted
+                  : ALTSTREAM_COLORS.text.primary
+              }
             />
           </TVFocusable>
         </View>
         <Text
           style={{
-            color: '#bbbbbb',
+            color: ALTSTREAM_COLORS.text.secondary,
             textAlign: 'center',
             fontSize: 12,
             marginBottom: 6,
@@ -198,13 +213,21 @@ const PlayerSleepControl = forwardRef<View, Props>(
                   paddingHorizontal: 10,
                   paddingVertical: 4,
                   borderRadius: 18,
-                  backgroundColor: selected ? '#444444' : '#262626',
+                  backgroundColor: selected
+                    ? ALTSTREAM_COLORS.accents.skySoft
+                    : ALTSTREAM_GLASS.surface,
+                  borderWidth: 1,
+                  borderColor: selected
+                    ? accentColor
+                    : ALTSTREAM_BORDERS.subtleSlate,
                   alignItems: 'center',
                   justifyContent: 'center',
                 }}>
                 <Text
                   style={{
-                    color: selected ? accentColor : 'white',
+                    color: selected
+                      ? accentColor
+                      : ALTSTREAM_COLORS.text.primary,
                     fontSize: 13,
                     fontWeight: '700',
                   }}>

@@ -365,7 +365,7 @@ export default function Info({route, navigation}: Props): React.JSX.Element {
           justifyContent: 'center',
           padding: 24,
         }}>
-        <StatusBar style="light" />
+        <StatusBar style="dark" />
         <AppText
           role="headlineSmallEmphasized"
           style={{color: colors.error, textAlign: 'center'}}>
@@ -401,8 +401,8 @@ export default function Info({route, navigation}: Props): React.JSX.Element {
     !info || (dynamicInfoAccentEnabled && !initialAccentReady);
   if (isContentLoading) {
     return (
-      <View style={{backgroundColor: '#000000', flex: 1}}>
-        <StatusBar style="light" />
+      <View style={{backgroundColor: colors.background, flex: 1}}>
+        <StatusBar style="dark" />
         <InfoSkeleton onBack={navigation.goBack} />
       </View>
     );
@@ -445,7 +445,7 @@ export default function Info({route, navigation}: Props): React.JSX.Element {
             ) : null}
           </View>
           <StatusBarScrim visible={statusBarScrimVisible} />
-          <StatusBar style="light" />
+          <StatusBar style="dark" />
           <TVFocusGuide autoFocus={true} trapFocusDown={true} trapFocusRight={true} style={{flex: 1}}>
           <ScreenOverlayHost>
           <FlatList

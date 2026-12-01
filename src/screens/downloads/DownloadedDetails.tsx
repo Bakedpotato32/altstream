@@ -154,8 +154,8 @@ const DownloadedFileDetails = ({navigation, route}: DownloadedDetailsProps) => {
 
   if (!group) {
     return (
-      <View className="flex-1 items-center justify-center bg-black px-6">
-        <Text className="text-center text-white/70">
+      <View className="flex-1 items-center justify-center bg-m3-background px-6">
+        <Text className="text-center text-m3-on-surface-variant">
           This downloaded title is no longer available.
         </Text>
         <TVFocusable
@@ -244,7 +244,7 @@ const DownloadedFileDetails = ({navigation, route}: DownloadedDetailsProps) => {
   const hasArtwork = !!(metadata.background || metadata.poster);
 
   return (
-    <TVFocusGuide autoFocus={true} trapFocusRight={true} style={{flex: 1, backgroundColor: '#000000'}}>
+    <TVFocusGuide autoFocus={true} trapFocusRight={true} style={{flex: 1, backgroundColor: colors.background}}>
 
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{paddingBottom: selecting ? 120 : 0}}>
         <DetailsHero
@@ -275,7 +275,7 @@ const DownloadedFileDetails = ({navigation, route}: DownloadedDetailsProps) => {
           onBack={() => navigation.goBack()}
         />
 
-        <View className={`bg-black px-5 pb-6 ${metadata.synopsis ? '' : 'pt-3'}`}>
+        <View className={`bg-m3-background px-5 pb-6 ${metadata.synopsis ? '' : 'pt-3'}`}>
           {seasonOptions.length > 0 ? (
             <DropdownField
               options={seasonOptions}

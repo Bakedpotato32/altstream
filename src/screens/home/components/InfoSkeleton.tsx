@@ -5,11 +5,12 @@ import {View} from 'react-native';
 import SkeletonLoader from '../../../components/Skeleton';
 import {TVFocusable} from '../../../components/tv';
 import {isTV} from '../../../lib/tv/constants';
+import {ALTSTREAM_COLORS} from '../../../components/ui/altstreamTheme';
 
 const InfoSkeleton = ({onBack}: {onBack: () => void}) => {
   const insets = useSafeAreaInsets();
   return (
-  <View style={{backgroundColor: '#000000', flex: 1}}>
+  <View style={{backgroundColor: ALTSTREAM_COLORS.canvas.alabaster, flex: 1}}>
     <SkeletonLoader
       show
       height={340}
@@ -33,7 +34,7 @@ const InfoSkeleton = ({onBack}: {onBack: () => void}) => {
         top: isTV ? 36 : insets.top + 12,
         width: 48,
       }}>
-      <MaterialCommunityIcons name="arrow-left" color="#FFFFFF" size={28} />
+      <MaterialCommunityIcons name="arrow-left" color={ALTSTREAM_COLORS.text.primary} size={28} />
     </TVFocusable>
     <View style={{gap: 14, paddingHorizontal: 20, paddingTop: 22}}>
       <SkeletonLoader show height={38} width={190} marginVertical={0} />

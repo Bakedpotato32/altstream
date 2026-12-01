@@ -208,7 +208,7 @@ export const SeasonSearchSortBar: React.FC<SeasonSearchSortBarProps> = ({
                 style={[
                   styles.tvInputContainer,
                   {
-                    backgroundColor: colors.surface || '#171717',
+                    backgroundColor: colors.surface || '#FFFFFF',
                     borderColor: focusBorderColor,
                   },
                 ]}>
@@ -274,7 +274,7 @@ export const SeasonSearchSortBar: React.FC<SeasonSearchSortBarProps> = ({
                   ]}>
                   <Text
                     style={{
-                      color: colors.onPrimary || '#000000',
+                      color: colors.onPrimary || '#FFFFFF',
                       fontSize: 14,
                       fontWeight: '700',
                     }}>

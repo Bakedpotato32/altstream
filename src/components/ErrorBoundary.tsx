@@ -14,11 +14,11 @@ export const ErrorFallback: React.FC<ErrorFallbackProps> = ({
 }) => {
   const {primary} = useThemeStore();
   return (
-    <View className="flex-1 justify-center items-center p-4 bg-black">
-      <Text className="text-red-400 text-lg font-bold mb-4 text-center">
+    <View className="flex-1 justify-center items-center p-4 bg-slate-50">
+      <Text className="text-rose-500 text-lg font-bold mb-4 text-center">
         Something went wrong
       </Text>
-      <Text className="text-gray-400 text-sm mb-6 text-center">
+      <Text className="text-slate-600 text-sm mb-6 text-center">
         {error.message || 'An unexpected error occurred'}
       </Text>
       <TVTouchable

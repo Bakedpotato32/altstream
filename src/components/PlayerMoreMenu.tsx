@@ -4,6 +4,12 @@ import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import {TVFocusable, TVFocusGuide} from './tv';
 import {PlayerControl, PlayerControlIcon} from './PlayerControlBar';
 import {PlayerControlStyle} from '../lib/player/controlStyle';
+import {
+  ALTSTREAM_BORDERS,
+  ALTSTREAM_COLORS,
+  ALTSTREAM_GLASS,
+  ALTSTREAM_SHADOWS,
+} from './ui/altstreamTheme';
 
 export default function PlayerMoreMenu({
   controls,
@@ -27,7 +33,7 @@ export default function PlayerMoreMenu({
       <View
         style={{
           flex: 1,
-          backgroundColor: 'rgba(0,0,0,0.6)',
+          backgroundColor: 'rgba(15, 23, 42, 0.36)',
           alignItems: 'center',
           justifyContent: 'center',
           padding: 16,
@@ -42,8 +48,11 @@ export default function PlayerMoreMenu({
             maxWidth: 440,
             maxHeight: '90%',
             padding: 14,
-            backgroundColor: '#171717',
+            backgroundColor: ALTSTREAM_GLASS.surfaceElevated,
             borderRadius: 20,
+            borderWidth: 1,
+            borderColor: ALTSTREAM_BORDERS.hairlineWhite,
+            ...ALTSTREAM_SHADOWS.skyGlow,
           }}>
           <View
             style={{
@@ -54,9 +63,9 @@ export default function PlayerMoreMenu({
             <Text
               numberOfLines={1}
               style={{
-                color: 'white',
+                color: ALTSTREAM_COLORS.text.primary,
                 fontSize: 16 * appearance.scale,
-                fontWeight: '600',
+                fontWeight: '700',
                 flex: 1,
               }}>
               Settings
@@ -68,9 +77,21 @@ export default function PlayerMoreMenu({
               onPress={onClose}
               focusBorderColor={color}
               borderRadius={22}
-              style={{width: 44, height: 44, borderRadius: 22,
-                backgroundColor: '#292929', alignItems: 'center', justifyContent: 'center'}}>
-              <MaterialCommunityIcons name="close" size={22} color="#ddd" />
+              style={{
+                width: 44,
+                height: 44,
+                borderRadius: 22,
+                backgroundColor: ALTSTREAM_COLORS.accents.skySoft,
+                borderWidth: 1,
+                borderColor: ALTSTREAM_BORDERS.subtleSlate,
+                alignItems: 'center',
+                justifyContent: 'center',
+              }}>
+              <MaterialCommunityIcons
+                name="close"
+                size={22}
+                color={ALTSTREAM_COLORS.text.primary}
+              />
             </TVFocusable>
           </View>
           <ScrollView
@@ -97,12 +118,19 @@ export default function PlayerMoreMenu({
                   minHeight: 44,
                   marginBottom: i < controls.length - 1 ? 8 : 0,
                   borderRadius: 16,
-                  backgroundColor: '#252525',
+                  backgroundColor: ALTSTREAM_GLASS.surface,
                   borderWidth: 1,
-                  borderColor: '#333',
+                  borderColor: ALTSTREAM_BORDERS.subtleSlate,
                 }}>
-                <View style={{width: 40 * appearance.scale, height: 40 * appearance.scale,
-                  borderRadius: 12, backgroundColor: '#323232', alignItems: 'center', justifyContent: 'center'}}>
+                <View
+                  style={{
+                    width: 40 * appearance.scale,
+                    height: 40 * appearance.scale,
+                    borderRadius: 12,
+                    backgroundColor: ALTSTREAM_COLORS.accents.skySoft,
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                  }}>
                   <PlayerControlIcon
                     control={control}
                     size={24 * appearance.scale}
@@ -111,12 +139,19 @@ export default function PlayerMoreMenu({
                 <View style={{flex: 1}}>
                   <Text
                     numberOfLines={1}
-                    style={{color: '#eee', fontSize: 14 * appearance.scale}}>
+                    style={{
+                      color: ALTSTREAM_COLORS.text.primary,
+                      fontWeight: '600',
+                      fontSize: 14 * appearance.scale,
+                    }}>
                     {control.title}
                   </Text>
                   <Text
                     numberOfLines={1}
-                    style={{color: '#aaa', fontSize: 12 * appearance.scale}}>
+                    style={{
+                      color: ALTSTREAM_COLORS.text.secondary,
+                      fontSize: 12 * appearance.scale,
+                    }}>
                     {appearance.labels === 'short'
                       ? control.shortLabel || control.label
                       : control.label}

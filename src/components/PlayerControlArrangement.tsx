@@ -6,8 +6,19 @@ import Animated, {runOnJS, useAnimatedStyle, useSharedValue} from 'react-native-
 import {isTV} from '../lib/tv/constants';
 import {TVFocusable} from './tv';
 import {PlayerControl, PlayerControlIcon} from './PlayerControlBar';
-import {MAX_TOP_CONTROLS, movePlayerControl, normalizePlayerControlLayout,
-  PlayerControlBar, PlayerControlId, PlayerControlLayout} from '../lib/player/controlLayout';
+import {
+  MAX_TOP_CONTROLS,
+  movePlayerControl,
+  normalizePlayerControlLayout,
+  PlayerControlBar,
+  PlayerControlId,
+  PlayerControlLayout,
+} from '../lib/player/controlLayout';
+import {
+  ALTSTREAM_BORDERS,
+  ALTSTREAM_COLORS,
+  ALTSTREAM_GLASS,
+} from './ui/altstreamTheme';
 
 const TOP_Y = 24;
 const BOTTOM_Y = 96;
@@ -132,7 +143,7 @@ function ControlToken({
       {!top && (
         <Text
           numberOfLines={1}
-          style={{color: 'white', fontSize: 11, marginTop: 2}}>
+          style={{color: ALTSTREAM_COLORS.text.primary, fontSize: 11, fontWeight: '600', marginTop: 2}}>
           {EDITOR_LABELS[control.id]}
         </Text>
       )}
@@ -144,8 +155,8 @@ function ControlToken({
     paddingVertical: 4,
     borderRadius: top ? 21 : 10,
     borderWidth: 1,
-    borderColor: selected ? color : 'transparent',
-    backgroundColor: selected ? '#353535' : '#242424',
+    borderColor: selected ? color : ALTSTREAM_BORDERS.subtleSlate,
+    backgroundColor: selected ? ALTSTREAM_COLORS.accents.skySoft : ALTSTREAM_GLASS.surfaceElevated,
     alignItems: 'center' as const,
     justifyContent: 'center' as const,
   };
@@ -328,15 +339,17 @@ export default function PlayerControlArrangement({layout, hiddenControls, contro
         paddingHorizontal: icon ? 6 : 14,
         alignItems: 'center',
         justifyContent: 'center',
-        backgroundColor: filled ? color : '#242424',
+        backgroundColor: filled ? color : ALTSTREAM_GLASS.surfaceElevated,
+        borderWidth: 1,
+        borderColor: filled ? color : ALTSTREAM_BORDERS.subtleSlate,
         borderRadius: 16,
       }}>
       {icon ? (
-        <MaterialCommunityIcons name={icon} size={19} color="#bbbbbb" />
+        <MaterialCommunityIcons name={icon} size={19} color={ALTSTREAM_COLORS.text.primary} />
       ) : (
         <Text
           style={{
-            color: filled ? '#111111' : '#bbbbbb',
+            color: filled ? '#FFFFFF' : ALTSTREAM_COLORS.text.primary,
             fontSize: 13,
             fontWeight: '600',
           }}>
@@ -352,7 +365,7 @@ export default function PlayerControlArrangement({layout, hiddenControls, contro
               <>
                 <Text
                   numberOfLines={2}
-                  style={{color: '#999', fontSize: 11, marginBottom: 10}}>
+                  style={{color: ALTSTREAM_COLORS.text.secondary, fontSize: 11, marginBottom: 10}}>
                   {message}
                 </Text>
                 <View
@@ -360,7 +373,7 @@ export default function PlayerControlArrangement({layout, hiddenControls, contro
                     setCanvasWidth(event.nativeEvent.layout.width)
                   }
                   style={{height: canvasHeight}}>
-                  <Text style={{color: '#aaa', fontSize: 11}}>
+                  <Text style={{color: ALTSTREAM_COLORS.text.secondary, fontSize: 11, fontWeight: '600'}}>
                     Top row · {draft.top.length}/{limit}
                   </Text>
                   <View
@@ -372,7 +385,9 @@ export default function PlayerControlArrangement({layout, hiddenControls, contro
                       right: 0,
                       height: 50,
                       borderRadius: 12,
-                      backgroundColor: '#1c1c1c',
+                      backgroundColor: ALTSTREAM_GLASS.surface,
+                      borderWidth: 1,
+                      borderColor: ALTSTREAM_BORDERS.subtleSlate,
                     }}
                   />
                   {Array.from({length: limit}, (_, slot) => (
@@ -388,7 +403,7 @@ export default function PlayerControlArrangement({layout, hiddenControls, contro
                         borderRadius: 21,
                         borderWidth: 1,
                         borderStyle: 'dashed',
-                        borderColor: '#3b3b3b',
+                        borderColor: ALTSTREAM_BORDERS.subtleSlate,
                       }}
                     />
                   ))}
@@ -398,7 +413,7 @@ export default function PlayerControlArrangement({layout, hiddenControls, contro
                       <React.Fragment key={id}>
                         <Text style={{
                           position: 'absolute', top: BOTTOM_Y - 18, left,
-                          color: '#aaa', fontSize: 11,
+                          color: ALTSTREAM_COLORS.text.secondary, fontSize: 11, fontWeight: '600',
                         }}>
                           {label}
                         </Text>
@@ -408,7 +423,7 @@ export default function PlayerControlArrangement({layout, hiddenControls, contro
                             position: 'absolute', top: BOTTOM_Y - 2, left,
                             width: bottomWidth, height: bottomRows * CELL_HEIGHT,
                             borderRadius: 12, borderWidth: 1, borderStyle: 'dashed',
-                            borderColor: '#3b3b3b',
+                            borderColor: ALTSTREAM_BORDERS.subtleSlate,
                           }}
                         />
                       </React.Fragment>
@@ -418,8 +433,9 @@ export default function PlayerControlArrangement({layout, hiddenControls, contro
                     style={{
                       position: 'absolute',
                       top: moreY - 20,
-                      color: '#aaa',
+                      color: ALTSTREAM_COLORS.text.secondary,
                       fontSize: 11,
+                      fontWeight: '600',
                     }}>
                     Settings menu ·{' '}
                     {draft.more.length === 0
@@ -439,7 +455,7 @@ export default function PlayerControlArrangement({layout, hiddenControls, contro
                       borderRadius: 12,
                       borderWidth: 1,
                       borderStyle: 'dashed',
-                      borderColor: '#3b3b3b',
+                      borderColor: ALTSTREAM_BORDERS.subtleSlate,
                     }}
                   />
                   {CONTROL_BARS.flatMap(lane =>
@@ -484,12 +500,19 @@ export default function PlayerControlArrangement({layout, hiddenControls, contro
                 </View>
               </>
       </ScrollView>
-          <View style={{marginTop: 8, padding: 12, borderRadius: 16, backgroundColor: '#171717'}}>
+          <View style={{
+            marginTop: 8,
+            padding: 12,
+            borderRadius: 16,
+            backgroundColor: ALTSTREAM_GLASS.surfaceElevated,
+            borderWidth: 1,
+            borderColor: ALTSTREAM_BORDERS.subtleSlate,
+          }}>
             {selected ? (
               <>
                 <Text
                   numberOfLines={1}
-                  style={{color: '#bbbbbb', fontSize: 12, marginBottom: 10}}>
+                  style={{color: ALTSTREAM_COLORS.text.primary, fontWeight: '600', fontSize: 12, marginBottom: 10}}>
                   {selectedTitle}
                 </Text>
                 <View style={{flexDirection: 'row', flexWrap: 'wrap', gap: 8}}>
@@ -533,7 +556,7 @@ export default function PlayerControlArrangement({layout, hiddenControls, contro
                 </View>
               </>
             ) : (
-              <Text style={{color: '#777777', fontSize: 11}}>
+              <Text style={{color: ALTSTREAM_COLORS.text.secondary, fontSize: 11}}>
                 Fill both bottom sides to split the bar.
               </Text>
             )}

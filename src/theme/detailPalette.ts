@@ -1,29 +1,30 @@
 import type {MaterialColors} from './colors';
-import {mixHex} from './seeds';
+import {DEFAULT_SEED, isDisallowedSeed, mixHex} from './seeds';
 
 /** Palette the Info page derives from a poster accent; shared with the remote player. */
 export const buildDetailPalette = (
   colors: MaterialColors,
   imageAccent: string,
 ): MaterialColors => {
-  const richAccent = mixHex(imageAccent, '#0F172A', 0.12);
+  const safeAccent = isDisallowedSeed(imageAccent) ? DEFAULT_SEED : imageAccent;
+  const richAccent = mixHex(safeAccent, '#0F172A', 0.12);
   const lightContent = '#FFFFFF' as const;
   const darkInk = '#0F172A' as const;
   const tintedSurface = (base: string, amount: number) =>
-    mixHex(base, imageAccent, amount);
+    mixHex(base, safeAccent, amount);
   return {
     ...colors,
     primary: richAccent,
     onPrimary: lightContent,
-    primaryContainer: mixHex(imageAccent, '#FFFFFF', 0.82),
+    primaryContainer: mixHex(safeAccent, '#FFFFFF', 0.82),
     onPrimaryContainer: darkInk,
-    secondary: mixHex(imageAccent, '#10B981', 0.35),
+    secondary: mixHex(safeAccent, '#10B981', 0.35),
     onSecondary: lightContent,
-    secondaryContainer: mixHex(imageAccent, '#FFFFFF', 0.86),
+    secondaryContainer: mixHex(safeAccent, '#FFFFFF', 0.86),
     onSecondaryContainer: darkInk,
-    tertiary: mixHex(imageAccent, '#06B6D4', 0.4),
+    tertiary: mixHex(safeAccent, '#06B6D4', 0.4),
     onTertiary: lightContent,
-    tertiaryContainer: mixHex(imageAccent, '#FFFFFF', 0.88),
+    tertiaryContainer: mixHex(safeAccent, '#FFFFFF', 0.88),
     onTertiaryContainer: darkInk,
     surfaceTint: richAccent,
     background: tintedSurface('#F8FAFC', 0.06),
@@ -39,7 +40,7 @@ export const buildDetailPalette = (
     onBackground: darkInk,
     onSurface: darkInk,
     onSurfaceVariant: '#475569',
-    outline: mixHex(imageAccent, '#94A3B8', 0.65),
+    outline: mixHex(safeAccent, '#94A3B8', 0.65),
     outlineVariant: tintedSurface('#CBD5E1', 0.16),
   };
 };

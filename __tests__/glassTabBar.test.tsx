@@ -355,7 +355,7 @@ it('renders a floating transparent overlay in Glass mode and a docked bar in Mat
   expect(glassStyle.backgroundColor).toBe('transparent');
   const blurView = tree.root.findByType(BlurView);
   expect(blurView.props.blurTarget.current).toBe(blurTarget);
-  expect(blurView.props.tint).toBe('systemChromeMaterialDark');
+  expect(blurView.props.tint).toBe('systemChromeMaterialLight');
   expect(blurView.props.intensity).toBe(75);
   expect(blurView.props.blurReductionFactor).toBe(3.5);
 
@@ -366,7 +366,7 @@ it('renders a floating transparent overlay in Glass mode and a docked bar in Mat
   const materialRoot = tree.root.findAllByType(View)[0];
   const materialStyle = StyleSheet.flatten(materialRoot.props.style);
   expect(materialStyle.position).not.toBe('absolute');
-  expect(materialStyle.backgroundColor).toBe('#222222');
+  expect(materialStyle.backgroundColor).toBe('rgba(255, 255, 255, 0.90)');
 
   act(() => tree.unmount());
 });
@@ -510,7 +510,7 @@ it('handles direct taps and cancelled drags safely', () => {
 
   const texts = tree.root.findAllByType(Text);
   const homeLabel = texts.find(t => t.props.children === 'Home')!;
-  expect(StyleSheet.flatten(homeLabel.props.style).color).toBe('#FFFFFF');
+  expect(StyleSheet.flatten(homeLabel.props.style).color).toBe('#0EA5E9');
 
   act(() => tree.unmount());
 });

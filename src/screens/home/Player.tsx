@@ -103,6 +103,13 @@ import {syncFromSharedFolder} from '../../lib/sync/syncService';
 import {useM3Colors} from '../../theme/M3PaletteContext';
 import {useTVFocusBorderColor} from '../../lib/tv/useTVFocusBorderColor';
 import TVFocusPressable from '../../components/tv/TVFocusPressable';
+import {BouncyPressable} from '../../components/ui/BouncyPressable';
+import {
+  ALTSTREAM_BORDERS,
+  ALTSTREAM_COLORS,
+  ALTSTREAM_GLASS,
+  ALTSTREAM_SHADOWS,
+} from '../../components/ui/altstreamTheme';
 import useContinueWatchingStore from '../../lib/zustand/continueWatchingStore';
 import useLocalVideoStore from '../../lib/zustand/localVideoStore';
 import useDownloadsStore, {
@@ -270,8 +277,8 @@ const formatTVTimelineTime = (time: number): string => {
     : `${minuteText}:${secondText}`;
 };
 
-const BOTTOM_CONTROL_ICON_COLOR = 'rgba(255,255,255,0.6)';
-const EditControlsButton = isTV ? TVFocusPressable : TouchableOpacity;
+const BOTTOM_CONTROL_ICON_COLOR = ALTSTREAM_COLORS.text.primary;
+const EditControlsButton = isTV ? TVFocusPressable : BouncyPressable;
 /** "#RGB" / "#RRGGBB" / "#AARRGGBB" to Android "#AARRGGBB" with the given alpha. */
 const withAlpha = (hex: string, opacity: number) => {
   let rgb = hex.replace('#', '');
@@ -490,7 +497,7 @@ const SidebarEpisodeRow = React.memo<SidebarEpisodeRowProps>(
             height: 50,
             borderRadius: 6,
             overflow: 'hidden',
-            backgroundColor: '#1C1C1E',
+            backgroundColor: '#E2E8F0',
             justifyContent: 'center',
             alignItems: 'center',
             marginRight: 10,
@@ -509,11 +516,11 @@ const SidebarEpisodeRow = React.memo<SidebarEpisodeRowProps>(
               <MaterialCommunityIcons
                 name="movie-outline"
                 size={20}
-                color="rgba(255,255,255,0.4)"
+                color={ALTSTREAM_COLORS.text.muted}
               />
               <Text
                 style={{
-                  color: 'rgba(255,255,255,0.5)',
+                  color: ALTSTREAM_COLORS.text.secondary,
                   fontSize: 10,
                   fontWeight: '600',
                   marginTop: 2,
@@ -530,7 +537,7 @@ const SidebarEpisodeRow = React.memo<SidebarEpisodeRowProps>(
                 left: 0,
                 right: 0,
                 bottom: 0,
-                backgroundColor: 'rgba(0,0,0,0.45)',
+                backgroundColor: 'rgba(255, 255, 255, 0.72)',
                 justifyContent: 'center',
                 alignItems: 'center',
               }}>
@@ -548,7 +555,7 @@ const SidebarEpisodeRow = React.memo<SidebarEpisodeRowProps>(
             style={{
               fontSize: 13,
               fontWeight: isActive ? '700' : '600',
-              color: isActive ? primaryColor : '#FFFFFF',
+              color: isActive ? primaryColor : ALTSTREAM_COLORS.text.primary,
               marginBottom: description ? 3 : 0,
             }}>
             {title}
@@ -558,7 +565,7 @@ const SidebarEpisodeRow = React.memo<SidebarEpisodeRowProps>(
               numberOfLines={2}
               style={{
                 fontSize: 11,
-                color: 'rgba(255, 255, 255, 0.55)',
+                color: ALTSTREAM_COLORS.text.secondary,
                 lineHeight: 14,
               }}>
               {description}
@@ -570,23 +577,25 @@ const SidebarEpisodeRow = React.memo<SidebarEpisodeRowProps>(
 
     if (!isTV) {
       return (
-        <TouchableOpacity
-          activeOpacity={0.7}
+        <BouncyPressable
+          hapticPreset="softSelect"
           onPress={onSelect}
           style={{
             flexDirection: 'row',
             alignItems: 'center',
             padding: 8,
             marginVertical: 4,
-            borderRadius: 8,
+            borderRadius: 12,
             backgroundColor: isActive
-              ? 'rgba(255, 255, 255, 0.12)'
-              : 'rgba(255, 255, 255, 0.03)',
+              ? ALTSTREAM_COLORS.accents.skySoft
+              : ALTSTREAM_GLASS.surface,
             borderWidth: 1,
-            borderColor: isActive ? primaryColor : 'rgba(255, 255, 255, 0.08)',
+            borderColor: isActive
+              ? primaryColor
+              : ALTSTREAM_BORDERS.subtleSlate,
           }}>
           {content}
-        </TouchableOpacity>
+        </BouncyPressable>
       );
     }
 
@@ -604,19 +613,19 @@ const SidebarEpisodeRow = React.memo<SidebarEpisodeRowProps>(
           alignItems: 'center',
           padding: 8,
           marginVertical: 4,
-          borderRadius: 8,
+          borderRadius: 12,
           backgroundColor: tvFocused
-            ? 'rgba(255, 255, 255, 0.16)'
+            ? ALTSTREAM_GLASS.surfaceElevated
             : isActive
-              ? 'rgba(255, 255, 255, 0.12)'
-              : 'rgba(255, 255, 255, 0.03)',
+              ? ALTSTREAM_COLORS.accents.skySoft
+              : ALTSTREAM_GLASS.surface,
           // Fixed width so focus does not shift the row content.
           borderWidth: 2.5,
           borderColor: tvFocused
             ? focusBorderColor
             : isActive
               ? primaryColor
-              : 'rgba(255, 255, 255, 0.08)',
+              : ALTSTREAM_BORDERS.subtleSlate,
         }}>
         {content}
       </Pressable>
@@ -3900,15 +3909,15 @@ const Player = ({route}: Props): React.JSX.Element => {
                 alignItems: 'center',
                 justifyContent: 'center',
                 borderRadius: 40 * controlStyle.scale,
-                borderWidth: 3,
-                borderColor: 'transparent',
-                backgroundColor: 'rgba(0,0,0,0.45)',
+                borderWidth: 1.5,
+                borderColor: ALTSTREAM_BORDERS.hairlineWhite,
+                backgroundColor: 'rgba(255, 255, 255, 0.88)',
                 zIndex: 65,
               }}>
               <MaterialIcons
                 name={isPaused ? 'play-arrow' : 'pause'}
                 size={44 * controlStyle.scale}
-                color="white"
+                color={ALTSTREAM_COLORS.text.primary}
               />
             </TVFocusPressable>
             <TVFocusPressable
@@ -3940,17 +3949,17 @@ const Player = ({route}: Props): React.JSX.Element => {
                 right: '10%',
                 bottom: 62 * controlStyle.scale,
                 padding: 12,
-                borderRadius: 12,
-                borderWidth: 2,
-                borderColor: 'transparent',
-                backgroundColor: 'rgba(20,20,20,0.65)',
+                borderRadius: 14,
+                borderWidth: 1,
+                borderColor: ALTSTREAM_BORDERS.hairlineWhite,
+                backgroundColor: 'rgba(255, 255, 255, 0.88)',
                 zIndex: 65,
               }}>
               <View
                 style={{
                   height: 5 * controlStyle.scale * controlStyle.seekbarScale,
                   borderRadius: 3 * controlStyle.scale * controlStyle.seekbarScale,
-                  backgroundColor: 'rgba(255,255,255,0.35)',
+                  backgroundColor: 'rgba(15, 23, 42, 0.16)',
                 }}>
                 <View
                   style={{
@@ -3973,7 +3982,7 @@ const Player = ({route}: Props): React.JSX.Element => {
                 />
               </View>
               {!playbackWindow.isLive && (
-              <Text style={{color: 'white', fontSize: 14 * controlStyle.scale, marginTop: 6, textAlign: 'center'}}>
+              <Text style={{color: ALTSTREAM_COLORS.text.primary, fontSize: 14 * controlStyle.scale, fontWeight: '600', marginTop: 6, textAlign: 'center'}}>
                 {playbackWindow.isLive ? liveTimeLabel(scrubPosition ?? currentPlaybackTime, playbackWindow) : formatTVTimelineTime(scrubPosition ?? currentPlaybackTime)} /{' '}
                 {playbackWindow.isLive ? (playbackWindow.canSeek ? 'Go Live' : 'LIVE') : videoPositionRef.current.duration > 0
                   ? (showTimeRemaining
@@ -4007,9 +4016,18 @@ const Player = ({route}: Props): React.JSX.Element => {
           className="absolute top-3 right-5 z-50"
           pointerEvents={!streamLoading && !editingControls && (isPlayerLocked ? showUnlockButton : showControls) && !showSettings && !showEpisodeSidebar ? 'box-none' : 'none'}>
           {isPlayerLocked && (
-            <TouchableOpacity onPress={togglePlayerLock} accessibilityRole="button" accessibilityLabel="Unlock player" className="p-2 items-center justify-center rounded-full">
+            <BouncyPressable
+              onPress={togglePlayerLock}
+              accessibilityRole="button"
+              accessibilityLabel="Unlock player"
+              className="p-2 items-center justify-center rounded-full"
+              style={{
+                backgroundColor: 'rgba(255,255,255,0.88)',
+                borderWidth: 1,
+                borderColor: ALTSTREAM_BORDERS.hairlineWhite,
+              }}>
               <MaterialCommunityIcons name="lock-outline" color={BOTTOM_CONTROL_ICON_COLOR} size={24 * controlStyle.scale} />
-            </TouchableOpacity>
+            </BouncyPressable>
           )}
             <View style={{flexDirection: 'row', alignItems: 'center', display: isPlayerLocked ? 'none' : 'flex'}}>
               {playbackWindow.isLive && (
@@ -4029,10 +4047,11 @@ const Player = ({route}: Props): React.JSX.Element => {
                   style={{...topControlPillStyle(controlStyle.scale), paddingHorizontal: 16,
                     marginRight: 20 * controlStyle.scale,
                     flexDirection: 'row', alignItems: 'center', justifyContent: 'center',
-                    backgroundColor: `rgba(0,0,0,${controlStyle.backgroundOpacity})`}}>
+                    backgroundColor: `rgba(255,255,255,${controlStyle.backgroundOpacity > 0 ? controlStyle.backgroundOpacity : 0.88})`,
+                    borderWidth: 1, borderColor: ALTSTREAM_BORDERS.hairlineWhite}}>
                   <View style={{width: 6 * controlStyle.scale, height: 6 * controlStyle.scale,
                     borderRadius: 3 * controlStyle.scale, backgroundColor: '#ef4444', marginRight: 5 * controlStyle.scale}} />
-                  <Text allowFontScaling={false} style={{color: '#fff', fontSize: 12 * controlStyle.scale,
+                  <Text allowFontScaling={false} style={{color: ALTSTREAM_COLORS.text.primary, fontSize: 12 * controlStyle.scale,
                     lineHeight: 16 * controlStyle.scale, includeFontPadding: false, fontWeight: '700'}}>LIVE</Text>
                 </TVFocusPressable>
               )}
@@ -4046,6 +4065,11 @@ const Player = ({route}: Props): React.JSX.Element => {
                   onEdit={openControlEditor} appearance={controlStyle} getTVFocusProps={getTVFocusProps} />
             ) : (
               <EditControlsButton {...getTVFocusProps('edit_controls')} accessibilityRole="button" accessibilityLabel="Edit player controls" onPress={openControlEditor}
+                style={{
+                  backgroundColor: 'rgba(255,255,255,0.88)',
+                  borderWidth: 1,
+                  borderColor: ALTSTREAM_BORDERS.hairlineWhite,
+                }}
                 className="p-2 items-center justify-center rounded-full">
                 <MaterialCommunityIcons name="tune" size={24 * controlStyle.scale} color={BOTTOM_CONTROL_ICON_COLOR} />
               </EditControlsButton>
@@ -4121,7 +4145,15 @@ const Player = ({route}: Props): React.JSX.Element => {
         style={[toastStyle]}
         pointerEvents="none"
         className="absolute w-full top-12 justify-center items-center px-2">
-        <Text className="text-white bg-black/50 p-2 rounded-full text-base">
+        <Text
+          className="px-4 py-2 rounded-full text-base font-semibold"
+          style={{
+            color: ALTSTREAM_COLORS.text.primary,
+            backgroundColor: ALTSTREAM_GLASS.surfaceElevated,
+            borderColor: ALTSTREAM_BORDERS.hairlineWhite,
+            borderWidth: 1,
+            overflow: 'hidden',
+          }}>
           {toastMessage}
         </Text>
       </Animated.View>
@@ -4140,7 +4172,7 @@ const Player = ({route}: Props): React.JSX.Element => {
               isTVSelectable={false}
               style={{
                 flex: 1,
-                backgroundColor: 'rgba(0,0,0,0.55)',
+                backgroundColor: 'rgba(15, 23, 42, 0.36)',
                 justifyContent: 'flex-end',
                 alignItems: 'center',
               }}
@@ -4161,14 +4193,11 @@ const Player = ({route}: Props): React.JSX.Element => {
                   flexDirection: 'row',
                   justifyContent: 'flex-start',
                   alignItems: 'center',
-                  backgroundColor: 'rgba(13,13,13,0.96)',
-                  borderColor: 'rgba(255,255,255,0.14)',
+                  backgroundColor: 'rgba(248, 250, 252, 0.96)',
+                  borderColor: ALTSTREAM_BORDERS.hairlineWhite,
                   borderWidth: 1,
                   borderBottomWidth: 0,
-                  shadowColor: '#000',
-                  shadowOpacity: 0.5,
-                  shadowRadius: 24,
-                  elevation: 24,
+                  ...ALTSTREAM_SHADOWS.skyGlow,
                 }}
                 onPress={e => e.stopPropagation()}>
                 {isTV && (
@@ -4192,15 +4221,17 @@ const Player = ({route}: Props): React.JSX.Element => {
                       borderWidth: settingsCloseFocused ? 2 : 0,
                       borderColor: primary,
                       borderRadius: 20,
-                      backgroundColor: 'transparent',
+                      backgroundColor: ALTSTREAM_COLORS.accents.skySoft,
                     }}>
-                    <MaterialIcons name="close" size={22} color="white" />
+                    <MaterialIcons name="close" size={22} color={ALTSTREAM_COLORS.text.primary} />
                   </Pressable>
                 )}
                 {/* Audio Tab */}
                 {activeTab === 'audio' && (
                   <ScrollView className="w-full h-full p-1 px-4">
-                    <Text className="mb-2 text-lg font-bold text-center text-white">
+                    <Text
+                      className="mb-2 text-lg font-bold text-center"
+                      style={{color: ALTSTREAM_COLORS.text.primary}}>
                       Audio
                     </Text>
                     <PlayerDelayControl
@@ -4214,8 +4245,10 @@ const Player = ({route}: Props): React.JSX.Element => {
                       onTVFocus={() => setSettingsCloseFocused(false)}
                     />
                     {audioTracks.length === 0 && (
-                      <View className="flex justify-center items-center">
-                        <Text className="text-white text-xs">
+                      <View className="flex justify-center items-center py-2">
+                        <Text
+                          className="text-xs font-medium"
+                          style={{color: ALTSTREAM_COLORS.text.secondary}}>
                           Loading audio tracks...
                         </Text>
                       </View>
@@ -4266,7 +4299,9 @@ const Player = ({route}: Props): React.JSX.Element => {
                     data={textTracks}
                     ListHeaderComponent={
                       <View>
-                        <Text className="mb-2 text-lg font-bold text-center text-white">
+                        <Text
+                          className="mb-2 text-lg font-bold text-center"
+                          style={{color: ALTSTREAM_COLORS.text.primary}}>
                           Subtitle
                         </Text>
                         {selectedTextTrackIndex !== 1000 ? (
@@ -4500,7 +4535,7 @@ const Player = ({route}: Props): React.JSX.Element => {
                   left: 0,
                   right: 0,
                   bottom: 0,
-                  backgroundColor: 'rgba(0, 0, 0, 0.6)',
+                  backgroundColor: 'rgba(15, 23, 42, 0.36)',
                   zIndex: 90,
                 },
               ]}
@@ -4519,14 +4554,11 @@ const Player = ({route}: Props): React.JSX.Element => {
                   bottom: 0,
                   width: 360,
                   maxWidth: portraitPlayback ? '94%' : '80%',
-                  backgroundColor: 'rgba(14, 14, 14, 0.96)',
+                  backgroundColor: 'rgba(248, 250, 252, 0.96)',
                   borderLeftWidth: 1,
-                  borderColor: 'rgba(255, 255, 255, 0.12)',
+                  borderColor: ALTSTREAM_BORDERS.hairlineWhite,
                   zIndex: 100,
-                  elevation: 24,
-                  shadowColor: '#000',
-                  shadowOpacity: 0.5,
-                  shadowRadius: 20,
+                  ...ALTSTREAM_SHADOWS.skyGlow,
                 },
               ]}
               pointerEvents={showEpisodeSidebar ? 'auto' : 'none'}>
@@ -4547,7 +4579,7 @@ const Player = ({route}: Props): React.JSX.Element => {
                     paddingHorizontal: 16,
                     paddingVertical: 14,
                     borderBottomWidth: 1,
-                    borderBottomColor: 'rgba(255, 255, 255, 0.08)',
+                    borderBottomColor: ALTSTREAM_BORDERS.subtleSlate,
                   }}>
                   <View
                     style={{
@@ -4562,7 +4594,7 @@ const Player = ({route}: Props): React.JSX.Element => {
                     />
                     <Text
                       style={{
-                        color: '#FFFFFF',
+                        color: ALTSTREAM_COLORS.text.primary,
                         fontSize: 16,
                         fontWeight: '700',
                       }}>
@@ -4570,16 +4602,16 @@ const Player = ({route}: Props): React.JSX.Element => {
                     </Text>
                     <View
                       style={{
-                        backgroundColor: 'rgba(255, 255, 255, 0.12)',
+                        backgroundColor: ALTSTREAM_COLORS.accents.skySoft,
                         paddingHorizontal: 8,
                         paddingVertical: 2,
                         borderRadius: 12,
                       }}>
                       <Text
                         style={{
-                          color: 'rgba(255, 255, 255, 0.7)',
+                          color: ALTSTREAM_COLORS.accents.skyDark,
                           fontSize: 12,
-                          fontWeight: '600',
+                          fontWeight: '700',
                         }}>
                         {route.params?.episodeList?.length || 0}
                       </Text>
@@ -4596,21 +4628,22 @@ const Player = ({route}: Props): React.JSX.Element => {
                       style={{
                         padding: 8,
                         borderRadius: 20,
-                        backgroundColor: 'rgba(255, 255, 255, 0.08)',
+                        backgroundColor: ALTSTREAM_COLORS.accents.skySoft,
                       }}>
-                      <MaterialIcons name="close" size={20} color="#FFFFFF" />
+                      <MaterialIcons name="close" size={20} color={ALTSTREAM_COLORS.text.primary} />
                     </TVFocusable>
                   ) : (
-                    <Pressable
+                    <BouncyPressable
+                      hapticPreset="lightTap"
                       onPress={() => setShowEpisodeSidebar(false)}
                       hitSlop={{top: 10, bottom: 10, left: 10, right: 10}}
                       style={{
-                        padding: 4,
+                        padding: 6,
                         borderRadius: 20,
-                        backgroundColor: 'rgba(255, 255, 255, 0.08)',
+                        backgroundColor: ALTSTREAM_COLORS.accents.skySoft,
                       }}>
-                      <MaterialIcons name="close" size={20} color="#FFFFFF" />
-                    </Pressable>
+                      <MaterialIcons name="close" size={20} color={ALTSTREAM_COLORS.text.primary} />
+                    </BouncyPressable>
                   )}
                 </View>
 
@@ -4729,7 +4762,53 @@ const SkipButton = ({
   onPress: () => void;
 }) => {
   const [focused, setFocused] = useState(false);
-  const [pressed, setPressed] = useState(false);
+  const pill = (
+    <View
+      style={{
+        flexDirection: 'row',
+        alignItems: 'center',
+        alignSelf: 'flex-start',
+        backgroundColor:
+          focused ? focusColor : ALTSTREAM_GLASS.surfaceElevated,
+        borderColor: focused ? focusColor : ALTSTREAM_BORDERS.hairlineWhite,
+        borderWidth: focused ? 2 : 1,
+        borderRadius: 24,
+        paddingVertical: 8,
+        paddingHorizontal: 16,
+        gap: 6,
+        ...ALTSTREAM_SHADOWS.soft,
+        transform: [{scale: isTV ? 1 : focused ? 1.06 : 1}],
+      }}>
+      <Text
+        numberOfLines={1}
+        style={{
+          color: focused ? '#FFFFFF' : ALTSTREAM_COLORS.text.primary,
+          fontWeight: '700',
+          fontSize: 13,
+          letterSpacing: 0.2,
+        }}>
+        {label}
+      </Text>
+      <Feather
+        name="chevrons-right"
+        size={18}
+        color={focused ? '#FFFFFF' : ALTSTREAM_COLORS.text.primary}
+      />
+    </View>
+  );
+
+  if (!isTV) {
+    return (
+      <BouncyPressable
+        hapticPreset="lightTap"
+        accessibilityRole="button"
+        accessibilityLabel={label}
+        onPress={onPress}>
+        {pill}
+      </BouncyPressable>
+    );
+  }
+
   return (
     <Pressable
       accessibilityRole="button"
@@ -4737,41 +4816,9 @@ const SkipButton = ({
       focusable={focusable}
       isTVSelectable={focusable}
       onPress={onPress}
-      onPressIn={() => setPressed(true)}
-      onPressOut={() => setPressed(false)}
       onFocus={() => setFocused(true)}
       onBlur={() => setFocused(false)}>
-      <View
-        style={{
-          flexDirection: 'row',
-          alignItems: 'center',
-          alignSelf: 'flex-start',
-          backgroundColor:
-            !isTV && focused ? focusColor : 'rgba(20, 20, 20, 0.55)',
-          borderColor: focused ? '#FFFFFF' : 'rgba(255, 255, 255, 0.28)',
-          borderWidth: focused ? 2 : 1,
-          borderRadius: 24,
-          paddingVertical: 8,
-          paddingHorizontal: 16,
-          gap: 6,
-          transform: [{scale: isTV ? 1 : focused ? 1.08 : pressed ? 0.95 : 1}],
-        }}>
-        <Text
-          numberOfLines={1}
-          style={{
-            color: 'rgba(255, 255, 255, 0.95)',
-            fontWeight: '700',
-            fontSize: 13,
-            letterSpacing: 0.2,
-          }}>
-          {label}
-        </Text>
-        <Feather
-          name="chevrons-right"
-          size={18}
-          color="rgba(255, 255, 255, 0.95)"
-        />
-      </View>
+      {pill}
     </Pressable>
   );
 };

@@ -1,11 +1,12 @@
 import React from 'react';
 import renderer, {act} from 'react-test-renderer';
-import {ScrollView, StyleSheet, Text, TouchableOpacity} from 'react-native';
+import {ScrollView, StyleSheet, Text} from 'react-native';
 import type {PlayerControlId} from '../src/lib/player/controlLayout';
 import PlayerControlBar, {
   PlayerBottomControlBar,
   PlayerControl,
 } from '../src/components/PlayerControlBar';
+import {BouncyPressable} from '../src/components/ui/BouncyPressable';
 import {normalizePlayerControlStyle, defaultPlayerControlStyle} from '../src/lib/player/controlStyle';
 
 jest.mock('@expo/vector-icons/MaterialCommunityIcons', () => 'Icon');
@@ -50,7 +51,7 @@ it('shows decoder mode in the icon slot and switches on press', () => {
   const decoder: PlayerControl = {id: 'decoder', title: 'Video decoder', label: 'Decoder', shortLabel: 'Decoder', icon: 'memory', iconText: 'SW', visible: true, onPress: change};
   act(() => {tree = renderer.create(<PlayerControlBar top ids={['decoder']} controls={[decoder]} onEdit={jest.fn()} getTVFocusProps={() => ({})} />);});
   expect(tree.root.findByType(Text).props.children).toBe('SW');
-  act(() => tree.root.findByType(TouchableOpacity).props.onPress());
+  act(() => tree.root.findByType(BouncyPressable).props.onPress());
   expect(change).toHaveBeenCalledTimes(1);
   act(() => tree.unmount());
 });
@@ -114,7 +115,7 @@ it('uses content-sized controls with even gaps and matching end padding', () => 
   const items: PlayerControl[] = ids.map(id => ({id, title: id, label: id, icon: 'cast', visible: true, onPress: jest.fn()}));
   let tree!: renderer.ReactTestRenderer;
   act(() => { tree = renderer.create(<PlayerControlBar ids={ids} controls={items} onEdit={() => {}} getTVFocusProps={() => ({})} />); });
-  const buttons = tree.root.findAllByType(TouchableOpacity);
+  const buttons = tree.root.findAllByType(BouncyPressable);
   expect(buttons).toHaveLength(6);
   for (const button of buttons) {
     const style = StyleSheet.flatten(button.props.style);
@@ -143,7 +144,7 @@ it('supports short and hidden labels, all alignments, scaling and a transparent 
   const rowStyle = () => StyleSheet.flatten(tree.root.findByProps({testID: 'player-control-row'}).props.style);
   const viewport = tree.root.findByProps({testID: 'player-control-row-background'});
   expect(StyleSheet.flatten(viewport.props.style)).toEqual(expect.objectContaining({
-    backgroundColor: 'rgba(0,0,0,0.5)', overflow: 'hidden', borderRadius: 33.6,
+    backgroundColor: 'rgba(255,255,255,0.5)', overflow: 'hidden', borderRadius: 33.6,
   }));
   expect(rowStyle().backgroundColor).toBeUndefined();
   expect(rowStyle().flexGrow).toBe(0);
@@ -167,7 +168,7 @@ it('ignores obsolete saved blur settings and keeps the chosen tint', () => {
   act(() => {tree = renderer.create(<PlayerControlBar ids={['speed']} controls={controls}
     onEdit={() => {}} getTVFocusProps={() => ({})} appearance={appearance} />);});
   const viewport = tree.root.findByProps({testID: 'player-control-row-background'});
-  expect(StyleSheet.flatten(viewport.props.style).backgroundColor).toBe('rgba(0,0,0,0.4)');
+  expect(StyleSheet.flatten(viewport.props.style).backgroundColor).toBe('rgba(255,255,255,0.4)');
   act(() => tree.unmount());
 });
 
@@ -179,8 +180,8 @@ it.each([false, true])('preserves the full top focus border for TV=%s without ch
     onEdit={() => {}} getTVFocusProps={() => ({style: {borderWidth: 2.5, borderColor: '#fff'}})} />);});
   const row = tree.root.findByProps({testID: 'player-top-control-row'});
   expect(StyleSheet.flatten(row.props.style).overflow).toBe(tv ? 'visible' : 'hidden');
-  expect(StyleSheet.flatten(row.props.style).backgroundColor).toBe('rgba(0,0,0,0.5)');
-  for (const button of tree.root.findAllByType(TouchableOpacity)) {
+  expect(StyleSheet.flatten(row.props.style).backgroundColor).toBe('rgba(255,255,255,0.5)');
+  for (const button of tree.root.findAllByType(BouncyPressable)) {
     expect(StyleSheet.flatten(button.props.style).borderWidth).toBe(2.5);
   }
   act(() => tree.unmount());

@@ -166,8 +166,8 @@ ${errorInfo?.componentStack || 'Not available'}
       if (this.props.startup) {
         // The app's theme, navigation and dialog host may have failed to mount.
         return (
-          <View style={{flex: 1, justifyContent: 'center', padding: 24, backgroundColor: '#121212'}}>
-            <Text style={{color: 'white', fontSize: 20, marginBottom: 16}}>
+          <View style={{flex: 1, justifyContent: 'center', padding: 24, backgroundColor: '#F8FAFC'}}>
+            <Text style={{color: '#0F172A', fontSize: 20, fontWeight: '700', marginBottom: 16}}>
               AltStream couldn’t open this time.
             </Text>
             <Button title="Try again" onPress={this.resetError} />
@@ -215,7 +215,7 @@ const ErrorFallbackUI: React.FC<ErrorFallbackUIProps> = ({
   const isTablet = width > 768;
 
   return (
-    <View className="flex-1 bg-black">
+    <View className="flex-1 bg-slate-50">
       <ScrollView
         className="flex-1"
         contentContainerStyle={{
@@ -230,35 +230,35 @@ const ErrorFallbackUI: React.FC<ErrorFallbackUIProps> = ({
             <Ionicons name="warning" size={40} color="#ef4444" />
           </View>
 
-          <Text className="text-white text-2xl font-bold text-center mb-2">
+          <Text className="text-slate-900 text-2xl font-bold text-center mb-2">
             Oops! Something went wrong
           </Text>
 
-          <Text className="text-gray-400 text-base text-center leading-6">
+          <Text className="text-slate-600 text-base text-center leading-6">
             The app encountered an unexpected error and needs to restart.
           </Text>
         </View>
 
-        <View className="bg-gray-900 rounded-lg p-4 mb-6">
-          <Text className="text-red-400 text-sm font-medium mb-2">
+        <View className="bg-white/85 border border-slate-200 rounded-xl p-4 mb-6">
+          <Text className="text-rose-500 text-sm font-semibold mb-2">
             Error Details:
           </Text>
-          <Text className="text-gray-300 text-sm">
+          <Text className="text-slate-700 text-sm">
             {error.message || 'Unknown error occurred'}
           </Text>
         </View>
 
         {showDetails && (
-          <View className="bg-gray-900 rounded-lg p-4 mb-6">
-            <Text className="text-orange-400 text-sm font-medium mb-2">
+          <View className="bg-white/85 border border-slate-200 rounded-xl p-4 mb-6">
+            <Text className="text-amber-600 text-sm font-semibold mb-2">
               Technical Details:
             </Text>
             <ScrollView className="max-h-32">
-              <Text className="text-gray-400 text-xs font-mono">
+              <Text className="text-slate-600 text-xs font-mono">
                 {error.stack}
               </Text>
               {errorInfo?.componentStack && (
-                <Text className="text-gray-500 text-xs font-mono mt-2">
+                <Text className="text-slate-500 text-xs font-mono mt-2">
                   Component Stack:{'\n'}
                   {errorInfo.componentStack}
                 </Text>
@@ -271,7 +271,7 @@ const ErrorFallbackUI: React.FC<ErrorFallbackUIProps> = ({
           <TVTouchable
             hasTVPreferredFocus
             onPress={onRestart}
-            className="bg-red-600 rounded-lg py-4 px-6 items-center"
+            className="bg-rose-500 rounded-xl py-4 px-6 items-center"
             activeOpacity={0.8}>
             <View className="flex-row items-center">
               <Ionicons name="refresh" size={20} color="white" />
@@ -283,8 +283,8 @@ const ErrorFallbackUI: React.FC<ErrorFallbackUIProps> = ({
 
           <TVTouchable
             onPress={onReset}
-            className="rounded-lg py-4 px-6 items-center border border-gray-600"
-            style={{backgroundColor: `${primary}20`}}
+            className="rounded-xl py-4 px-6 items-center border border-slate-200"
+            style={{backgroundColor: `${primary}18`}}
             activeOpacity={0.8}>
             <View className="flex-row items-center">
               <Ionicons name="arrow-back" size={20} color={primary} />
@@ -299,15 +299,15 @@ const ErrorFallbackUI: React.FC<ErrorFallbackUIProps> = ({
           <View className="flex-row space-x-3">
             <TVTouchable
               onPress={onToggleDetails}
-              className="flex-1 bg-gray-800 rounded-lg py-3 px-4 items-center"
+              className="flex-1 bg-white/90 border border-slate-200 rounded-xl py-3 px-4 items-center"
               activeOpacity={0.8}>
               <View className="flex-row items-center">
                 <Ionicons
                   name={showDetails ? 'eye-off' : 'eye'}
                   size={16}
-                  color="#9ca3af"
+                  color="#475569"
                 />
-                <Text className="text-gray-400 text-sm ml-2">
+                <Text className="text-slate-600 text-sm font-medium ml-2">
                   {showDetails ? 'Hide' : 'Show'} Details
                 </Text>
               </View>
@@ -315,23 +315,23 @@ const ErrorFallbackUI: React.FC<ErrorFallbackUIProps> = ({
 
             <TVTouchable
               onPress={onShowReport}
-              className="flex-1 bg-gray-800 rounded-lg py-3 px-4 items-center"
+              className="flex-1 bg-white/90 border border-slate-200 rounded-xl py-3 px-4 items-center"
               activeOpacity={0.8}>
               <View className="flex-row items-center">
-                <Ionicons name="bug" size={16} color="#9ca3af" />
-                <Text className="text-gray-400 text-sm ml-2">Report</Text>
+                <Ionicons name="bug" size={16} color="#475569" />
+                <Text className="text-slate-600 text-sm font-medium ml-2">Report</Text>
               </View>
             </TVTouchable>
           </View>
         </View>
 
-        <View className="mt-8 pt-6 border-t border-gray-800">
-          <Text className="text-gray-500 text-xs text-center">
+        <View className="mt-8 pt-6 border-t border-slate-200">
+          <Text className="text-slate-500 text-xs text-center">
             App Version: {Application.nativeApplicationVersion} (
             {Application.nativeBuildVersion})
           </Text>
-          <Text className="text-gray-600 text-xs text-center mt-1">
-            If this keeps happening, report on github or discord
+          <Text className="text-slate-500 text-xs text-center mt-1">
+            If this keeps happening, please report this issue on GitHub.
           </Text>
         </View>
       </ScrollView>

@@ -13,6 +13,9 @@ import ProviderIcon from './ProviderIcon';
 import ProviderAdultBadge from './ProviderAdultBadge';
 import {useBrowsingProvider, useVisibleInstalledProviders} from '../lib/hooks/useVisibleProviders';
 import ReorderableProviderList from './ReorderableProviderList';
+import {ALTSTREAM_BORDERS, ALTSTREAM_COLORS, ALTSTREAM_GLASS} from './ui/altstreamTheme';
+import {haptics} from './ui/haptics';
+import BouncyPressable from './ui/BouncyPressable';
 import {useFloatingTabBarInset} from './navigation/FloatingTabBarInsetContext';
 
 interface ProviderDrawerProps {
@@ -53,6 +56,7 @@ const ProviderDrawer = ({
   const handleSelectProvider = React.useCallback(
     (item: any) => {
       if (Date.now() - mountTimeRef.current < 350) return;
+      haptics.softSelect();
       if (onSelectProvider) onSelectProvider(item);
       else {
         setProvider(item);
@@ -78,10 +82,15 @@ const ProviderDrawer = ({
       trapFocusRight={true}
       trapFocusUp={true}
       trapFocusDown={true}
-      style={{flex: 1, backgroundColor: isTV ? '#121214' : 'rgba(0,0,0,0.85)'}}>
+      style={{
+        flex: 1,
+        backgroundColor: isTV ? ALTSTREAM_COLORS.canvas.alabaster : 'rgba(248, 250, 252, 0.96)',
+        borderRightColor: ALTSTREAM_BORDERS.subtleSlate,
+        borderRightWidth: 1,
+      }}>
       <View
         style={{
-          borderBottomColor: 'rgba(255,255,255,0.1)',
+          borderBottomColor: ALTSTREAM_BORDERS.subtleSlate,
           borderBottomWidth: 1,
           flexDirection: 'row',
           justifyContent: 'space-between',
@@ -91,8 +100,12 @@ const ProviderDrawer = ({
           paddingTop: isTV ? 28 : insets.top + 12,
         }}>
         <View>
-          <Text className="text-white text-2xl font-bold">Select Provider</Text>
-          <Text className="text-gray-400 mt-1 text-sm">Content source</Text>
+          <Text style={{color: ALTSTREAM_COLORS.text.primary}} className="text-2xl font-bold">
+            Select Provider
+          </Text>
+          <Text style={{color: ALTSTREAM_COLORS.text.secondary}} className="mt-1 text-sm">
+            Content source
+          </Text>
         </View>
         {isTV ? (
           <TVFocusable
@@ -108,13 +121,15 @@ const ProviderDrawer = ({
             focusBorderColor={focusBorderColor}
             style={{
               alignItems: 'center',
-              backgroundColor: 'rgba(255, 255, 255, 0.08)',
+              backgroundColor: ALTSTREAM_GLASS.surfaceElevated,
+              borderColor: ALTSTREAM_BORDERS.subtleSlate,
+              borderWidth: 1,
               borderRadius: 20,
               height: 40,
               justifyContent: 'center',
               width: 40,
             }}>
-            <MaterialIcons name="close" size={24} color="#FFFFFF" />
+            <MaterialIcons name="close" size={24} color={ALTSTREAM_COLORS.text.primary} />
           </TVFocusable>
         ) : null}
       </View>
@@ -153,8 +168,12 @@ const ProviderDrawer = ({
                   style={{
                     alignItems: 'center',
                     backgroundColor: isSelected
-                      ? 'rgba(255, 255, 255, 0.15)'
-                      : 'rgba(255, 255, 255, 0.04)',
+                      ? ALTSTREAM_COLORS.accents.skySoft
+                      : ALTSTREAM_GLASS.surfaceElevated,
+                    borderColor: isSelected
+                      ? ALTSTREAM_BORDERS.sky
+                      : ALTSTREAM_BORDERS.subtleSlate,
+                    borderWidth: 1,
                     borderRadius: 12,
                     flexDirection: 'row',
                     justifyContent: 'space-between',
@@ -170,13 +189,13 @@ const ProviderDrawer = ({
                           uri={item.icon}
                           name={item.display_name}
                           size={24}
-                          background="rgba(255, 255, 255, 0.08)"
-                          color={focused || isSelected ? primary : '#888'}
+                          background={ALTSTREAM_COLORS.canvas.skyMist}
+                          color={focused || isSelected ? ALTSTREAM_COLORS.accents.sky : ALTSTREAM_COLORS.text.secondary}
                         />
                         <Text
                           style={{
                             color:
-                              focused || isSelected ? '#FFFFFF' : '#B0B0B0',
+                              focused || isSelected ? ALTSTREAM_COLORS.text.primary : ALTSTREAM_COLORS.text.secondary,
                             fontSize: 16.5,
                             fontWeight: focused || isSelected ? '700' : '500',
                             marginLeft: 10,
@@ -186,7 +205,7 @@ const ProviderDrawer = ({
                         {item.adult === true && <ProviderAdultBadge />}
                       </View>
                       {isSelected && (
-                        <MaterialIcons name="check" size={22} color={primary} />
+                        <MaterialIcons name="check" size={22} color={ALTSTREAM_COLORS.accents.sky} />
                       )}
                     </>
                   )}

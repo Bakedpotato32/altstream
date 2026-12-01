@@ -4,11 +4,22 @@ import {useBrowsingProvider, useVisibleInstalledProviders} from '../../lib/hooks
 import {
   View,
   ScrollView,
+  StyleSheet,
   findNodeHandle,
   Keyboard,
   TextInput,
   BackHandler,
 } from 'react-native';
+import LinearGradient from 'react-native-linear-gradient';
+import {StatusBar} from 'expo-status-bar';
+import {
+  ALTSTREAM_BORDERS,
+  ALTSTREAM_COLORS,
+  ALTSTREAM_GLASS,
+  ALTSTREAM_GRADIENTS,
+} from '../../components/ui/altstreamTheme';
+import BouncyPressable from '../../components/ui/BouncyPressable';
+import {GlassSurface} from '../../components/ui/GlassSurface';
 
 interface ProviderItemProps {
   item: ProviderExtension;
@@ -106,8 +117,8 @@ const TVProviderItem = ({
         focusScale={1.08}
         style={{
           flex: 1,
-          backgroundColor: isSelected ? colors.secondaryContainer : '#2A2A2A',
-          borderColor: isSelected ? colors.primary : '#5A5A5A',
+          backgroundColor: isSelected ? ALTSTREAM_COLORS.accents.skySoft : ALTSTREAM_GLASS.surfaceElevated,
+          borderColor: isSelected ? ALTSTREAM_COLORS.accents.sky : ALTSTREAM_BORDERS.subtleSlate,
           borderRadius: 20,
           borderWidth: isSelected ? 2 : 1,
         }}>
@@ -133,13 +144,13 @@ const MobileProviderItem = ({
       marginRight: 12,
       width: 132,
     }}>
-    <TVFocusable
+    <BouncyPressable
       onPress={() => onSelect(item)}
-      borderRadius={20}
+      containerStyle={{flex: 1}}
       style={{
         flex: 1,
-        backgroundColor: isSelected ? colors.secondaryContainer : '#2A2A2A',
-        borderColor: isSelected ? colors.primary : '#5A5A5A',
+        backgroundColor: isSelected ? ALTSTREAM_COLORS.accents.skySoft : ALTSTREAM_GLASS.surfaceElevated,
+        borderColor: isSelected ? ALTSTREAM_COLORS.accents.sky : ALTSTREAM_BORDERS.subtleSlate,
         borderRadius: 20,
         borderWidth: isSelected ? 2 : 1,
       }}>
@@ -148,7 +159,7 @@ const MobileProviderItem = ({
         isSelected={isSelected}
         colors={colors}
       />
-    </TVFocusable>
+    </BouncyPressable>
   </View>
 );
 
@@ -317,7 +328,21 @@ const Settings = ({navigation}: Props) => {
   );
 
   return (
-    <ScreenSafeArea className="bg-m3-background">
+    <ScreenSafeArea style={{flex: 1, backgroundColor: ALTSTREAM_COLORS.canvas.alabaster}}>
+      <StatusBar style="dark" />
+      <LinearGradient
+        pointerEvents="none"
+        colors={[...ALTSTREAM_GRADIENTS.ambientCanvas.colors]}
+        start={{
+          x: ALTSTREAM_GRADIENTS.ambientCanvas.start.x,
+          y: ALTSTREAM_GRADIENTS.ambientCanvas.start.y,
+        }}
+        end={{
+          x: ALTSTREAM_GRADIENTS.ambientCanvas.end.x,
+          y: ALTSTREAM_GRADIENTS.ambientCanvas.end.y,
+        }}
+        style={StyleSheet.absoluteFill}
+      />
       <TVFocusGuide
         autoFocus={true}
         trapFocusRight={true}
@@ -326,7 +351,8 @@ const Settings = ({navigation}: Props) => {
         <ScrollView
           focusable={false}
           accessible={false}
-          className="h-full w-full bg-m3-background"
+          className="h-full w-full"
+          style={{backgroundColor: 'transparent'}}
           showsVerticalScrollIndicator={false}
           keyboardShouldPersistTaps="handled"
           keyboardDismissMode="on-drag"
@@ -344,19 +370,18 @@ const Settings = ({navigation}: Props) => {
               Settings
             </AppText>
 
-            <View
-              style={{
+            <GlassSurface
+              tone="elevated"
+              shadowTone="sky"
+              radius={24}
+              style={{marginBottom: 20}}
+              contentStyle={{
                 alignItems: 'center',
-                backgroundColor: colors.surfaceContainerHighest,
-                borderColor: colors.outlineVariant,
-                borderRadius: 24,
-                borderWidth: 1,
                 flexDirection: 'row',
-                marginBottom: 20,
                 minHeight: 52,
                 paddingHorizontal: 14,
               }}>
-              <MaterialIcons name="search" size={22} color={colors.onSurfaceVariant} />
+              <MaterialIcons name="search" size={22} color={ALTSTREAM_COLORS.accents.sky} />
               <TextInput
                 ref={searchInputRef}
                 accessibilityLabel="Search settings"
@@ -385,7 +410,7 @@ const Settings = ({navigation}: Props) => {
                   <MaterialIcons name="close" size={22} color={colors.onSurfaceVariant} />
                 </TVFocusable>
               )}
-            </View>
+            </GlassSurface>
             {searching ? (
               results.length > 0 ? (
                 <SettingsSection title="Search results">
@@ -456,15 +481,12 @@ const Settings = ({navigation}: Props) => {
                     style={{color: colors.onSurfaceVariant}}>
                     Content Provider
                   </AppText>
-                  <View
-                    style={{
-                      backgroundColor: colors.background,
-                      borderColor: colors.outlineVariant,
-                      borderRadius: 24,
-                      borderWidth: 1,
-                      height: 116,
-                      justifyContent: 'center',
-                    }}>
+                  <GlassSurface
+                    tone="elevated"
+                    shadowTone="soft"
+                    radius={24}
+                    style={{height: 116}}
+                    contentStyle={{height: 116, justifyContent: 'center'}}>
                     <ScrollView
                       horizontal
                       nestedScrollEnabled
@@ -487,7 +509,7 @@ const Settings = ({navigation}: Props) => {
                         </AppText>
                       )}
                     </ScrollView>
-                  </View>
+                  </GlassSurface>
                 </View>
                 <SettingsSection title="Provider tools">
                   <SettingsRow

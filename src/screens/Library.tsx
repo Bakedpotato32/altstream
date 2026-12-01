@@ -11,10 +11,20 @@ import {
   FlatList,
   Platform,
   ScrollView,
+  StyleSheet,
   useWindowDimensions,
   View,
   findNodeHandle,
 } from 'react-native';
+import LinearGradient from 'react-native-linear-gradient';
+import {
+  ALTSTREAM_BORDERS,
+  ALTSTREAM_COLORS,
+  ALTSTREAM_GLASS,
+  ALTSTREAM_GRADIENTS,
+} from '../components/ui/altstreamTheme';
+import BouncyPressable from '../components/ui/BouncyPressable';
+import {GlassSurface} from '../components/ui/GlassSurface';
 import ReactNativeHapticFeedback, {
   HapticFeedbackTypes,
 } from 'react-native-haptic-feedback';
@@ -535,10 +545,23 @@ const Library = () => {
       trapFocusUp={true}
       style={{
         flex: 1,
-        backgroundColor: colors.background,
+        backgroundColor: ALTSTREAM_COLORS.canvas.alabaster,
         paddingTop: isTV ? 0 : insets.top,
       }}>
-      <StatusBar />
+      <LinearGradient
+        pointerEvents="none"
+        colors={[...ALTSTREAM_GRADIENTS.ambientCanvas.colors]}
+        start={{
+          x: ALTSTREAM_GRADIENTS.ambientCanvas.start.x,
+          y: ALTSTREAM_GRADIENTS.ambientCanvas.start.y,
+        }}
+        end={{
+          x: ALTSTREAM_GRADIENTS.ambientCanvas.end.x,
+          y: ALTSTREAM_GRADIENTS.ambientCanvas.end.y,
+        }}
+        style={StyleSheet.absoluteFill}
+      />
+      <StatusBar style="dark" />
 
       {/* Top Selection Header Toolbar */}
       {isSelectionMode ? (
@@ -612,8 +635,8 @@ const Library = () => {
         </View>
       ) : (
         <View
-          className="w-full bg-m3-background"
           style={{
+            width: '100%',
             paddingTop: Platform.OS === 'android' ? (isTV ? 4 : 15) : 0,
           }}
         />
@@ -642,31 +665,67 @@ const Library = () => {
               </AppText>
               <View
                 style={{alignItems: 'center', flexDirection: 'row', gap: 8}}>
-                <TVFocusable
-                  accessibilityRole="button"
-                  accessibilityLabel={
-                    'Sort titles, ' +
-                    librarySortChoices.find(choice => choice.value === sort)?.label
-                  }
-                  onPress={() => setSortPickerVisible(true)}
-                  borderRadius={18}
-                  focusBorderColor={focusBorderColor}
-                  style={{
-                    padding: 8,
-                    borderRadius: 18,
-                    backgroundColor: colors.surfaceContainerHigh,
-                  }}>
-                  <MaterialCommunityIcons name="sort" size={22} color={colors.primary} />
-                </TVFocusable>
-                <TVFocusable
-                  accessibilityRole="button"
-                  accessibilityLabel="Local content"
-                  onPress={() => navigation.navigate('LocalContent', {collectionId: activeCollection?.id})}
-                  borderRadius={18}
-                  focusBorderColor={focusBorderColor}
-                  style={{padding: 8, borderRadius: 18, backgroundColor: colors.surfaceContainerHigh}}>
-                  <MaterialCommunityIcons name="folder-play-outline" size={22} color={colors.primary} />
-                </TVFocusable>
+                {isTV ? (
+                  <>
+                    <TVFocusable
+                      accessibilityRole="button"
+                      accessibilityLabel={
+                        'Sort titles, ' +
+                        librarySortChoices.find(choice => choice.value === sort)?.label
+                      }
+                      onPress={() => setSortPickerVisible(true)}
+                      borderRadius={18}
+                      focusBorderColor={focusBorderColor}
+                      style={{
+                        padding: 8,
+                        borderRadius: 18,
+                        backgroundColor: colors.surfaceContainerHigh,
+                      }}>
+                      <MaterialCommunityIcons name="sort" size={22} color={ALTSTREAM_COLORS.accents.sky} />
+                    </TVFocusable>
+                    <TVFocusable
+                      accessibilityRole="button"
+                      accessibilityLabel="Local content"
+                      onPress={() => navigation.navigate('LocalContent', {collectionId: activeCollection?.id})}
+                      borderRadius={18}
+                      focusBorderColor={focusBorderColor}
+                      style={{padding: 8, borderRadius: 18, backgroundColor: colors.surfaceContainerHigh}}>
+                      <MaterialCommunityIcons name="folder-play-outline" size={22} color={ALTSTREAM_COLORS.accents.emerald} />
+                    </TVFocusable>
+                  </>
+                ) : (
+                  <>
+                    <BouncyPressable
+                      accessibilityRole="button"
+                      accessibilityLabel={
+                        'Sort titles, ' +
+                        librarySortChoices.find(choice => choice.value === sort)?.label
+                      }
+                      onPress={() => setSortPickerVisible(true)}
+                      style={{
+                        padding: 8,
+                        borderRadius: 18,
+                        backgroundColor: ALTSTREAM_GLASS.surfaceElevated,
+                        borderWidth: 1,
+                        borderColor: ALTSTREAM_BORDERS.innerWhite,
+                      }}>
+                      <MaterialCommunityIcons name="sort" size={22} color={ALTSTREAM_COLORS.accents.sky} />
+                    </BouncyPressable>
+                    <BouncyPressable
+                      accessibilityRole="button"
+                      accessibilityLabel="Local content"
+                      onPress={() => navigation.navigate('LocalContent', {collectionId: activeCollection?.id})}
+                      style={{
+                        padding: 8,
+                        borderRadius: 18,
+                        backgroundColor: ALTSTREAM_GLASS.surfaceElevated,
+                        borderWidth: 1,
+                        borderColor: ALTSTREAM_BORDERS.innerWhite,
+                      }}>
+                      <MaterialCommunityIcons name="folder-play-outline" size={22} color={ALTSTREAM_COLORS.accents.emerald} />
+                    </BouncyPressable>
+                  </>
+                )}
                 {editableCollection ? (
                   <TVFocusable
                     accessibilityRole="button"
@@ -815,22 +874,17 @@ const Library = () => {
             right: isTV ? 48 : 16,
             zIndex: 20,
           }}>
-          <View
-            style={{
+          <GlassSurface
+            tone="elevated"
+            shadowTone="sky"
+            radius={24}
+            enableBlur={!isTV}
+            contentStyle={{
               alignItems: 'center',
-              backgroundColor: colors.surfaceContainerHighest,
-              borderColor: colors.outlineVariant,
-              borderRadius: 24,
-              borderWidth: 1,
-              elevation: 8,
               flexDirection: 'row',
               justifyContent: 'space-between',
               paddingHorizontal: 16,
               paddingVertical: 10,
-              shadowColor: '#000',
-              shadowOffset: {width: 0, height: 4},
-              shadowOpacity: 0.35,
-              shadowRadius: 10,
             }}>
             <View style={{alignItems: 'center', flexDirection: 'row', gap: 16}}>
               <TVFocusable
@@ -922,7 +976,7 @@ const Library = () => {
                 Remove
               </AppText>
             </TVFocusable>
-          </View>
+          </GlassSurface>
         </View>
       ) : null}
 

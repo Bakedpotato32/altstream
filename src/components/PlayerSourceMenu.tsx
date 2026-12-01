@@ -3,6 +3,7 @@ import {FlatList, ScrollView, Text, View} from 'react-native';
 import type {Stream} from '../lib/providers/types';
 import {isTV} from '../lib/tv/constants';
 import PlayerMenuRow from './PlayerMenuRow';
+import {ALTSTREAM_BORDERS, ALTSTREAM_COLORS} from './ui/altstreamTheme';
 
 type Item = {
   key: string;
@@ -100,11 +101,15 @@ const MenuColumn = memo(
     );
     const header = (
       <>
-        <Text className="mb-2 text-center text-white text-lg font-extrabold">
+        <Text
+          className="mb-2 text-center text-lg font-extrabold"
+          style={{color: ALTSTREAM_COLORS.text.primary}}>
           {title}
         </Text>
         {message ? (
-          <Text className="mb-2 text-center text-xs text-white/70">
+          <Text
+            className="mb-2 text-center text-xs"
+            style={{color: ALTSTREAM_COLORS.text.secondary}}>
             {message}
           </Text>
         ) : null}
@@ -251,7 +256,9 @@ const PlayerSourceMenu = memo(
     );
     const local = useMemo(
       () => (
-        <View className="mt-1 border-t border-white/10 pt-1">
+        <View
+          className="mt-1 pt-1"
+          style={{borderTopWidth: 1, borderTopColor: ALTSTREAM_BORDERS.subtleSlate}}>
           <PlayerMenuRow
             title="Local video"
             detail="Choose a file from this device"
@@ -288,7 +295,7 @@ const PlayerSourceMenu = memo(
         <View
           style={{
             width: 1,
-            backgroundColor: 'rgba(255,255,255,0.1)',
+            backgroundColor: ALTSTREAM_BORDERS.subtleSlate,
             marginHorizontal: 4,
           }}
         />

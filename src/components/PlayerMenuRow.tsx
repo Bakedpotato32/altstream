@@ -1,8 +1,14 @@
 import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import React, {useState} from 'react';
-import {Pressable, Text, TouchableOpacity, View} from 'react-native';
+import {Pressable, Text, View} from 'react-native';
 import {useTVFocusBorderColor} from '../lib/tv/useTVFocusBorderColor';
 import {isTV} from '../lib/tv/constants';
+import {BouncyPressable} from './ui/BouncyPressable';
+import {
+  ALTSTREAM_BORDERS,
+  ALTSTREAM_COLORS,
+  ALTSTREAM_GLASS,
+} from './ui/altstreamTheme';
 
 type PlayerMenuRowProps = {
   title: string;
@@ -42,13 +48,14 @@ const PlayerMenuRow = React.forwardRef<View, PlayerMenuRowProps>(({
         <MaterialIcons
           name={icon}
           size={21}
-          color={selected ? accentColor : 'rgba(255,255,255,0.78)'}
+          color={selected ? accentColor : ALTSTREAM_COLORS.text.secondary}
           style={{marginRight: 12}}
         />
       )}
       <View className="min-w-0 flex-1">
         <Text
-          className="text-base font-semibold text-white"
+          className="text-base font-semibold"
+          style={{color: ALTSTREAM_COLORS.text.primary}}
           numberOfLines={1}>
           {title}
         </Text>
@@ -58,8 +65,10 @@ const PlayerMenuRow = React.forwardRef<View, PlayerMenuRowProps>(({
               <View
                 key={idx}
                 className="rounded-md px-2 py-0.5"
-                style={{backgroundColor: 'rgba(255,255,255,0.12)'}}>
-                <Text className="text-[10px] font-bold text-white uppercase tracking-wider">
+                style={{backgroundColor: ALTSTREAM_COLORS.accents.skySoft}}>
+                <Text
+                  className="text-[10px] font-bold uppercase tracking-wider"
+                  style={{color: ALTSTREAM_COLORS.accents.skyDark}}>
                   {t}
                 </Text>
               </View>
@@ -68,7 +77,8 @@ const PlayerMenuRow = React.forwardRef<View, PlayerMenuRowProps>(({
         )}
         {!!detail && (
           <Text
-            className="mt-0.5 text-xs text-white/55"
+            className="mt-0.5 text-xs"
+            style={{color: ALTSTREAM_COLORS.text.secondary}}
             numberOfLines={1}>
             {detail}
           </Text>
@@ -87,21 +97,23 @@ const PlayerMenuRow = React.forwardRef<View, PlayerMenuRowProps>(({
 
   if (!isTV) {
     return (
-      <TouchableOpacity
-        activeOpacity={0.72}
+      <BouncyPressable
+        hapticPreset="softSelect"
         accessibilityRole="button"
         accessibilityState={{selected}}
         className="mx-1 my-1 min-h-12 flex-row items-center rounded-xl px-3 py-2.5"
         style={{
           backgroundColor: selected
-            ? 'rgba(255,255,255,0.11)'
-            : 'rgba(255,255,255,0.045)',
+            ? ALTSTREAM_COLORS.accents.skySoft
+            : ALTSTREAM_GLASS.surface,
           borderWidth: 1,
-          borderColor: selected ? accentColor : 'rgba(255,255,255,0.07)',
+          borderColor: selected
+            ? accentColor
+            : ALTSTREAM_BORDERS.subtleSlate,
         }}
         onPress={onPress}>
         {content}
-      </TouchableOpacity>
+      </BouncyPressable>
     );
   }
 
@@ -120,9 +132,17 @@ const PlayerMenuRow = React.forwardRef<View, PlayerMenuRowProps>(({
       onBlur={() => setTvFocused(false)}
       className="mx-1 my-1 min-h-12 flex-row items-center rounded-xl px-3 py-2.5"
       style={{
-        backgroundColor: 'rgba(255,255,255,0.045)',
+        backgroundColor: tvFocused
+          ? ALTSTREAM_GLASS.surfaceElevated
+          : selected
+            ? ALTSTREAM_COLORS.accents.skySoft
+            : ALTSTREAM_GLASS.surface,
         borderWidth: tvFocused ? 2.5 : 1,
-        borderColor: tvFocused ? focusBorderColor : 'rgba(255,255,255,0.07)',
+        borderColor: tvFocused
+          ? focusBorderColor
+          : selected
+            ? accentColor
+            : ALTSTREAM_BORDERS.subtleSlate,
       }}
       onPress={onPress}>
       {content}

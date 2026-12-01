@@ -327,11 +327,11 @@ export const EpisodeCardRow: React.FC<EpisodeCardRowProps> = ({
             backgroundColor: LEGACY_TERTIARY_BACKGROUND,
             borderRadius: 14,
             borderWidth: 1,
-            borderColor: 'rgba(255, 255, 255, 0.08)',
+            borderColor: 'rgba(15, 23, 42, 0.08)',
             gap: 12,
           }}
           focusedStyle={{
-            backgroundColor: '#262626',
+            backgroundColor: '#E0F2FE',
           }}>
           <EpisodeRowContent
             title={displayTitle}
@@ -413,10 +413,10 @@ const ServerRowItem = ({
         flexDirection: 'row',
         alignItems: 'center',
         padding: 12,
-        backgroundColor: tvFocused ? '#262626' : LEGACY_TERTIARY_BACKGROUND,
+        backgroundColor: tvFocused ? '#E0F2FE' : LEGACY_TERTIARY_BACKGROUND,
         borderRadius: 14,
         borderWidth: tvFocused ? 2.5 : 1,
-        borderColor: tvFocused ? focusBorderColor : 'rgba(255,255,255,0.08)',
+        borderColor: tvFocused ? focusBorderColor : 'rgba(15, 23, 42, 0.08)',
       }}
       onPress={onPress}>
       <View style={{flex: 1, minWidth: 0}}>
@@ -2010,7 +2010,7 @@ const SeasonListContent: React.FC<SeasonListProps> = ({
 
       {/* VLC Loading Indicator */}
       {vlcLoading && (
-        <View className="absolute top-0 left-0 w-full h-full bg-black/60 bg-opacity-50 justify-center items-center">
+        <View className="absolute top-0 left-0 w-full h-full bg-white/85 justify-center items-center">
           <Animated.View style={[vlcLoadingAnimatedStyle]}>
             <MaterialCommunityIcons name="vlc" size={70} color={primary} />
           </Animated.View>

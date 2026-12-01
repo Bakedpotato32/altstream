@@ -1,6 +1,7 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import React, {useEffect, useState} from 'react';
 import {Image, View} from 'react-native';
+import {ALTSTREAM_BORDERS, ALTSTREAM_COLORS} from './ui/altstreamTheme';
 
 export default function EpisodeThumbnail({
   uri,
@@ -29,7 +30,9 @@ export default function EpisodeThumbnail({
     <View
       className="items-center justify-center"
       style={{
-        backgroundColor: '#171717',
+        backgroundColor: ALTSTREAM_COLORS.accents.skySoft,
+        borderWidth: 1,
+        borderColor: ALTSTREAM_BORDERS.subtleSlate,
         borderRadius: 4,
         height: 56,
         width: 88,

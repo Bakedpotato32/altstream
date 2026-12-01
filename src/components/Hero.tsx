@@ -60,6 +60,8 @@ import AppText from './ui/Text';
 import {isTV} from '../lib/tv';
 import {TVFocusable, TVFocusGuide} from './tv';
 import {useTVFocusBorderColor} from '../lib/tv/useTVFocusBorderColor';
+import {ALTSTREAM_BORDERS, ALTSTREAM_COLORS, ALTSTREAM_GLASS} from './ui/altstreamTheme';
+import BouncyPressable from './ui/BouncyPressable';
 
 interface HeroProps {
   isDrawerOpen: boolean;
@@ -185,32 +187,31 @@ const HeroTopButton = React.forwardRef<
     }
 
     return (
-      <Pressable
-        ref={ref as any}
+      <BouncyPressable
         onLayout={onLayout}
         accessibilityLabel={label}
         accessibilityRole="button"
         disabled={disabled}
         onPress={onPress}
-        android_ripple={{color: filled ? 'rgba(0,0,0,0.16)' : 'rgba(255,255,255,0.18)', borderless: false}}
+        pressScale={0.92}
         style={{
-          backgroundColor: filled ? '#282828' : undefined,
-          borderRadius: filled ? 24 : undefined,
-          borderColor: filled ? '#404040' : undefined,
-          borderWidth: filled ? 1 : 0,
+          backgroundColor: filled ? ALTSTREAM_GLASS.surfaceElevated : ALTSTREAM_GLASS.surface,
+          borderRadius: 24,
+          borderColor: ALTSTREAM_BORDERS.innerWhite,
+          borderWidth: 1,
           alignItems: 'center',
-          height: 48,
+          height: 44,
           justifyContent: 'center',
           opacity: disabled ? 0 : 1,
           overflow: 'hidden',
-          width: 48,
+          width: 44,
         }}>
         <MaterialCommunityIcons
           name={icon}
-          size={filled ? 26 : 30}
-          color={filled ? '#FFFFFF' : iconColor}
+          size={filled ? 24 : 26}
+          color={filled ? ALTSTREAM_COLORS.accents.sky : ALTSTREAM_COLORS.text.primary}
         />
-      </Pressable>
+      </BouncyPressable>
     );
   },
 );
@@ -594,12 +595,12 @@ const Hero = memo(
 
           <LinearGradient
             colors={[
-              'rgba(0,0,0,0.2)',
-              'rgba(0,0,0,0.08)',
-              'rgba(0,0,0,0.72)',
+              'rgba(240, 249, 255, 0.08)',
+              'rgba(248, 250, 252, 0.16)',
+              'rgba(15, 23, 42, 0.45)',
               colors.background,
             ]}
-            locations={[0, 0.28, 0.7, 1]}
+            locations={[0, 0.28, 0.72, 1]}
             style={{position: 'absolute', inset: 0}}
           />
           {showPoster ? (
@@ -739,8 +740,8 @@ const Hero = memo(
                       <View
                         key={genre}
                         style={{
-                          backgroundColor: 'rgba(32, 28, 28, 0.82)',
-                          borderColor: 'rgba(255,255,255,0.24)',
+                          backgroundColor: ALTSTREAM_GLASS.surfaceElevated,
+                          borderColor: ALTSTREAM_BORDERS.innerWhite,
                           borderRadius: 12,
                           borderWidth: 1,
                           paddingHorizontal: posterLike ? 8 : 10,
@@ -752,7 +753,7 @@ const Hero = memo(
                               ? 'labelSmallEmphasized'
                               : 'labelMediumEmphasized'
                           }
-                          style={{color: '#FFFFFF'}}>
+                          style={{color: ALTSTREAM_COLORS.text.primary}}>
                           {genre}
                         </AppText>
                       </View>
@@ -814,8 +815,8 @@ const Hero = memo(
                     style={{
                       backgroundColor:
                         index === activeIndex
-                          ? '#FFFFFF'
-                          : 'rgba(255,255,255,0.4)',
+                          ? ALTSTREAM_COLORS.accents.sky
+                          : 'rgba(15, 23, 42, 0.22)',
                       borderRadius: 3,
                       height: 6,
                       width: index === activeIndex ? 18 : 6,

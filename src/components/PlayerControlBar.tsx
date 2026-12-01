@@ -3,7 +3,6 @@ import React, {useCallback} from 'react';
 import {
   ScrollView,
   Text,
-  TouchableOpacity,
   View,
   StyleProp,
   ViewStyle,
@@ -13,6 +12,8 @@ import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import {isTV} from '../lib/tv/constants';
 import TVFocusPressable from './tv/TVFocusPressable';
+import {BouncyPressable} from './ui/BouncyPressable';
+import {ALTSTREAM_BORDERS, ALTSTREAM_COLORS} from './ui/altstreamTheme';
 import {PlayerControlId} from '../lib/player/controlLayout';
 import {
   defaultPlayerControlStyle,
@@ -30,8 +31,8 @@ export type PlayerControl = {
   visible: boolean;
   onPress: () => void;
 };
-export const PLAYER_CONTROL_COLOR = 'rgba(255,255,255,0.6)';
-const Button = isTV ? TVFocusPressable : TouchableOpacity;
+export const PLAYER_CONTROL_COLOR = ALTSTREAM_COLORS.text.primary;
+const Button = isTV ? TVFocusPressable : BouncyPressable;
 const BOTTOM_EDGE_PADDING = 12;
 
 // Match the visible glyphs to the usual 20dp artwork inside a 24dp slot.
@@ -62,7 +63,7 @@ export function PlayerControlIcon({
       <View style={{width: size, height: size, alignItems: 'center', justifyContent: 'center'}}>
         <View style={{width: size * (20 / 24), height: size * (20 / 24), borderRadius: size / 12,
           backgroundColor: PLAYER_CONTROL_COLOR, alignItems: 'center', justifyContent: 'center'}}>
-          <Text allowFontScaling={false} style={{color: '#000', fontSize: size * 0.32,
+          <Text allowFontScaling={false} style={{color: '#FFFFFF', fontSize: size * 0.32,
             fontWeight: '800', includeFontPadding: false, textAlign: 'center'}}>
             {control.iconText}
           </Text>
@@ -117,7 +118,7 @@ export default function PlayerControlBar({
   onEntryHandle,
 }: Props) {
   const entryRef = useCallback(
-    (node: View | React.ElementRef<typeof TouchableOpacity> | null) => {
+    (node: View | null) => {
       onEntryHandle?.(findNodeHandle(node));
     },
     [onEntryHandle],
@@ -160,7 +161,7 @@ export default function PlayerControlBar({
             style={{
               color: PLAYER_CONTROL_COLOR,
               fontSize: 12 * appearance.scale,
-              fontWeight: '300',
+              fontWeight: '600',
               flexShrink: 0,
             }}>
             {appearance.labels === 'short'
@@ -171,8 +172,12 @@ export default function PlayerControlBar({
       </Button>
     );
   });
+  const glassOpacity =
+    appearance.backgroundOpacity > 0 ? appearance.backgroundOpacity : 0.84;
   const backgroundStyle = {
-    backgroundColor: `rgba(0,0,0,${appearance.backgroundOpacity})`,
+    backgroundColor: `rgba(255,255,255,${glassOpacity})`,
+    borderWidth: 1,
+    borderColor: ALTSTREAM_BORDERS.hairlineWhite,
     overflow: 'hidden' as const,
     borderRadius: 28 * appearance.scale,
   };

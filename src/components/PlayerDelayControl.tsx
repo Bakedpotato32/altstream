@@ -2,11 +2,16 @@ import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import React, {useEffect, useRef, useState} from 'react';
 import {Pressable, Text, View} from 'react-native';
 import {useTVFocusBorderColor} from '../lib/tv/useTVFocusBorderColor';
+import {
+  ALTSTREAM_BORDERS,
+  ALTSTREAM_COLORS,
+  ALTSTREAM_GLASS,
+} from './ui/altstreamTheme';
 
 /** Largest delay either way, in milliseconds. */
 export const MAX_PLAYER_DELAY_MS = 10000;
 
-/** Colors for the control. The default suits the dark player overlay. */
+/** Colors for the control. Light frosted palette matching AltStream sheets. */
 export type PlayerDelayPalette = {
   text: string;
   muted: string;
@@ -17,12 +22,12 @@ export type PlayerDelayPalette = {
 };
 
 const PLAYER_PALETTE: PlayerDelayPalette = {
-  text: 'white',
-  muted: 'rgba(255,255,255,0.55)',
-  surface: 'rgba(255,255,255,0.045)',
-  border: 'rgba(255,255,255,0.07)',
-  button: 'rgba(255,255,255,0.1)',
-  buttonPressed: 'rgba(255,255,255,0.22)',
+  text: ALTSTREAM_COLORS.text.primary,
+  muted: ALTSTREAM_COLORS.text.secondary,
+  surface: ALTSTREAM_GLASS.surface,
+  border: ALTSTREAM_BORDERS.subtleSlate,
+  button: ALTSTREAM_COLORS.accents.skySoft,
+  buttonPressed: '#BAE6FD',
 };
 
 const STEP_MS = 50;

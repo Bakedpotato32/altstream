@@ -280,25 +280,25 @@ const WafWebViewDialog = () => {
       visible={true}
       transparent={true}
       onRequestClose={() => cancel()}>
-      <View className="flex-1 bg-black/60 justify-center items-center p-4">
+      <View className="flex-1 bg-slate-900/35 justify-center items-center p-4">
         <View
-          className="bg-tertiary rounded-2xl overflow-hidden w-full"
+          className="bg-m3-surface-container-high border border-white/90 rounded-2xl overflow-hidden w-full"
           style={{height: '80%', maxWidth: 560}}>
           {/* Header */}
-          <View className="flex-row items-center justify-between px-4 py-3">
+          <View className="flex-row items-center justify-between px-4 py-3 border-b border-slate-200/70">
             <View className="flex-1 pr-2">
               <AppText
-                className="text-white text-base font-bold"
+                className="text-slate-900 text-base font-bold"
                 numberOfLines={1}>
                 {request.title || 'Verify you are human'}
               </AppText>
-              <AppText className="text-white/60 text-xs" numberOfLines={2}>
+              <AppText className="text-slate-600 text-xs" numberOfLines={2}>
                 {request.description ||
                   'Complete the challenge below, then tap Done.'}
               </AppText>
             </View>
-            <TVTouchable accessibilityLabel="Cancel verification" onPress={() => cancel()} className="p-1">
-              <MaterialIcons name="close" size={22} color="#c1c4c9" />
+            <TVTouchable accessibilityLabel="Cancel verification" onPress={() => cancel()} className="p-1.5 rounded-full bg-sky-50">
+              <MaterialIcons name="close" size={22} color="#0F172A" />
             </TVTouchable>
           </View>
 

@@ -107,11 +107,11 @@ const GitHubStarButton = ({primary}: GitHubStarButtonProps) => {
             <Animated.Text
               key="thanks"
               entering={FadeIn.duration(180)}
-              className="text-white ml-3 text-base font-medium">
+              className="text-m3-on-surface ml-3 text-base font-medium">
               You are a star!
             </Animated.Text>
           ) : (
-            <Text className="text-white ml-3 text-base font-medium">
+            <Text className="text-m3-on-surface ml-3 text-base font-medium">
               Star AltStream on GitHub
             </Text>
           )}

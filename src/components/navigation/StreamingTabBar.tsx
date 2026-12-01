@@ -1,22 +1,24 @@
 import type {BottomTabBarProps} from '@react-navigation/bottom-tabs';
 import React, {useState} from 'react';
 import {
-  TouchableOpacity,
   StyleSheet,
   useWindowDimensions,
   View,
   findNodeHandle,
 } from 'react-native';
-import ReactNativeHapticFeedback from 'react-native-haptic-feedback';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
 import {settingsStorage} from '../../lib/storage';
 import useNavigationPreferencesStore from '../../lib/zustand/navigationPreferencesStore';
 import {useTabVisibilityStore} from '../../lib/zustand/tabVisibilityStore';
 import {useM3Colors} from '../../theme/M3PaletteContext';
+import {ALTSTREAM_COLORS} from '../ui/altstreamTheme';
+import BouncyPressable from '../ui/BouncyPressable';
+import {haptics} from '../ui/haptics';
 import AppText from '../ui/Text';
 import {AnimatedTabIcon, type AnimatedTabIconName} from './AnimatedTabIcon';
 import {isTabRouteOnSubpage} from './FloatingTabBarInsetContext';
 import {GlassTabBar, type GlassTabItem} from './GlassTabBar';
+import {TAB_ACCENT_COLORS} from './GlassTabBarItem';
 import {isTV} from '../../lib/tv/constants';
 import {useTVFocusBorderColor} from '../../lib/tv/useTVFocusBorderColor';
 
@@ -152,18 +154,24 @@ const StreamingTabButton = ({
     );
   }
 
+  const tabAccent = TAB_ACCENT_COLORS[icon] ?? colors.primary;
+
   return (
-    <TouchableOpacity
+    <BouncyPressable
       key={routeKey}
       accessibilityRole="button"
       accessibilityState={isFocused ? {selected: true} : {}}
       accessibilityLabel={accessibilityLabel || label}
-      activeOpacity={0.85}
+      haptic={false}
+      pressScale={0.93}
       onLongPress={onLongPress}
       onPress={onPress}
+      containerStyle={{
+        flex: isNavigationRail ? undefined : 1,
+        width: isNavigationRail ? 88 : undefined,
+      }}
       style={{
         alignItems: 'center',
-        flex: isNavigationRail ? undefined : 1,
         height: isNavigationRail
           ? showLabels
             ? 72
@@ -179,7 +187,7 @@ const StreamingTabButton = ({
         pointerEvents="none"
         style={{
           alignItems: 'center',
-          backgroundColor: isFocused ? colors.secondaryContainer : 'transparent',
+          backgroundColor: isFocused ? `${tabAccent}20` : 'transparent',
           borderRadius: 16,
           height: 34,
           justifyContent: 'center',
@@ -189,9 +197,7 @@ const StreamingTabButton = ({
         <AnimatedTabIcon
           name={icon}
           active={isFocused}
-          color={
-            isFocused ? colors.onSecondaryContainer : colors.onSurfaceVariant
-          }
+          color={isFocused ? tabAccent : ALTSTREAM_COLORS.text.secondary}
           size={24}
         />
       </View>
@@ -200,15 +206,15 @@ const StreamingTabButton = ({
           role={isFocused ? 'labelMediumEmphasized' : 'labelMedium'}
           numberOfLines={1}
           style={{
-            color: isFocused ? colors.onSurface : colors.onSurfaceVariant,
+            color: isFocused ? tabAccent : ALTSTREAM_COLORS.text.secondary,
             marginTop: 4,
             textAlign: 'center',
-            fontWeight: isFocused ? '600' : '400',
+            fontWeight: isFocused ? '700' : '500',
           }}>
           {label}
         </AppText>
       ) : null}
-    </TouchableOpacity>
+    </BouncyPressable>
   );
 };
 
@@ -273,11 +279,8 @@ const StreamingTabBar = ({
       if (event.defaultPrevented) return false;
 
       if (index !== currentState.index) {
-        if (!options?.skipHaptic && settingsStorage.isHapticFeedbackEnabled()) {
-          ReactNativeHapticFeedback.trigger('effectClick', {
-            enableVibrateFallback: true,
-            ignoreAndroidSystemSettings: false,
-          });
+        if (!options?.skipHaptic) {
+          haptics.lightTap();
         }
         currentNavigation.navigate(route.name, route.params);
       }
@@ -348,9 +351,11 @@ const StreamingTabBar = ({
   return (
     <View
       style={{
-        backgroundColor: colors.surfaceContainerHigh,
+        backgroundColor: 'rgba(255, 255, 255, 0.90)',
         borderRightColor: isNavigationRail ? colors.outlineVariant : undefined,
         borderRightWidth: isNavigationRail ? StyleSheet.hairlineWidth : 0,
+        borderTopColor: isNavigationRail ? undefined : 'rgba(15, 23, 42, 0.08)',
+        borderTopWidth: isNavigationRail ? 0 : StyleSheet.hairlineWidth,
         height: isNavigationRail ? '100%' : undefined,
         paddingBottom: isNavigationRail
           ? Math.max(insets.bottom, 12)

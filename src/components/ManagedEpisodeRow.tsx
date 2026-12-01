@@ -94,7 +94,7 @@ export default function ManagedEpisodeRow({
         borderRadius={14}
         focusScale={1}
         focusBorderColor={focusBorderColor}
-        focusedStyle={{backgroundColor: '#262626'}}
+        focusedStyle={{backgroundColor: '#E0F2FE'}}
         style={{
           flex: 1,
           minHeight: 76,

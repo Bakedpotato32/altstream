@@ -116,7 +116,7 @@ const Tutorial = () => {
         flex: 1,
         width: '100%',
         height: '100%',
-        backgroundColor: colors.background || '#121212',
+        backgroundColor: colors.background || '#F8FAFC',
         justifyContent: 'center',
         alignItems: 'center',
       }}

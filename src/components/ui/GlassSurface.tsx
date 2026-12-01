@@ -93,22 +93,24 @@ export const GlassSurface = ({
           },
         ]}>
         {enableBlur ? (
-          <BlurView
-            pointerEvents="none"
-            style={StyleSheet.absoluteFill}
-            blurType="light"
-            blurAmount={blurAmount}
-            reducedTransparencyFallbackColor={TONE_BACKGROUND[tone]}
-          />
+          <View pointerEvents="none" style={StyleSheet.absoluteFill}>
+            <BlurView
+              style={StyleSheet.absoluteFill}
+              blurType="light"
+              blurAmount={blurAmount}
+              reducedTransparencyFallbackColor={TONE_BACKGROUND[tone]}
+            />
+          </View>
         ) : null}
         {gradient ? (
-          <LinearGradient
-            pointerEvents="none"
-            colors={[...gradient.colors]}
-            start={gradient.start}
-            end={gradient.end}
-            style={[StyleSheet.absoluteFill, styles.sheenOpacity]}
-          />
+          <View pointerEvents="none" style={StyleSheet.absoluteFill}>
+            <LinearGradient
+              colors={[...gradient.colors]}
+              start={{x: gradient.start.x, y: gradient.start.y}}
+              end={{x: gradient.end.x, y: gradient.end.y}}
+              style={[StyleSheet.absoluteFill, styles.sheenOpacity]}
+            />
+          </View>
         ) : null}
         <View
           pointerEvents="none"

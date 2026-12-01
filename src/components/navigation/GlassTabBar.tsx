@@ -44,8 +44,8 @@ interface GlassTabBarProps {
 
 const SUBPAGE_TRANSITION_MS = 200;
 const GLASS_GRADIENT_COLORS = [
-  'rgba(44, 44, 48, 0.46)',
-  'rgba(22, 22, 26, 0.46)',
+  'rgba(255, 255, 255, 0.86)',
+  'rgba(240, 249, 255, 0.74)',
 ];
 
 const GlassTabBarBackdrop = React.memo(function GlassTabBarBackdrop({
@@ -65,7 +65,7 @@ const GlassTabBarBackdrop = React.memo(function GlassTabBarBackdrop({
       {blurActive && (Platform.OS === 'ios' || blurTarget) && (
         <BlurView
           style={StyleSheet.absoluteFill}
-          tint="systemChromeMaterialDark"
+          tint="systemChromeMaterialLight"
           intensity={75}
           blurReductionFactor={3.5}
           blurMethod={blurTarget ? 'dimezisBlurView' : undefined}
@@ -241,7 +241,7 @@ export const GlassTabBar = React.memo(function GlassTabBar({
                 backgroundColor:
                   Platform.OS === 'ios' || blurTarget
                     ? 'transparent'
-                    : 'rgba(22, 22, 26, 0.88)',
+                    : 'rgba(255, 255, 255, 0.90)',
               },
             ]}>
             <GlassTabBarBackdrop
@@ -296,17 +296,17 @@ const styles = StyleSheet.create({
   shadowShell: {
     maxWidth: '100%',
     alignSelf: 'center',
-    shadowColor: '#000',
+    shadowColor: '#0EA5E9',
     shadowOffset: {width: 0, height: 8},
-    shadowOpacity: 0.45,
-    shadowRadius: 18,
-    elevation: 14,
+    shadowOpacity: 0.16,
+    shadowRadius: 20,
+    elevation: 10,
   },
   glassBar: {
     alignItems: 'center',
     flexDirection: 'row',
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: 'rgba(255, 255, 255, 0.09)',
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.92)',
     overflow: 'hidden',
   },
   glassSelection: {
@@ -314,13 +314,13 @@ const styles = StyleSheet.create({
     top: GLASS_BAR_PADDING,
     bottom: GLASS_BAR_PADDING,
     start: GLASS_BAR_PADDING,
-    borderWidth: StyleSheet.hairlineWidth,
-    backgroundColor: 'rgba(255, 255, 255, 0.16)',
-    borderColor: 'rgba(255, 255, 255, 0.06)',
+    borderWidth: 1,
+    backgroundColor: 'rgba(14, 165, 233, 0.14)',
+    borderColor: 'rgba(14, 165, 233, 0.28)',
   },
   glassSelectionHighlight: {
     borderWidth: StyleSheet.hairlineWidth,
-    backgroundColor: 'rgba(255, 255, 255, 0.07)',
-    borderColor: 'rgba(255, 255, 255, 0.22)',
+    backgroundColor: 'rgba(255, 255, 255, 0.55)',
+    borderColor: 'rgba(255, 255, 255, 0.92)',
   },
 });

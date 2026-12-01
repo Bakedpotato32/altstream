@@ -12,6 +12,11 @@ import {
 import {isTV} from '../lib/tv';
 import {TVFocusable} from './tv';
 import {useM3HostTheme} from '../theme/M3PaletteContext';
+import {
+  ALTSTREAM_BORDERS,
+  ALTSTREAM_COLORS,
+  ALTSTREAM_GLASS,
+} from './ui/altstreamTheme';
 
 type Props = {
   value: number;
@@ -52,7 +57,7 @@ const PlayerSpeedControl = forwardRef<View, Props>(
         contentContainerStyle={{paddingHorizontal: 8, paddingBottom: 8}}>
         <Text
           style={{
-            color: 'white',
+            color: ALTSTREAM_COLORS.text.primary,
             fontSize: 15,
             fontWeight: '700',
             textAlign: 'center',
@@ -63,7 +68,7 @@ const PlayerSpeedControl = forwardRef<View, Props>(
         <Text
           accessibilityLiveRegion="polite"
           style={{
-            color: 'white',
+            color: ALTSTREAM_COLORS.text.primary,
             fontSize: 19,
             fontWeight: '700',
             textAlign: 'center',
@@ -92,14 +97,20 @@ const PlayerSpeedControl = forwardRef<View, Props>(
               width: 36,
               height: 36,
               borderRadius: 18,
-              backgroundColor: '#262626',
+              backgroundColor: ALTSTREAM_COLORS.accents.skySoft,
+              borderWidth: 1,
+              borderColor: ALTSTREAM_BORDERS.subtleSlate,
               alignItems: 'center',
               justifyContent: 'center',
             }}>
             <MaterialCommunityIcons
               name="minus"
               size={22}
-              color={draft <= MIN ? '#777777' : 'white'}
+              color={
+                draft <= MIN
+                  ? ALTSTREAM_COLORS.text.muted
+                  : ALTSTREAM_COLORS.text.primary
+              }
             />
           </TVFocusable>
           <View style={{flex: 1}}>
@@ -107,7 +118,7 @@ const PlayerSpeedControl = forwardRef<View, Props>(
               <View
                 style={{
                   height: 6,
-                  backgroundColor: '#555555',
+                  backgroundColor: '#CBD5E1',
                   borderRadius: 3,
                   overflow: 'hidden',
                 }}>
@@ -134,9 +145,9 @@ const PlayerSpeedControl = forwardRef<View, Props>(
                   colors={{
                     thumbColor: accentColor,
                     activeTrackColor: accentColor,
-                    inactiveTrackColor: '#555555',
-                    activeTickColor: '#171717',
-                    inactiveTickColor: '#999999',
+                    inactiveTrackColor: '#CBD5E1',
+                    activeTickColor: '#FFFFFF',
+                    inactiveTickColor: '#94A3B8',
                   }}
                   modifiers={[fillMaxWidth()]}
                 />
@@ -155,14 +166,20 @@ const PlayerSpeedControl = forwardRef<View, Props>(
               width: 36,
               height: 36,
               borderRadius: 18,
-              backgroundColor: '#262626',
+              backgroundColor: ALTSTREAM_COLORS.accents.skySoft,
+              borderWidth: 1,
+              borderColor: ALTSTREAM_BORDERS.subtleSlate,
               alignItems: 'center',
               justifyContent: 'center',
             }}>
             <MaterialCommunityIcons
               name="plus"
               size={22}
-              color={draft >= MAX ? '#777777' : 'white'}
+              color={
+                draft >= MAX
+                  ? ALTSTREAM_COLORS.text.muted
+                  : ALTSTREAM_COLORS.text.primary
+              }
             />
           </TVFocusable>
         </View>
@@ -184,20 +201,37 @@ const PlayerSpeedControl = forwardRef<View, Props>(
                 paddingHorizontal: 10,
                 paddingVertical: 4,
                 borderRadius: 18,
-                backgroundColor: draft === speed ? '#444444' : '#262626',
+                backgroundColor:
+                  draft === speed
+                    ? ALTSTREAM_COLORS.accents.skySoft
+                    : ALTSTREAM_GLASS.surface,
+                borderWidth: 1,
+                borderColor:
+                  draft === speed
+                    ? accentColor
+                    : ALTSTREAM_BORDERS.subtleSlate,
                 alignItems: 'center',
                 justifyContent: 'center',
               }}>
               <Text
                 style={{
-                  color: draft === speed ? accentColor : 'white',
+                  color:
+                    draft === speed
+                      ? accentColor
+                      : ALTSTREAM_COLORS.text.primary,
                   fontSize: 13,
                   fontWeight: '700',
                 }}>
                 {Number.isInteger(speed) ? speed.toFixed(1) : speed}x
               </Text>
               {speed === 1 && (
-                <Text style={{color: '#bbbbbb', fontSize: 10}}>Normal</Text>
+                <Text
+                  style={{
+                    color: ALTSTREAM_COLORS.text.secondary,
+                    fontSize: 10,
+                  }}>
+                  Normal
+                </Text>
               )}
             </TVFocusable>
           ))}

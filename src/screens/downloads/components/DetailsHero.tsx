@@ -7,6 +7,7 @@ import {useM3Colors} from '../../../theme/M3PaletteContext';
 import {isTV} from '../../../lib/tv';
 import {TVFocusable} from '../../../components/tv';
 import {useTVFocusBorderColor} from '../../../lib/tv/useTVFocusBorderColor';
+import {ALTSTREAM_BORDERS, ALTSTREAM_GLASS} from '../../../components/ui/altstreamTheme';
 
 export interface DetailsHeroProps {
   title: string;
@@ -61,7 +62,7 @@ export default function DetailsHero({
       </View>
       <View className="relative h-[340px] w-full">
         <LinearGradient
-          colors={['rgba(0,0,0,0.08)', 'rgba(0,0,0,0.18)', '#000000']}
+          colors={['rgba(248, 250, 252, 0.08)', 'rgba(248, 250, 252, 0.35)', colors.background]}
           locations={[0, 0.55, 1]}
           className="absolute h-full w-full"
         />
@@ -103,7 +104,9 @@ export default function DetailsHero({
           onPress={onBack}
           style={{
             alignItems: 'center',
-            backgroundColor: 'rgba(23,23,23,0.88)',
+            backgroundColor: ALTSTREAM_GLASS.surfaceElevated,
+            borderColor: ALTSTREAM_BORDERS.innerWhite,
+            borderWidth: 1,
             borderRadius: 18,
             height: 48,
             justifyContent: 'center',
@@ -134,7 +137,7 @@ export default function DetailsHero({
       </View>
 
       {synopsis ? (
-        <View className="bg-black px-5 pt-3">
+        <View className="bg-m3-background px-5 pt-3">
           <View className="mb-7">
             <Text
               className="mb-2 text-xl font-bold"

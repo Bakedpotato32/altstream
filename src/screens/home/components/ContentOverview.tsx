@@ -64,6 +64,8 @@ interface ContentOverviewProps {
 }
 
 import {TVFocusable} from '../../../components/tv';
+import {ALTSTREAM_BORDERS, ALTSTREAM_COLORS, ALTSTREAM_GLASS} from '../../../components/ui/altstreamTheme';
+import BouncyPressable from '../../../components/ui/BouncyPressable';
 
 const HeaderIconButton = ({
   icon,
@@ -81,6 +83,29 @@ const HeaderIconButton = ({
   preferredFocus?: boolean;
 }) => {
   const colors = useM3Colors();
+
+  if (!isTV) {
+    return (
+      <BouncyPressable
+        onLayout={onLayout}
+        accessibilityRole="button"
+        accessibilityLabel={label}
+        onPress={onPress}
+        pressScale={0.92}
+        style={{
+          alignItems: 'center',
+          backgroundColor: ALTSTREAM_GLASS.surfaceElevated,
+          borderColor: ALTSTREAM_BORDERS.innerWhite,
+          borderRadius: 22,
+          borderWidth: 1,
+          height: 44,
+          justifyContent: 'center',
+          width: 44,
+        }}>
+        <MaterialCommunityIcons name={icon} size={24} color={colors.primary} />
+      </BouncyPressable>
+    );
+  }
 
   return (
     <TVFocusable
@@ -119,6 +144,41 @@ const InfoAction = ({
   focusRef?: React.RefObject<View | null>;
 }) => {
   const colors = useM3Colors();
+
+  if (!isTV) {
+    return (
+      <BouncyPressable
+        accessibilityRole="button"
+        accessibilityLabel={label}
+        onPress={onPress}
+        pressScale={0.94}
+        containerStyle={{flex: 1}}
+        style={{
+          alignItems: 'center',
+          backgroundColor: ALTSTREAM_GLASS.surface,
+          borderColor: ALTSTREAM_BORDERS.innerWhite,
+          borderRadius: 18,
+          borderWidth: 1,
+          justifyContent: 'center',
+          marginHorizontal: 3,
+          minHeight: 74,
+          paddingHorizontal: 4,
+          paddingVertical: 10,
+        }}>
+        <MaterialCommunityIcons name={icon} size={26} color={colors.primary} />
+        <AppText
+          role="labelMediumEmphasized"
+          numberOfLines={2}
+          style={{
+            color: colors.onSurfaceVariant,
+            marginTop: 7,
+            textAlign: 'center',
+          }}>
+          {label}
+        </AppText>
+      </BouncyPressable>
+    );
+  }
 
   return (
     <TVFocusable
@@ -162,12 +222,14 @@ const CompactChip = ({label}: {label: string}) => {
   return (
     <View
       style={{
-        backgroundColor: '#171717',
-        borderRadius: 8,
-        paddingHorizontal: 9,
+        backgroundColor: ALTSTREAM_GLASS.surfaceElevated,
+        borderColor: ALTSTREAM_BORDERS.sky,
+        borderRadius: 10,
+        borderWidth: 1,
+        paddingHorizontal: 10,
         paddingVertical: 5,
       }}>
-      <AppText role="labelMediumEmphasized" style={{color: colors.primary}}>
+      <AppText role="labelMediumEmphasized" style={{color: ALTSTREAM_COLORS.text.primary}}>
         {label}
       </AppText>
     </View>
@@ -239,7 +301,7 @@ const ContentOverview = ({
           width: '100%',
         }}>
         <LinearGradient
-          colors={['rgba(0,0,0,0.12)', 'rgba(0,0,0,0.1)', colors.background]}
+          colors={['rgba(248, 250, 252, 0.08)', 'rgba(248, 250, 252, 0.32)', colors.background]}
           locations={[0, 0.58, 1]}
           style={{
             height: 340,

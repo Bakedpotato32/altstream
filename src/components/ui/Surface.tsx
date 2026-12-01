@@ -2,6 +2,7 @@ import React from 'react';
 import {View, ViewProps} from 'react-native';
 import {useM3Colors} from '../../theme/M3PaletteContext';
 import {isTV} from '../../lib/tv';
+import {ALTSTREAM_BORDERS, ALTSTREAM_GLASS, ALTSTREAM_SHADOWS} from './altstreamTheme';
 
 type SurfaceLevel = 'lowest' | 'low' | 'default' | 'high' | 'highest';
 
@@ -19,24 +20,22 @@ const Surface = ({
   const colors = useM3Colors();
   const backgrounds: Record<SurfaceLevel, string> = {
     lowest: colors.surfaceContainerLowest,
-    low: colors.surfaceContainerLow,
-    default: colors.surfaceContainer,
+    low: ALTSTREAM_GLASS.surfaceElevated,
+    default: ALTSTREAM_GLASS.surface,
     high: colors.surfaceContainerHigh,
     highest: colors.surfaceContainerHighest,
   };
 
-  // This surface only paints a color, rounded corners and an optional border.
-  // Keeping its children in RN avoids a Compose -> RN measurement boundary
-  // for every card, including all the offscreen settings sections.
   return (
     <View
       {...props}
       style={[
+        ALTSTREAM_SHADOWS.soft,
         {
           backgroundColor: backgrounds[level],
           borderRadius: isTV ? 24 : 28,
-          borderWidth: outlined ? 1 : 0,
-          borderColor: outlined ? colors.outline : undefined,
+          borderWidth: 1,
+          borderColor: outlined ? colors.outline : ALTSTREAM_BORDERS.hairlineWhite,
         },
         style,
       ]}

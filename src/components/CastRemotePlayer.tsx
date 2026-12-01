@@ -4,7 +4,6 @@ import {
   LayoutChangeEvent,
   Pressable,
   Text,
-  TouchableOpacity,
   View,
 } from 'react-native';
 import MaterialIcons from '@expo/vector-icons/MaterialIcons';
@@ -17,6 +16,13 @@ import GoogleCast, {
   useStreamPosition,
 } from 'react-native-google-cast';
 import {settingsStorage} from '../lib/storage';
+import {BouncyPressable} from './ui/BouncyPressable';
+import {
+  ALTSTREAM_BORDERS,
+  ALTSTREAM_COLORS,
+  ALTSTREAM_GLASS,
+  ALTSTREAM_SHADOWS,
+} from './ui/altstreamTheme';
 
 type CastRemotePlayerProps = {
   client: RemoteMediaClient;
@@ -166,33 +172,58 @@ const CastRemotePlayer = ({
       source={artwork ? {uri: artwork} : undefined}
       resizeMode="cover"
       resizeMethod="resize"
-      className="flex-1 bg-black">
-      <View className="absolute inset-0 bg-black/70" />
+      className="flex-1 bg-slate-50">
+      <View
+        className="absolute inset-0"
+        style={{backgroundColor: 'rgba(248, 250, 252, 0.84)'}}
+      />
 
       <View className="absolute top-5 left-5 right-5 z-20 flex-row items-center justify-between">
         <View className="flex-row items-center flex-1 mr-6">
-          <TouchableOpacity
+          <BouncyPressable
+            hapticPreset="lightTap"
             accessibilityLabel="Leave player"
             onPress={onBack}
-            className="w-11 h-11 rounded-full bg-black/45 items-center justify-center mr-3">
-            <MaterialIcons name="arrow-back" size={27} color="white" />
-          </TouchableOpacity>
+            className="w-11 h-11 rounded-full items-center justify-center mr-3"
+            style={{
+              backgroundColor: ALTSTREAM_GLASS.surfaceElevated,
+              borderWidth: 1,
+              borderColor: ALTSTREAM_BORDERS.hairlineWhite,
+            }}>
+            <MaterialIcons
+              name="arrow-back"
+              size={25}
+              color={ALTSTREAM_COLORS.text.primary}
+            />
+          </BouncyPressable>
           <View className="flex-1">
-            <Text className="text-white text-lg font-semibold" numberOfLines={1}>
+            <Text
+              className="text-lg font-bold"
+              style={{color: ALTSTREAM_COLORS.text.primary}}
+              numberOfLines={1}>
               {title || 'AltStream'}
             </Text>
             {!!subtitle && (
-              <Text className="text-white/65 text-xs mt-0.5" numberOfLines={1}>
+              <Text
+                className="text-xs mt-0.5"
+                style={{color: ALTSTREAM_COLORS.text.secondary}}
+                numberOfLines={1}>
                 {subtitle}
               </Text>
             )}
           </View>
         </View>
 
-        <View className="w-11 h-11 rounded-full bg-black/45 items-center justify-center">
+        <View
+          className="w-11 h-11 rounded-full items-center justify-center"
+          style={{
+            backgroundColor: ALTSTREAM_GLASS.surfaceElevated,
+            borderWidth: 1,
+            borderColor: ALTSTREAM_BORDERS.hairlineWhite,
+          }}>
           <CastButton
             accessibilityLabel="Cast options"
-            tintColor="white"
+            tintColor={ALTSTREAM_COLORS.text.primary}
             style={{width: 26, height: 26}}
           />
         </View>
@@ -201,21 +232,41 @@ const CastRemotePlayer = ({
       <View className="flex-1 items-center justify-center px-12 pb-20">
         <View
           className="w-20 h-20 rounded-full items-center justify-center mb-5"
-          style={{backgroundColor: `${accentColor}33`}}>
+          style={{
+            backgroundColor: ALTSTREAM_GLASS.surfaceElevated,
+            borderWidth: 1,
+            borderColor: ALTSTREAM_BORDERS.hairlineWhite,
+            ...ALTSTREAM_SHADOWS.skyGlow,
+          }}>
           <MaterialIcons name="cast-connected" size={42} color={accentColor} />
         </View>
-        <Text className="text-white/65 text-sm">Playing on</Text>
-        <Text className="text-white text-2xl font-semibold mt-1" numberOfLines={1}>
+        <Text
+          className="text-sm font-medium"
+          style={{color: ALTSTREAM_COLORS.text.secondary}}>
+          Playing on
+        </Text>
+        <Text
+          className="text-2xl font-bold mt-1"
+          style={{color: ALTSTREAM_COLORS.text.primary}}
+          numberOfLines={1}>
           {deviceLabel}
         </Text>
         <Text
-          className="text-white/80 text-base mt-3 max-w-[70%] text-center"
+          className="text-base mt-3 max-w-[70%] text-center"
+          style={{color: ALTSTREAM_COLORS.text.secondary}}
           numberOfLines={2}>
           {subtitle || title}
         </Text>
       </View>
 
-      <View className="absolute left-8 right-8 bottom-5 rounded-3xl bg-black/75 border border-white/10 px-6 py-4">
+      <View
+        className="absolute left-8 right-8 bottom-5 rounded-3xl px-6 py-4"
+        style={{
+          backgroundColor: ALTSTREAM_GLASS.surfaceElevated,
+          borderWidth: 1,
+          borderColor: ALTSTREAM_BORDERS.hairlineWhite,
+          ...ALTSTREAM_SHADOWS.skyGlow,
+        }}>
         <View className="flex-row items-center">
           <Pressable
             hitSlop={8}
@@ -230,7 +281,9 @@ const CastRemotePlayer = ({
                 return next;
               });
             }}>
-            <Text className="text-white/70 text-xs w-14">
+            <Text
+              className="text-xs font-medium w-14"
+              style={{color: ALTSTREAM_COLORS.text.secondary}}>
               {formatTime(streamPosition)}
             </Text>
           </Pressable>
@@ -240,7 +293,9 @@ const CastRemotePlayer = ({
             onLayout={handleSeekBarLayout}
             onPress={event => seekFromPress(event.nativeEvent.locationX)}
             className="flex-1 h-7 justify-center mx-3">
-            <View className="h-1 rounded-full bg-white/25 overflow-hidden">
+            <View
+              className="h-1.5 rounded-full overflow-hidden"
+              style={{backgroundColor: '#CBD5E1'}}>
               <View
                 className="h-full rounded-full"
                 style={{width: `${progress * 100}%`, backgroundColor: accentColor}}
@@ -260,7 +315,9 @@ const CastRemotePlayer = ({
                 return next;
               });
             }}>
-            <Text className="text-white/70 text-xs w-14 text-right">
+            <Text
+              className="text-xs font-medium w-14 text-right"
+              style={{color: ALTSTREAM_COLORS.text.secondary}}>
               {showTimeRemaining && duration > 0
                 ? `-${formatTime(Math.max(0, duration - streamPosition))}`
                 : formatTime(duration)}
@@ -269,19 +326,26 @@ const CastRemotePlayer = ({
         </View>
 
         <View className="flex-row items-center justify-center mt-2 gap-7">
-          <TouchableOpacity
+          <BouncyPressable
+            hapticPreset="lightTap"
             accessibilityLabel={`Seek backward ${seekSeconds} seconds`}
             disabled={pendingAction}
             onPress={() => seekBy(-seekSeconds)}
-            className="w-11 h-11 rounded-full bg-white/10 items-center justify-center">
+            className="w-11 h-11 rounded-full items-center justify-center"
+            style={{
+              backgroundColor: ALTSTREAM_COLORS.accents.skySoft,
+              borderWidth: 1,
+              borderColor: ALTSTREAM_BORDERS.subtleSlate,
+            }}>
             <MaterialIcons
               name={SEEK_BACK_ICONS[seekSeconds] ?? 'fast-rewind'}
               size={26}
-              color="white"
+              color={ALTSTREAM_COLORS.text.primary}
             />
-          </TouchableOpacity>
+          </BouncyPressable>
 
-          <TouchableOpacity
+          <BouncyPressable
+            hapticPreset="softSelect"
             accessibilityLabel={isPlaying ? 'Pause casting' : 'Play casting'}
             disabled={pendingAction}
             onPress={togglePlayback}
@@ -290,30 +354,46 @@ const CastRemotePlayer = ({
             <MaterialIcons
               name={isBuffering ? 'hourglass-top' : isPlaying ? 'pause' : 'play-arrow'}
               size={34}
-              color="black"
+              color="#FFFFFF"
             />
-          </TouchableOpacity>
+          </BouncyPressable>
 
-          <TouchableOpacity
+          <BouncyPressable
+            hapticPreset="lightTap"
             accessibilityLabel={`Seek forward ${seekSeconds} seconds`}
             disabled={pendingAction}
             onPress={() => seekBy(seekSeconds)}
-            className="w-11 h-11 rounded-full bg-white/10 items-center justify-center">
+            className="w-11 h-11 rounded-full items-center justify-center"
+            style={{
+              backgroundColor: ALTSTREAM_COLORS.accents.skySoft,
+              borderWidth: 1,
+              borderColor: ALTSTREAM_BORDERS.subtleSlate,
+            }}>
             <MaterialIcons
               name={SEEK_FORWARD_ICONS[seekSeconds] ?? 'fast-forward'}
               size={26}
-              color="white"
+              color={ALTSTREAM_COLORS.text.primary}
             />
-          </TouchableOpacity>
+          </BouncyPressable>
 
-          <TouchableOpacity
+          <BouncyPressable
+            hapticPreset="lightTap"
             accessibilityLabel="Stop casting"
             disabled={pendingAction}
             onPress={stopCasting}
-            className="absolute right-0 flex-row items-center rounded-full bg-white/10 px-4 h-11">
-            <MaterialIcons name="stop-circle" size={22} color="white" />
-            <Text className="text-white text-xs ml-2">Stop casting</Text>
-          </TouchableOpacity>
+            className="absolute right-0 flex-row items-center rounded-full px-4 h-11"
+            style={{
+              backgroundColor: ALTSTREAM_COLORS.accents.coralSoft,
+              borderWidth: 1,
+              borderColor: ALTSTREAM_BORDERS.subtleSlate,
+            }}>
+            <MaterialIcons name="stop-circle" size={22} color={ALTSTREAM_COLORS.accents.coralDark} />
+            <Text
+              className="text-xs font-semibold ml-2"
+              style={{color: ALTSTREAM_COLORS.accents.coralDark}}>
+              Stop casting
+            </Text>
+          </BouncyPressable>
         </View>
       </View>
     </ImageBackground>

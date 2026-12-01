@@ -154,7 +154,7 @@ export const AddSourceModal: React.FC<AddSourceModalProps> = ({
       onRequestClose={handleClose}>
       <KeyboardAvoidingView
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-        className="flex-1 justify-center items-center bg-black/60 px-4"
+        className="flex-1 justify-center items-center bg-slate-900/35 px-4"
         style={{
           paddingBottom: Platform.OS === 'android' ? keyboardHeight : 0,
         }}>

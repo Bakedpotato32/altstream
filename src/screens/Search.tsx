@@ -1,4 +1,9 @@
-import {View, FlatList, Keyboard} from 'react-native';
+import {View, FlatList, Keyboard, StyleSheet} from 'react-native';
+import LinearGradient from 'react-native-linear-gradient';
+import {StatusBar} from 'expo-status-bar';
+import {ALTSTREAM_COLORS, ALTSTREAM_GRADIENTS} from '../components/ui/altstreamTheme';
+import BouncyPressable from '../components/ui/BouncyPressable';
+import {GlassCard} from '../components/ui/GlassSurface';
 import React, {useState, useEffect, useCallback, memo, useRef} from 'react';
 import {useNavigation} from '@react-navigation/native';
 import type {BottomTabNavigationProp} from '@react-navigation/bottom-tabs';
@@ -30,63 +35,84 @@ const MAX_HISTORY_ITEMS = 30; // Maximum number of history items to store
 const SearchResultItem = memo(
   ({item, onPress}: {item: OMDBResult; onPress: (title: string) => void}) => {
     const colors = useM3Colors();
+    const isSeries = item.Type === 'series';
+    const accent = isSeries
+      ? ALTSTREAM_COLORS.accents.emerald
+      : ALTSTREAM_COLORS.accents.sky;
+    const accentSoft = isSeries
+      ? ALTSTREAM_COLORS.accents.emeraldSoft
+      : ALTSTREAM_COLORS.accents.skySoft;
     const handlePress = useCallback(() => {
       onPress(item.Title);
     }, [item.Title, onPress]);
 
-    return (
-      <View style={{paddingHorizontal: 16, paddingVertical: 5}}>
-        <TVFocusable
-          onPress={handlePress}
-          borderRadius={20}
-          focusScale={1}
-          showFocusBorder={true}
-          focusedStyle={{
-            backgroundColor: colors.surfaceContainerHigh,
-          }}
-          accessibilityRole="button"
-          accessibilityLabel={`Search result: ${item.Title}`}
-          style={{
-            backgroundColor: colors.surfaceContainerLow,
-            borderRadius: 20,
-            padding: 14,
-          }}>
-          <View style={{alignItems: 'center', flexDirection: 'row'}}>
-            <View
-              style={{
-                alignItems: 'center',
-                backgroundColor: colors.secondaryContainer,
-                borderRadius: 16,
-                height: 44,
-                justifyContent: 'center',
-                marginRight: 14,
-                width: 44,
-              }}>
-              <MaterialCommunityIcons
-                name={item.Type === 'series' ? 'television' : 'movie-open'}
-                size={22}
-                color={colors.onSecondaryContainer}
-              />
-            </View>
-            <View style={{flex: 1}}>
-              <AppText
-                role="bodyLargeEmphasized"
-                style={{color: colors.onSurface}}>
-                {item.Title}
-              </AppText>
-              <AppText
-                role="bodySmall"
-                style={{color: colors.onSurfaceVariant, marginTop: 2}}>
-                {item.Type === 'series' ? 'TV Show' : 'Movie'} • {item.Year}
-              </AppText>
-            </View>
+    const cardContent = (
+      <GlassCard
+        tone="elevated"
+        shadowTone={isSeries ? 'emerald' : 'sky'}
+        radius={20}
+        padding={14}>
+        <View style={{alignItems: 'center', flexDirection: 'row'}}>
+          <View
+            style={{
+              alignItems: 'center',
+              backgroundColor: accentSoft,
+              borderRadius: 16,
+              height: 44,
+              justifyContent: 'center',
+              marginRight: 14,
+              width: 44,
+            }}>
             <MaterialCommunityIcons
-              name="arrow-top-right"
-              size={20}
-              color={colors.onSurfaceVariant}
+              name={isSeries ? 'television' : 'movie-open'}
+              size={22}
+              color={accent}
             />
           </View>
-        </TVFocusable>
+          <View style={{flex: 1}}>
+            <AppText
+              role="bodyLargeEmphasized"
+              style={{color: ALTSTREAM_COLORS.text.primary}}>
+              {item.Title}
+            </AppText>
+            <AppText
+              role="bodySmall"
+              style={{color: ALTSTREAM_COLORS.text.secondary, marginTop: 2}}>
+              {isSeries ? 'TV Show' : 'Movie'} • {item.Year}
+            </AppText>
+          </View>
+          <MaterialCommunityIcons
+            name="arrow-top-right"
+            size={20}
+            color={accent}
+          />
+        </View>
+      </GlassCard>
+    );
+
+    return (
+      <View style={{paddingHorizontal: 16, paddingVertical: 5}}>
+        {isTV ? (
+          <TVFocusable
+            onPress={handlePress}
+            borderRadius={20}
+            focusScale={1}
+            showFocusBorder={true}
+            focusedStyle={{
+              backgroundColor: colors.surfaceContainerHigh,
+            }}
+            accessibilityRole="button"
+            accessibilityLabel={`Search result: ${item.Title}`}>
+            {cardContent}
+          </TVFocusable>
+        ) : (
+          <BouncyPressable
+            onPress={handlePress}
+            accessibilityRole="button"
+            accessibilityLabel={`Search result: ${item.Title}`}>
+            {cardContent}
+          </BouncyPressable>
+        )}
       </View>
     );
   },
@@ -336,7 +362,21 @@ const Search = () => {
     searchText.trim().length >= 2 && suggestions.length > 0;
 
   return (
-    <ScreenSafeArea className="flex-1 bg-m3-background">
+    <ScreenSafeArea style={{flex: 1, backgroundColor: ALTSTREAM_COLORS.canvas.alabaster}}>
+      <StatusBar style="dark" />
+      <LinearGradient
+        pointerEvents="none"
+        colors={[...ALTSTREAM_GRADIENTS.ambientCanvas.colors]}
+        start={{
+          x: ALTSTREAM_GRADIENTS.ambientCanvas.start.x,
+          y: ALTSTREAM_GRADIENTS.ambientCanvas.start.y,
+        }}
+        end={{
+          x: ALTSTREAM_GRADIENTS.ambientCanvas.end.x,
+          y: ALTSTREAM_GRADIENTS.ambientCanvas.end.y,
+        }}
+        style={StyleSheet.absoluteFill}
+      />
       {/* Title Section */}
       <HeaderContainer
         {...(!isTV ? {entering: FadeInDown.duration(300)} : {})}
@@ -419,13 +459,13 @@ const Search = () => {
             <AnimatedContainer
               entering={FadeInDown.duration(300)}
               className="items-center justify-center flex-1 px-8">
-              <View className="mb-5 rounded-[28px] bg-m3-secondary-container p-7">
+              <GlassCard tone="sky" shadowTone="sky" radius={28} padding={28} style={{marginBottom: 20}}>
                 <MaterialCommunityIcons
                   name="magnify"
                   size={32}
-                  color={colors.onSecondaryContainer}
+                  color={ALTSTREAM_COLORS.accents.sky}
                 />
-              </View>
+              </GlassCard>
               <AppText
                 role="bodyLarge"
                 className="text-center text-m3-on-surface">

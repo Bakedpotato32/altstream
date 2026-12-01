@@ -4,9 +4,18 @@ import Animated, {
   type SharedValue,
   useAnimatedStyle,
 } from 'react-native-reanimated';
+import {ALTSTREAM_COLORS} from '../ui/altstreamTheme';
 import AppText from '../ui/Text';
 import {AnimatedTabIcon, type AnimatedTabIconName} from './AnimatedTabIcon';
 import {GLASS_BAR_PADDING} from './FloatingTabBarInsetContext';
+
+export const TAB_ACCENT_COLORS: Record<AnimatedTabIconName, string> = {
+  home: ALTSTREAM_COLORS.accents.sky,
+  search: ALTSTREAM_COLORS.accents.cyan,
+  watchlist: ALTSTREAM_COLORS.accents.emerald,
+  download: ALTSTREAM_COLORS.accents.amber,
+  settings: ALTSTREAM_COLORS.accents.coral,
+};
 
 export interface GlassTabItem {
   key: string;
@@ -34,10 +43,20 @@ export const GlassTabBarItem = React.memo(function GlassTabBarItem({
   position,
   onSelect,
 }: GlassTabBarItemProps) {
+  const activeAccent = TAB_ACCENT_COLORS[item.icon] ?? ALTSTREAM_COLORS.accents.sky;
+  const itemColor = isFocused ? activeAccent : ALTSTREAM_COLORS.text.secondary;
+
   const contentOpacityStyle = useAnimatedStyle(() => {
     const focus = Math.max(0, 1 - Math.abs(position.get() - index));
     return {
       opacity: 0.56 + 0.44 * focus,
+    };
+  });
+
+  const contentScaleStyle = useAnimatedStyle(() => {
+    const focus = Math.max(0, 1 - Math.abs(position.get() - index));
+    return {
+      transform: [{scale: 0.96 + 0.06 * focus}],
     };
   });
 
@@ -54,11 +73,11 @@ export const GlassTabBarItem = React.memo(function GlassTabBarItem({
       accessibilityActions={[{name: 'activate'}]}
       onAccessibilityAction={handleAccessibilityActivate}
       style={[styles.tabItem, showLabels && styles.tabItemWithLabel]}>
-      <Animated.View style={[styles.itemContent, contentOpacityStyle]}>
+      <Animated.View style={[styles.itemContent, contentOpacityStyle, contentScaleStyle]}>
         <AnimatedTabIcon
           name={item.icon}
           active={isFocused}
-          color="#FFFFFF"
+          color={itemColor}
           size={22}
         />
         {showLabels ? (
@@ -70,11 +89,11 @@ export const GlassTabBarItem = React.memo(function GlassTabBarItem({
             adjustsFontSizeToFit
             minimumFontScale={0.85}
             style={{
-              color: '#FFFFFF',
+              color: itemColor,
               fontSize: compactText ? 10.5 : 11.5,
               lineHeight: compactText ? 13 : 14,
               letterSpacing: compactText ? 0.1 : 0.15,
-              fontWeight: isFocused ? '600' : '500',
+              fontWeight: isFocused ? '700' : '500',
               marginTop: 2,
               textAlign: 'center',
               alignSelf: 'stretch',

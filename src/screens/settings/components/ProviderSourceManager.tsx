@@ -193,7 +193,7 @@ const ProviderSourceManager = ({
             <View
               className="h-10 w-10 items-center justify-center"
               style={{
-                backgroundColor: '#171717',
+                backgroundColor: '#E0F2FE',
                 borderColor: colors.outlineVariant,
                 borderRadius: 15,
                 borderWidth: 1,
@@ -241,11 +241,11 @@ const ProviderSourceManager = ({
             width: 64,
             alignItems: 'center',
             justifyContent: 'center',
-            backgroundColor: '#171717',
+            backgroundColor: '#E0F2FE',
             // TV keeps a faint resting outline; focus adds its own border.
             borderColor: colors.outlineVariant,
             borderRadius: 20,
-            borderWidth: isTV ? 1 : 0,
+            borderWidth: 1,
           }}>
           <MaterialCommunityIcons name="plus" size={28} color={primary} />
         </TVFocusable>

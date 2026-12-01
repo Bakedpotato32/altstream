@@ -5,7 +5,9 @@ import {
   beginUIInteraction,
   endUIInteraction,
 } from '../../lib/performance/idleWork';
-import {RefreshControl, ScrollView, View, Modal, Pressable} from 'react-native';
+import {RefreshControl, ScrollView, StyleSheet, View, Modal, Pressable} from 'react-native';
+import LinearGradient from 'react-native-linear-gradient';
+import {ALTSTREAM_COLORS, ALTSTREAM_GRADIENTS} from '../../components/ui/altstreamTheme';
 import {FlashList} from '@shopify/flash-list';
 import Slider from '../../components/Slider';
 import {useBrowsingProvider, useVisibleInstalledProviders} from '../../lib/hooks/useVisibleProviders';
@@ -302,7 +304,14 @@ const Home = ({}: Props) => {
     <QueryErrorBoundary>
       <GestureHandlerRootView style={{flex: 1}}>
         <StatusBarScrim visible={statusBarScrimVisible} />
-        <View className="flex-1 bg-m3-background">
+        <View style={{flex: 1, backgroundColor: ALTSTREAM_COLORS.canvas.alabaster}}>
+          <LinearGradient
+            pointerEvents="none"
+            colors={[...ALTSTREAM_GRADIENTS.ambientCanvas.colors]}
+            start={{x: ALTSTREAM_GRADIENTS.ambientCanvas.start.x, y: ALTSTREAM_GRADIENTS.ambientCanvas.start.y}}
+            end={{x: ALTSTREAM_GRADIENTS.ambientCanvas.end.x, y: ALTSTREAM_GRADIENTS.ambientCanvas.end.y}}
+            style={StyleSheet.absoluteFill}
+          />
           <Drawer
             open={!isTV && isDrawerOpen}
             onOpen={openDrawer}
@@ -326,7 +335,7 @@ const Home = ({}: Props) => {
                 />
               ) : null
             }>
-            <StatusBar style="light" />
+            <StatusBar style="dark" />
 
             <FlashList
               scrollEnabled={!holdPreviewActive}
@@ -344,13 +353,13 @@ const Home = ({}: Props) => {
               onScroll={handleScroll}
               scrollEventThrottle={16}
               showsVerticalScrollIndicator={false}
-              style={{backgroundColor: colors.background}}
+              style={{backgroundColor: "transparent"}}
               contentContainerStyle={{paddingBottom: isTV ? 120 : 32 + floatingTabBarInset}}
               refreshControl={
                 <RefreshControl
-                  colors={[colors.primary]}
-                  tintColor={colors.primary}
-                  progressBackgroundColor={colors.surfaceContainer}
+                  colors={[ALTSTREAM_COLORS.accents.sky, ALTSTREAM_COLORS.accents.emerald]}
+                  tintColor={ALTSTREAM_COLORS.accents.sky}
+                  progressBackgroundColor="#FFFFFF"
                   refreshing={manualRefreshing}
                   onRefresh={handleRefresh}
                   enabled={isAtTop || manualRefreshing}
@@ -386,13 +395,13 @@ const Home = ({}: Props) => {
                 style={{
                   flex: 1,
                   flexDirection: 'row',
-                  backgroundColor: 'rgba(0, 0, 0, 0.72)',
+                  backgroundColor: 'rgba(15, 23, 42, 0.28)',
                 }}>
                 <View
                   style={{
                     width: 340,
                     height: '100%',
-                    backgroundColor: '#121214',
+                    backgroundColor: ALTSTREAM_COLORS.canvas.alabaster,
                   }}>
                   <ProviderDrawer onClose={() => setIsDrawerOpen(false)} />
                 </View>

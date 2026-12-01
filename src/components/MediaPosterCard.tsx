@@ -4,6 +4,8 @@ import React from 'react';
 import {Image, Pressable, TouchableOpacity, View} from 'react-native';
 import Animated from 'react-native-reanimated';
 import {BlurView} from 'expo-blur';
+import {ALTSTREAM_BORDERS, ALTSTREAM_COLORS, ALTSTREAM_GLASS, ALTSTREAM_SHADOWS} from './ui/altstreamTheme';
+import {haptics} from './ui/haptics';
 import {useM3Colors} from '../theme/M3PaletteContext';
 import AppText from './ui/Text';
 import {isTV} from '../lib/tv/constants';
@@ -154,6 +156,9 @@ const MediaPosterCardBase = React.forwardRef<View, MediaPosterCardProps>(
       const now = Date.now();
       if (now - lastPressTime.current < 300) return;
       lastPressTime.current = now;
+      if (!isTV) {
+        haptics.lightTap();
+      }
       onPress();
     }, [isCurrentlyFocusable, onPress, navigation]);
 
@@ -290,30 +295,25 @@ const MediaPosterCardBase = React.forwardRef<View, MediaPosterCardProps>(
                         borderRadius: Math.min(8, activeBorderRadius),
                         overflow: 'hidden',
                         zIndex: 5,
-                        shadowColor: '#000',
-                        shadowOffset: {width: 0, height: 2},
-                        shadowOpacity: 0.35,
-                        shadowRadius: 4,
-                        elevation: 4,
+                        borderWidth: 1,
+                        borderColor: ALTSTREAM_BORDERS.innerWhite,
+                        ...ALTSTREAM_SHADOWS.sky,
                       }}>
                       <BlurView
                         intensity={45}
-                        tint="systemMaterialDark"
+                        tint="systemMaterialLight"
                         style={{
-                          backgroundColor: 'rgba(255, 255, 255, 0.20)',
+                          backgroundColor: ALTSTREAM_GLASS.surfaceElevated,
                           paddingHorizontal: 7,
                           paddingVertical: 2.5,
                         }}>
                         <AppText
                           role="labelSmallEmphasized"
                           style={{
-                            color: '#FFFFFF',
+                            color: ALTSTREAM_COLORS.accents.skyDeep,
                             fontWeight: '800',
                             fontSize: 10,
                             letterSpacing: 0.6,
-                            textShadowColor: 'rgba(0, 0, 0, 0.85)',
-                            textShadowOffset: {width: 0, height: 1},
-                            textShadowRadius: 3,
                           }}>
                           {activeTag.trim().toUpperCase()}
                         </AppText>
@@ -329,7 +329,7 @@ const MediaPosterCardBase = React.forwardRef<View, MediaPosterCardProps>(
                         right: 6,
                         backgroundColor: selected
                           ? colors.primary
-                          : 'rgba(0,0,0,0.55)',
+                          : ALTSTREAM_GLASS.surfaceElevated,
                         borderRadius: 12,
                         width: 22,
                         height: 22,
@@ -339,7 +339,7 @@ const MediaPosterCardBase = React.forwardRef<View, MediaPosterCardProps>(
                         borderWidth: 1,
                         borderColor: selected
                           ? colors.primary
-                          : 'rgba(255,255,255,0.6)',
+                          : ALTSTREAM_BORDERS.hairlineWhite,
                       }}>
                       {selected ? (
                         <MaterialCommunityIcons

@@ -18,6 +18,13 @@ import AppText from './ui/Text';
 import {useM3Colors} from '../theme/M3PaletteContext';
 import {useTVFocusBorderColor} from '../lib/tv/useTVFocusBorderColor';
 import PlayerMenuRow from './PlayerMenuRow';
+import {StatusBar} from 'expo-status-bar';
+import {
+  ALTSTREAM_BORDERS,
+  ALTSTREAM_COLORS,
+  ALTSTREAM_GLASS,
+  ALTSTREAM_SHADOWS,
+} from './ui/altstreamTheme';
 
 export interface FoundSubtitle {
   type: TextTrackType;
@@ -147,7 +154,8 @@ const SearchSubtitles = ({
         }}>
         <SafeAreaView
           edges={['top', 'bottom', 'left', 'right']}
-          style={{flex: 1, backgroundColor: '#0B0B0B'}}>
+          style={{flex: 1, backgroundColor: ALTSTREAM_COLORS.canvas.alabaster}}>
+          <StatusBar style="dark" />
           <KeyboardAvoidingView
             behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
             style={{flex: 1}}>
@@ -169,20 +177,23 @@ const SearchSubtitles = ({
                   justifyContent: 'center',
                   borderRadius: 22,
                   backgroundColor: focusedControl === 'close'
-                    ? 'rgba(255,255,255,0.22)'
-                    : 'rgba(255,255,255,0.08)',
-                  borderWidth: focusedControl === 'close' ? 2 : 0,
-                  borderColor: focusBorderColor,
-
+                    ? ALTSTREAM_COLORS.accents.skySoft
+                    : ALTSTREAM_GLASS.surfaceElevated,
+                  borderWidth: focusedControl === 'close' ? 2 : 1,
+                  borderColor: focusedControl === 'close' ? focusBorderColor : ALTSTREAM_BORDERS.subtleSlate,
                 }}
                 onPress={() => setSearchModalVisible(false)}>
-                <MaterialIcons name="arrow-back" size={25} color="white" />
+                <MaterialIcons name="arrow-back" size={25} color={ALTSTREAM_COLORS.text.primary} />
               </Pressable>
               <View className="ml-3" style={{flex: 1, minWidth: 0}}>
-                <AppText className="text-white text-xl font-bold">
+                <AppText
+                  className="text-xl font-bold"
+                  style={{color: ALTSTREAM_COLORS.text.primary}}>
                   Search subtitles
                 </AppText>
-                <AppText className="text-white/50 text-xs">
+                <AppText
+                  className="text-xs"
+                  style={{color: ALTSTREAM_COLORS.text.secondary}}>
                   Search by title or IMDb ID
                 </AppText>
               </View>
@@ -196,18 +207,20 @@ const SearchSubtitles = ({
             <View
               className="rounded-3xl p-3"
               style={{
-                backgroundColor: 'rgba(20,20,20,0.92)',
-                borderColor: 'rgba(255,255,255,0.1)',
+                backgroundColor: ALTSTREAM_GLASS.surfaceElevated,
+                borderColor: ALTSTREAM_BORDERS.hairlineWhite,
                 borderWidth: 1,
+                ...ALTSTREAM_SHADOWS.soft,
               }}>
               <TextInput
                 placeholder="Title or IMDb ID"
-                placeholderTextColor="rgba(255,255,255,0.42)"
+                placeholderTextColor={ALTSTREAM_COLORS.text.muted}
                 returnKeyType="search"
-                className="h-14 rounded-2xl px-4 text-base text-white"
+                className="h-14 rounded-2xl px-4 text-base"
                 style={{
-                  backgroundColor: 'rgba(255,255,255,0.065)',
-                  borderColor: 'rgba(255,255,255,0.1)',
+                  color: ALTSTREAM_COLORS.text.primary,
+                  backgroundColor: ALTSTREAM_GLASS.surface,
+                  borderColor: ALTSTREAM_BORDERS.subtleSlate,
                   borderWidth: 1,
                 }}
                 onChangeText={text => setSearchQuery(text)}
@@ -227,22 +240,22 @@ const SearchSubtitles = ({
                   <TextInput
                     accessibilityLabel="Season number (optional)"
                     placeholder="Season"
-                    placeholderTextColor="#A9A9A9"
+                    placeholderTextColor={ALTSTREAM_COLORS.text.muted}
                     keyboardType="numeric"
                     style={{flex: 1, minWidth: 0, minHeight: 56, borderRadius: 16,
-                      paddingHorizontal: 16, fontSize: 16, color: '#FFFFFF',
-                      backgroundColor: '#222222', borderColor: '#3B3B3B', borderWidth: 1}}
+                      paddingHorizontal: 16, fontSize: 16, color: ALTSTREAM_COLORS.text.primary,
+                      backgroundColor: ALTSTREAM_GLASS.surface, borderColor: ALTSTREAM_BORDERS.subtleSlate, borderWidth: 1}}
                     onChangeText={setSeason}
                     value={season}
                   />
                   <TextInput
                     accessibilityLabel="Episode number (optional)"
                     placeholder="Episode"
-                    placeholderTextColor="#A9A9A9"
+                    placeholderTextColor={ALTSTREAM_COLORS.text.muted}
                     keyboardType="numeric"
                     style={{flex: 1, minWidth: 0, minHeight: 56, borderRadius: 16,
-                      paddingHorizontal: 16, fontSize: 16, color: '#FFFFFF',
-                      backgroundColor: '#222222', borderColor: '#3B3B3B', borderWidth: 1}}
+                      paddingHorizontal: 16, fontSize: 16, color: ALTSTREAM_COLORS.text.primary,
+                      backgroundColor: ALTSTREAM_GLASS.surface, borderColor: ALTSTREAM_BORDERS.subtleSlate, borderWidth: 1}}
                     onChangeText={setEpisode}
                     value={episode}
                   />
@@ -260,7 +273,7 @@ const SearchSubtitles = ({
                     minHeight: 56, width: '100%', flexDirection: 'row', gap: 8,
                     alignItems: 'center', justifyContent: 'center', borderRadius: 16,
                     paddingHorizontal: 20, paddingVertical: 12,
-                    backgroundColor: loading || !searchQuery.trim() ? '#454545' : '#F0EBE5',
+                    backgroundColor: loading || !searchQuery.trim() ? '#E2E8F0' : primary,
                     borderWidth: 3, borderColor: focusedControl === 'search' ? focusBorderColor : 'transparent',
                   }}
                   onPress={searchSubtitles}>
@@ -268,10 +281,10 @@ const SearchSubtitles = ({
                     <ActivityIndicator size="small" color="#FFFFFF" />
                   ) : (
                     <MaterialIcons name="search" size={24}
-                      color={!searchQuery.trim() ? '#D0D0D0' : '#211F1E'} />
+                      color={!searchQuery.trim() ? ALTSTREAM_COLORS.text.muted : '#FFFFFF'} />
                   )}
                   <AppText role="labelLarge" style={{fontWeight: '700',
-                    color: loading || !searchQuery.trim() ? '#D0D0D0' : '#211F1E'}}>
+                    color: loading || !searchQuery.trim() ? ALTSTREAM_COLORS.text.muted : '#FFFFFF'}}>
                     {loading ? 'Searching…' : 'Search'}
                   </AppText>
                 </Pressable>
@@ -281,7 +294,7 @@ const SearchSubtitles = ({
             <View style={{flex: 1, marginTop: 12, minHeight: 160}}>
               {loading ? (
                 <View style={{flex: 1, minHeight: 160, alignItems: 'center', justifyContent: 'center'}}>
-                  <ActivityIndicator size="large" color="#FFFFFF" />
+                  <ActivityIndicator size="large" color={primary} />
                 </View>
               ) : (
                 searchResults.map((result: any) => (
@@ -295,11 +308,11 @@ const SearchSubtitles = ({
                       marginVertical: 6, flexDirection: 'row', alignItems: 'center',
                       borderRadius: 16, padding: 12,
                       backgroundColor: focusedControl === String(result?.IDSubtitleFile)
-                        ? 'rgba(255, 255, 255, 0.16)'
-                        : 'rgba(255,255,255,0.055)',
+                        ? ALTSTREAM_COLORS.accents.skySoft
+                        : ALTSTREAM_GLASS.surfaceElevated,
                       borderColor: focusedControl === String(result?.IDSubtitleFile)
                         ? focusBorderColor
-                        : 'rgba(255,255,255,0.09)',
+                        : ALTSTREAM_BORDERS.subtleSlate,
                       borderWidth: focusedControl === String(result?.IDSubtitleFile) ? 2.5 : 1,
                     }}
                     onPress={() => {
@@ -325,12 +338,14 @@ const SearchSubtitles = ({
                     </View>
                     <View className="min-w-0 flex-1">
                       <AppText
-                        className="text-white text-base font-semibold"
+                        className="text-base font-semibold"
+                        style={{color: ALTSTREAM_COLORS.text.primary}}
                         numberOfLines={1}>
                         {result?.MovieName?.trim() || 'Untitled subtitle'}
                       </AppText>
                       <AppText
-                        className="mt-1 text-white/50 text-xs"
+                        className="mt-1 text-xs"
+                        style={{color: ALTSTREAM_COLORS.text.secondary}}
                         numberOfLines={1}>
                         {[result?.InfoReleaseGroup, result?.UserNickName]
                           .filter(Boolean)
@@ -341,12 +356,22 @@ const SearchSubtitles = ({
                       Number(result?.SeriesEpisode) > 0) && (
                       <View className="mx-3 flex-row" style={{gap: 6}}>
                         {Number(result?.SeriesSeason) > 0 && (
-                          <AppText className="rounded-lg bg-white/10 px-2 py-1 text-xs text-white/75">
+                          <AppText
+                            className="rounded-lg px-2 py-1 text-xs font-semibold"
+                            style={{
+                              backgroundColor: ALTSTREAM_COLORS.accents.skySoft,
+                              color: ALTSTREAM_COLORS.accents.skyDark,
+                            }}>
                             S{result?.SeriesSeason}
                           </AppText>
                         )}
                         {Number(result?.SeriesEpisode) > 0 && (
-                          <AppText className="rounded-lg bg-white/10 px-2 py-1 text-xs text-white/75">
+                          <AppText
+                            className="rounded-lg px-2 py-1 text-xs font-semibold"
+                            style={{
+                              backgroundColor: ALTSTREAM_COLORS.accents.emeraldSoft,
+                              color: ALTSTREAM_COLORS.accents.emeraldDark,
+                            }}>
                             E{result?.SeriesEpisode}
                           </AppText>
                         )}

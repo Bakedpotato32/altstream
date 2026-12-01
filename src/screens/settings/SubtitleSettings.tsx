@@ -622,7 +622,7 @@ const SubtitlePreference = ({navigation}: any) => {
           <Pressable
             focusable={false}
             accessible={false}
-            className="flex-1 justify-center items-center bg-black/60 px-5"
+            className="flex-1 justify-center items-center bg-slate-900/35 px-5"
             onPress={() => setFontModalVisible(false)}>
             <TVFocusGuide autoFocus={true} trapFocusRight={true}>
               <Pressable
@@ -689,7 +689,7 @@ const SubtitlePreference = ({navigation}: any) => {
           <Pressable
             focusable={false}
             accessible={false}
-            className="flex-1 justify-center items-center bg-black/60 px-5"
+            className="flex-1 justify-center items-center bg-slate-900/35 px-5"
             onPress={() => setColorModalVisible(false)}>
             <TVFocusGuide autoFocus={true} trapFocusRight={true}>
               <Pressable
@@ -768,7 +768,7 @@ const SubtitlePreference = ({navigation}: any) => {
           <Pressable
             focusable={false}
             accessible={false}
-            className="flex-1 justify-center items-center bg-black/60 px-5"
+            className="flex-1 justify-center items-center bg-slate-900/35 px-5"
             onPress={() => setEdgeModalVisible(false)}>
             <TVFocusGuide autoFocus={true} trapFocusRight={true}>
               <Pressable
@@ -813,7 +813,7 @@ const SubtitlePreference = ({navigation}: any) => {
                           {opt.name}
                         </AppText>
                         <AppText
-                          className="mt-0.5 text-xs text-white/50"
+                          className="mt-0.5 text-xs"
                           style={{
                             color: selected
                               ? colors.onSecondaryContainer
@@ -846,7 +846,7 @@ const SubtitlePreference = ({navigation}: any) => {
           <Pressable
             focusable={false}
             accessible={false}
-            className="flex-1 justify-center items-center bg-black/60 px-5"
+            className="flex-1 justify-center items-center bg-slate-900/35 px-5"
             onPress={() => setEdgeColorModalVisible(false)}>
             <TVFocusGuide autoFocus={true} trapFocusRight={true}>
               <Pressable

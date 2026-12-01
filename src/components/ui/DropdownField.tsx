@@ -24,6 +24,7 @@ import {
 } from 'react-native';
 import {useM3Colors, useM3HostTheme} from '../../theme/M3PaletteContext';
 import {LEGACY_TERTIARY_BACKGROUND} from '../../theme/seeds';
+import {ALTSTREAM_BORDERS, ALTSTREAM_COLORS, ALTSTREAM_GLASS, ALTSTREAM_SHADOWS} from './altstreamTheme';
 import {isTV} from '../../lib/tv';
 import {TVFocusable, TVFocusGuide} from '../tv';
 import {useTVFocusBorderColor} from '../../lib/tv/useTVFocusBorderColor';
@@ -133,7 +134,7 @@ const TVDropdownField = <T,>({
         <View
           style={{
             flex: 1,
-            backgroundColor: 'rgba(0, 0, 0, 0.78)',
+            backgroundColor: 'rgba(15, 23, 42, 0.36)',
             justifyContent: 'center',
             alignItems: 'center',
             padding: 24,
@@ -148,11 +149,12 @@ const TVDropdownField = <T,>({
                 width: '90%',
                 maxWidth: 480,
                 maxHeight: '80%',
-                backgroundColor: '#1E1E1E',
+                backgroundColor: ALTSTREAM_GLASS.surfaceElevated,
                 borderRadius: 20,
                 padding: 20,
                 borderWidth: 1,
-                borderColor: 'rgba(255, 255, 255, 0.12)',
+                borderColor: ALTSTREAM_BORDERS.hairlineWhite,
+                ...ALTSTREAM_SHADOWS.skyGlow,
                 zIndex: 10,
                 overflow: 'hidden',
               }}>
@@ -168,7 +170,7 @@ const TVDropdownField = <T,>({
                   style={{
                     fontSize: 18,
                     fontWeight: '700',
-                    color: '#FFFFFF',
+                    color: ALTSTREAM_COLORS.text.primary,
                   }}>
                   {dialogTitle}
                 </RNText>
@@ -179,11 +181,15 @@ const TVDropdownField = <T,>({
                   focusScale={1}
                   focusBorderColor={tvFocusBorder}
                   onPress={() => setExpanded(false)}
-                  style={{padding: 6}}>
+                  style={{
+                    padding: 6,
+                    borderRadius: 18,
+                    backgroundColor: ALTSTREAM_COLORS.accents.skySoft,
+                  }}>
                   <MaterialCommunityIcons
                     name="close"
-                    size={24}
-                    color="#AAAAAA"
+                    size={22}
+                    color={ALTSTREAM_COLORS.text.primary}
                   />
                 </TVFocusable>
               </View>
@@ -211,7 +217,7 @@ const TVDropdownField = <T,>({
                       focusScale={1}
                       focusBorderColor={tvFocusBorder}
                       focusedStyle={{
-                        backgroundColor: 'rgba(255, 255, 255, 0.14)',
+                        backgroundColor: ALTSTREAM_COLORS.accents.skySoft,
                       }}
                       style={{
                         paddingVertical: 14,
@@ -219,12 +225,12 @@ const TVDropdownField = <T,>({
                         borderRadius: 12,
                         marginBottom: 8,
                         backgroundColor: selected
-                          ? 'rgba(255, 255, 255, 0.08)'
-                          : 'transparent',
+                          ? ALTSTREAM_COLORS.accents.skySoft
+                          : ALTSTREAM_GLASS.surface,
                         borderWidth: 1,
                         borderColor: selected
-                          ? 'rgba(255, 255, 255, 0.15)'
-                          : 'transparent',
+                          ? colors.primary
+                          : ALTSTREAM_BORDERS.subtleSlate,
                       }}>
                       {({focused}) => (
                         <View
@@ -241,12 +247,8 @@ const TVDropdownField = <T,>({
                             style={{
                               fontSize: 16,
                               fontWeight:
-                                focused || selected ? '700' : '400',
-                              color: focused
-                                ? '#FFFFFF'
-                                : selected
-                                ? '#FFFFFF'
-                                : '#CCCCCC',
+                                focused || selected ? '700' : '500',
+                              color: ALTSTREAM_COLORS.text.primary,
                               flex: 1,
                               marginRight: 8,
                             }}>
@@ -259,7 +261,7 @@ const TVDropdownField = <T,>({
                               color={
                                 focused
                                   ? tvFocusBorder
-                                  : colors.primary || '#FFFFFF'
+                                  : colors.primary
                               }
                             />
                           )}

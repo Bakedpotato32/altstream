@@ -18,13 +18,14 @@ export const M3ThemeProvider = ({children}: {children: React.ReactNode}) => {
   const primary = useThemeStore(state => state.primary);
   const source = useThemeStore(state => state.source);
   const safeSeed = isDisallowedSeed(primary) ? DEFAULT_SEED : primary;
+  const activeSeed = source === 'custom' ? safeSeed : DEFAULT_SEED;
   const palette = useMemo(() => {
     const generatedPalette = getMaterialColors({
       scheme: 'light',
-      ...(source === 'custom' ? {seedColor: safeSeed} : {seedColor: DEFAULT_SEED}),
+      seedColor: activeSeed,
     });
     const customAccentRoles =
-      source === 'custom' && safeSeed.toUpperCase() === DEFAULT_SEED
+      activeSeed.toUpperCase() === DEFAULT_SEED
         ? createCoherentAccentRoles(DEFAULT_SEED)
         : {};
     return {
@@ -42,13 +43,13 @@ export const M3ThemeProvider = ({children}: {children: React.ReactNode}) => {
       errorContainer: '#FFE4E6',
       onErrorContainer: '#881337',
     } as const;
-  }, [safeSeed, source]);
+  }, [activeSeed]);
   const hostTheme = useMemo(
     () => ({
       colorScheme: 'light' as const,
-      ...(source === 'custom' ? {seedColor: safeSeed} : {seedColor: DEFAULT_SEED}),
+      seedColor: activeSeed,
     }),
-    [safeSeed, source],
+    [activeSeed],
   );
 
   const style = useMemo(() => {
