@@ -59,7 +59,7 @@ const downloadUpdate = async (url: string, name: string) => {
       title: 'Update downloaded',
       message: error ?? (allowed
         ? 'The update is ready to install.'
-        : 'Allow Vega to install unknown apps in Android settings, then return here to install the update.'),
+        : 'Allow AltStream to install unknown apps in Android settings, then return here to install the update.'),
       actions: [
         {label: 'Close'},
         {
@@ -221,12 +221,19 @@ export const checkForUpdate = async (
   try {
     const beta = settingsStorage.getUpdateChannel() === 'beta';
     const endpoint = beta ? 'releases?per_page=100' : 'releases/latest';
-    const res = await fetch(`https://api.github.com/repos/vega-org/vega-app/${endpoint}`);
+    const res = await fetch(`https://api.github.com/repos/Bakedpotato32/altstream/${endpoint}`);
     if (res.status === 403 || res.status === 429) {
-      ToastAndroid.show(
-        'GitHub API rate limit exceeded. Please wait a few minutes before trying again.',
-        ToastAndroid.LONG,
-      );
+      if (showToast) {
+        ToastAndroid.show(
+          'GitHub API rate limit exceeded. Please wait a few minutes before trying again.',
+          ToastAndroid.LONG,
+        );
+      }
+      setUpdateLoading(false);
+      return;
+    }
+    if (res.status === 404) {
+      showToast && ToastAndroid.show('App is up to date', ToastAndroid.SHORT);
       setUpdateLoading(false);
       return;
     }
@@ -284,7 +291,9 @@ export const checkForUpdate = async (
     const msg = isRateLimit
       ? 'GitHub API rate limit exceeded. Please wait a few minutes before trying again.'
       : 'Failed to check for update';
-    ToastAndroid.show(msg, ToastAndroid.SHORT);
+    if (showToast) {
+      ToastAndroid.show(msg, ToastAndroid.SHORT);
+    }
     console.log('Update error', error);
   }
   setUpdateLoading(false);
@@ -403,7 +412,7 @@ const About = ({navigation}: any) => {
             <AppText
               role="headlineLargeEmphasized"
               className="text-m3-on-background">
-              {isPlayStore ? 'About Vega' : 'About & updates'}
+              {isPlayStore ? 'About AltStream' : 'About & updates'}
             </AppText>
           </View>
           <AppText role="bodyLarge" className="mt-1 text-m3-on-surface-variant">
@@ -414,7 +423,7 @@ const About = ({navigation}: any) => {
         <SettingsSection title="App">
           <SettingsRow
             title="Version"
-            description={`Vega ${Application.nativeApplicationVersion || ''}`}
+            description={`AltStream ${Application.nativeApplicationVersion || ''}`}
             icon="information-outline"
             divider={isPlayStore}
           />
@@ -424,8 +433,8 @@ const About = ({navigation}: any) => {
               <SettingsSwitchRow
                 ref={autoDownloadRef}
                 nextFocusUp={backHandle}
-                title="Download updates in Vega"
-                description="Download releases in Vega when you select Update"
+                title="Download updates in AltStream"
+                description="Download releases in AltStream when you select Update"
                 value={autoDownload}
                 onValueChange={next => {
                   setAutoDownload(next);
@@ -434,7 +443,7 @@ const About = ({navigation}: any) => {
               />
               <SettingsSwitchRow
                 title="Check on startup"
-                description="Look for a new release when Vega opens"
+                description="Look for a new release when AltStream opens"
                 value={autoCheckUpdate}
                 onValueChange={next => {
                   setAutoCheckUpdate(next);

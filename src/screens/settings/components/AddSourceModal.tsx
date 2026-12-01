@@ -219,19 +219,8 @@ export const AddSourceModal: React.FC<AddSourceModalProps> = ({
             <Text
               accessibilityRole="link"
               style={{color: '#38BDF8', fontSize: 14, lineHeight: 20}}
-              onPress={() => Linking.openURL(socialLinks.github + '#vega-app')}>
+              onPress={() => Linking.openURL(socialLinks.github)}>
               here
-            </Text>
-          </Text>
-          <Text
-            className="text-sm mt-[4px]"
-            style={{color: colors.onSurfaceVariant, lineHeight: 20}}>
-            or join Discord for support{' '}
-            <Text
-              accessibilityRole="link"
-              style={{color: '#38BDF8', fontSize: 14, lineHeight: 20}}
-              onPress={() => Linking.openURL(socialLinks.discord)}>
-              Discord
             </Text>
           </Text>
           <TextInput

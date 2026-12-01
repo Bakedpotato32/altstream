@@ -20,7 +20,7 @@ const DownloadLocationDialog = ({
     <AppDialog
       visible={visible}
       title="Select download location"
-      message={`Choose the folder where Vega should save downloaded movies and episodes. ${RESTRICTED_DOWNLOAD_LOCATION_MESSAGE}. Android will open its folder picker after you continue.`}
+      message={`Choose the folder where AltStream should save downloaded movies and episodes. ${RESTRICTED_DOWNLOAD_LOCATION_MESSAGE}. Android will open its folder picker after you continue.`}
       primary=""
       actions={[
         {label: 'Cancel'},

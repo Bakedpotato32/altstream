@@ -3,9 +3,25 @@ const path = require('path');
 
 const androidGoogleServicesFile = './google-services.json';
 const iosGoogleServicesFile = './GoogleService-Info.plist';
-const hasAndroidGoogleServices = fs.existsSync(
-  path.resolve(__dirname, androidGoogleServicesFile),
-);
+const hasMatchingAndroidGoogleServices = (filePath, packageName) => {
+  const resolvedPath = path.resolve(__dirname, filePath);
+  if (!fs.existsSync(resolvedPath)) {
+    return false;
+  }
+  try {
+    const parsed = JSON.parse(fs.readFileSync(resolvedPath, 'utf8'));
+    return (
+      Array.isArray(parsed?.client) &&
+      parsed.client.some(
+        client =>
+          client?.client_info?.android_client_info?.package_name ===
+          packageName,
+      )
+    );
+  } catch {
+    return false;
+  }
+};
 const hasIosGooglePlist = fs.existsSync(
   path.resolve(__dirname, iosGoogleServicesFile),
 );
@@ -20,16 +36,19 @@ const proxyApiUrl =
 module.exports = () => {
   const IS_PLAYSTORE = process.env.APP_VARIANT === 'playstore';
   const IS_TV = process.env.EXPO_TV === '1' || process.env.APP_VARIANT === 'tv';
-  const HAS_FIREBASE =
-    !IS_PLAYSTORE && (hasAndroidGoogleServices || hasIosGooglePlist);
-  const PACKAGE_NAME = IS_PLAYSTORE ? 'vega.app' : 'com.vega';
-  const APP_SCHEME = IS_PLAYSTORE ? 'vegaapp' : 'com.vega';
+  const PACKAGE_NAME = 'com.bakedpotato32.altstream';
+  const APP_SCHEME = 'altstream';
+  const hasAndroidGoogleServices = hasMatchingAndroidGoogleServices(
+    androidGoogleServicesFile,
+    PACKAGE_NAME,
+  );
+  const HAS_FIREBASE = !IS_PLAYSTORE && hasAndroidGoogleServices;
   const plugins = [
     './plugins/with-custom-native-modules.js',
       [
         'expo-camera',
         {
-          cameraPermission: 'Allow Vega to scan receiver QR codes.',
+          cameraPermission: 'Allow AltStream to scan receiver QR codes.',
           recordAudioAndroid: false,
         },
       ],
@@ -45,6 +64,7 @@ module.exports = () => {
     './plugins/with-native-scroll-performance.js',
     './plugins/with-android-signing.js',
     './plugins/with-android-okhttp.js',
+    './plugins/with-firebase-guard.js',
     ...(HAS_FIREBASE ? ['@react-native-firebase/app'] : []),
     ...(HAS_FIREBASE ? ['@react-native-firebase/crashlytics'] : []),
     [
@@ -144,17 +164,32 @@ module.exports = () => {
   ];
   return {
     expo: {
-      name: 'Vega',
+      name: 'AltStream',
       scheme: [APP_SCHEME, 'vega-cast'],
-      displayName: 'Vega',
+      displayName: 'AltStream',
       jsEngine: 'hermes',
       newArchEnabled: true,
-      autolinking: {exclude: ['expo-splash-screen']},
+      autolinking: {
+        exclude: [
+          'expo-splash-screen',
+          ...(!HAS_FIREBASE
+            ? [
+                '@react-native-firebase/app',
+                '@react-native-firebase/analytics',
+                '@react-native-firebase/crashlytics',
+              ]
+            : []),
+        ],
+      },
       plugins,
-      slug: 'vega',
-      version: process.env.VEGA_NIGHTLY_DATE
-        ? `5.5.2-nightly.${process.env.VEGA_NIGHTLY_DATE}`
-        : '5.5.2',
+      slug: 'altstream',
+      version:
+        process.env.ALTSTREAM_NIGHTLY_DATE || process.env.VEGA_NIGHTLY_DATE
+          ? `5.5.2-nightly.${
+              process.env.ALTSTREAM_NIGHTLY_DATE ||
+              process.env.VEGA_NIGHTLY_DATE
+            }`
+          : '5.5.2',
       userInterfaceStyle: 'dark',
       experiments: {
         reactCompiler: true,
@@ -220,9 +255,6 @@ module.exports = () => {
         vegaCastIceServers: JSON.parse(
           process.env.VEGA_CAST_ICE_SERVERS || '[]',
         ),
-        eas: {
-          projectId: '40d98354-d3c8-4616-ab2e-70d9c297091f',
-        },
         hasFirebase: HAS_FIREBASE,
         isPlayStore: IS_PLAYSTORE,
         startupNoticeBuild: IS_PLAYSTORE
