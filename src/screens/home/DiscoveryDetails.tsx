@@ -1,8 +1,13 @@
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
-import type {NativeStackScreenProps} from '@react-navigation/native-stack';
+import {useNavigation, type CompositeNavigationProp} from '@react-navigation/native';
+import type {
+  NativeStackNavigationProp,
+  NativeStackScreenProps,
+} from '@react-navigation/native-stack';
 import {StatusBar} from 'expo-status-bar';
-import React, {useCallback, useEffect, useMemo, useState} from 'react';
+import React, {useCallback, useEffect, useMemo, useRef, useState} from 'react';
 import {
+  ActivityIndicator,
   Image,
   Linking,
   ScrollView,
@@ -11,7 +16,7 @@ import {
 } from 'react-native';
 import LinearGradient from 'react-native-linear-gradient';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
-import type {HomeStackParamList} from '../../App';
+import type {HomeStackParamList, RootStackParamList} from '../../App';
 import {sanitizeRating} from '../../components/MediaPosterCard';
 import AvailableSourcesSheet from '../../components/discovery/AvailableSourcesSheet';
 import {useFloatingTabBarInset} from '../../components/navigation/FloatingTabBarInsetContext';
@@ -33,14 +38,17 @@ import {
   deriveAmbientTint,
   fetchDiscoverySeasonEpisodes,
   getDiscoveryItemDetails,
+  openProviderInfoFallback,
+  resolveDiscoveryInstantPlayback,
   type DiscoveryEpisode,
   type DiscoveryItem,
+  type DubBucketOption,
   type MatchedProviderPost,
 } from '../../lib/discovery';
 import {useVisibleInstalledProviders} from '../../lib/hooks/useVisibleProviders';
-import {registerTitleMetadataHint} from '../../lib/player/skipTimes';
 import {isTV} from '../../lib/tv';
 import {useTVFocusBorderColor} from '../../lib/tv/useTVFocusBorderColor';
+import useDiscoveryStore from '../../lib/zustand/discoveryStore';
 import useWatchListStore from '../../lib/zustand/watchListStore';
 
 type Props = NativeStackScreenProps<HomeStackParamList, 'DiscoveryDetails'>;
@@ -73,11 +81,36 @@ const DiscoveryDetails = ({route, navigation}: Props) => {
   const floatingTabBarInset = useFloatingTabBarInset();
   const focusBorderColor = useTVFocusBorderColor();
   const installedProviders = useVisibleInstalledProviders();
+  const priorityProviderKeys = useDiscoveryStore(
+    state => state.priorityProviderKeys,
+  );
+  const rootNavigation =
+    useNavigation<
+      CompositeNavigationProp<
+        NativeStackNavigationProp<HomeStackParamList>,
+        NativeStackNavigationProp<RootStackParamList>
+      >
+    >();
 
   const [item, setItem] = useState<DiscoveryItem>(route.params.item);
   const [logoFailed, setLogoFailed] = useState(false);
   const [sheetVisible, setSheetVisible] = useState(false);
   const [episodeHint, setEpisodeHint] = useState<string | undefined>(undefined);
+  const [targetEpisode, setTargetEpisode] = useState<
+    {seasonNumber: number; episodeNumber: number} | undefined
+  >(undefined);
+  const [sheetMessage, setSheetMessage] = useState<string | undefined>(
+    undefined,
+  );
+  const [initialDubPrompt, setInitialDubPrompt] = useState<
+    | {matchedPost: MatchedProviderPost; dubBuckets: DubBucketOption[]}
+    | undefined
+  >(undefined);
+  const [instantPlayState, setInstantPlayState] = useState<{
+    episodeKey: string;
+    message: string;
+  } | null>(null);
+  const instantPlayAbortRef = useRef<AbortController | null>(null);
   const [synopsisExpanded, setSynopsisExpanded] = useState(false);
   const [selectedSeason, setSelectedSeason] = useState<number | null>(null);
   const [seasonEpisodesMap, setSeasonEpisodesMap] = useState<
@@ -92,12 +125,24 @@ const DiscoveryDetails = ({route, navigation}: Props) => {
   );
 
   useEffect(() => {
+    return () => {
+      instantPlayAbortRef.current?.abort();
+    };
+  }, []);
+
+  useEffect(() => {
+    instantPlayAbortRef.current?.abort();
+    instantPlayAbortRef.current = null;
+    setInstantPlayState(null);
     setItem(route.params.item);
     setLogoFailed(false);
     setSelectedSeason(null);
     setSeasonEpisodesMap({});
     setSynopsisExpanded(false);
     setEpisodeHint(undefined);
+    setTargetEpisode(undefined);
+    setSheetMessage(undefined);
+    setInitialDubPrompt(undefined);
 
     const controller = new AbortController();
     getDiscoveryItemDetails(route.params.item, controller.signal)
@@ -187,41 +232,125 @@ const DiscoveryDetails = ({route, navigation}: Props) => {
   const handleSelectMatch = useCallback(
     (match: MatchedProviderPost) => {
       setSheetVisible(false);
-      registerTitleMetadataHint([match.post.link, item.title], {
-        malId: item.malId,
-        tmdbId: item.tmdbId,
-        imdbId: item.imdbId,
-        mediaType: item.mediaType,
-        genres: item.genres,
-      });
-      navigation.navigate('Info', {
-        link: match.post.link,
-        provider: match.providerValue,
-        poster: match.post.image || item.poster,
-      });
+      openProviderInfoFallback(navigation, item, match);
     },
-    [
-      item.genres,
-      item.imdbId,
-      item.malId,
-      item.mediaType,
-      item.poster,
-      item.title,
-      item.tmdbId,
-      navigation,
-    ],
+    [item, navigation],
   );
 
+  const handlePlayResolved = useCallback(
+    (streamParams: RootStackParamList['Player']) => {
+      setSheetVisible(false);
+      rootNavigation.navigate('Player', streamParams);
+    },
+    [rootNavigation],
+  );
+
+  const handleCancelInstantPlay = useCallback(() => {
+    haptics.lightTap();
+    instantPlayAbortRef.current?.abort();
+    instantPlayAbortRef.current = null;
+    setInstantPlayState(null);
+  }, []);
+
   const handleOpenStreamsForTitle = useCallback(() => {
+    setTargetEpisode(undefined);
     setEpisodeHint(undefined);
+    setSheetMessage(undefined);
+    setInitialDubPrompt(undefined);
     setSheetVisible(true);
   }, []);
 
   const handleFindEpisodeStreams = useCallback((ep: DiscoveryEpisode) => {
     haptics.lightTap();
+    instantPlayAbortRef.current?.abort();
+    instantPlayAbortRef.current = null;
+    setInstantPlayState(null);
+    setTargetEpisode({
+      seasonNumber: ep.seasonNumber,
+      episodeNumber: ep.episodeNumber,
+    });
     setEpisodeHint(`S${ep.seasonNumber} E${ep.episodeNumber} · ${ep.name}`);
+    setSheetMessage(undefined);
+    setInitialDubPrompt(undefined);
     setSheetVisible(true);
   }, []);
+
+  const handlePlayEpisode = useCallback(
+    (ep: DiscoveryEpisode) => {
+      haptics.lightTap();
+      instantPlayAbortRef.current?.abort();
+      const controller = new AbortController();
+      instantPlayAbortRef.current = controller;
+
+      const episodeKey = `${ep.seasonNumber}:${ep.episodeNumber}`;
+      setInstantPlayState({
+        episodeKey,
+        message: `Finding S${ep.seasonNumber} E${ep.episodeNumber}...`,
+      });
+
+      resolveDiscoveryInstantPlayback({
+        discoveryItem: item,
+        installedProviders,
+        priorityProviderKeys,
+        seasonNumber: ep.seasonNumber,
+        episodeNumber: ep.episodeNumber,
+        signal: controller.signal,
+        onStatus: message => {
+          if (!controller.signal.aborted) {
+            setInstantPlayState({episodeKey, message});
+          }
+        },
+      })
+        .then(result => {
+          if (controller.signal.aborted || result.status === 'cancelled') {
+            return;
+          }
+          setInstantPlayState(null);
+
+          if (result.status === 'ready') {
+            rootNavigation.navigate('Player', result.streamParams);
+            return;
+          }
+
+          setTargetEpisode({
+            seasonNumber: ep.seasonNumber,
+            episodeNumber: ep.episodeNumber,
+          });
+          setEpisodeHint(`S${ep.seasonNumber} E${ep.episodeNumber} · ${ep.name}`);
+
+          if (result.status === 'needs_dub_choice') {
+            setSheetMessage(
+              `Choose an audio track on ${result.matchedPost.providerName} to start playback.`,
+            );
+            setInitialDubPrompt({
+              matchedPost: result.matchedPost,
+              dubBuckets: result.dubBuckets,
+            });
+            setSheetVisible(true);
+            return;
+          }
+
+          setInitialDubPrompt(undefined);
+          setSheetMessage(result.reason);
+          setSheetVisible(true);
+        })
+        .catch(() => {
+          if (controller.signal.aborted) return;
+          setInstantPlayState(null);
+          setTargetEpisode({
+            seasonNumber: ep.seasonNumber,
+            episodeNumber: ep.episodeNumber,
+          });
+          setEpisodeHint(`S${ep.seasonNumber} E${ep.episodeNumber} · ${ep.name}`);
+          setInitialDubPrompt(undefined);
+          setSheetMessage(
+            `Could not auto-play S${ep.seasonNumber} E${ep.episodeNumber}. Pick a source below.`,
+          );
+          setSheetVisible(true);
+        });
+    },
+    [installedProviders, item, priorityProviderKeys, rootNavigation],
+  );
 
   const handleOpenTrailer = useCallback(() => {
     const primaryTrailer = item.trailers?.[0];
@@ -992,151 +1121,180 @@ const DiscoveryDetails = ({route, navigation}: Props) => {
                 <EpisodeListGlassSkeleton />
               ) : activeEpisodes.length > 0 ? (
                 <View style={{gap: 10}}>
-                  {activeEpisodes.map(ep => (
-                    <View
-                      key={`${ep.seasonNumber}:${ep.episodeNumber}`}
-                      style={{
-                        flexDirection: 'row',
-                        gap: 12,
-                        padding: 10,
-                        borderRadius: 18,
-                        backgroundColor: 'rgba(248, 250, 252, 0.92)',
-                        borderWidth: 1,
-                        borderColor: ALTSTREAM_BORDERS.subtleSlate,
-                        alignItems: 'center',
-                      }}>
-                      {/* 16:9 Landscape Thumbnail + Play Overlay */}
+                  {activeEpisodes.map(ep => {
+                    const epKey = `${ep.seasonNumber}:${ep.episodeNumber}`;
+                    const isInstantResolving =
+                      instantPlayState?.episodeKey === epKey;
+                    return (
                       <BouncyPressable
-                        onPress={() => handleFindEpisodeStreams(ep)}
+                        key={epKey}
+                        onPress={() => handlePlayEpisode(ep)}
                         hapticPreset="lightTap"
+                        pressScale={0.985}
+                        accessibilityRole="button"
+                        accessibilityLabel={`Play S${ep.seasonNumber} E${ep.episodeNumber} ${ep.name}`}
                         style={{
-                          width: 124,
-                          aspectRatio: 16 / 9,
-                          borderRadius: 12,
-                          overflow: 'hidden',
-                          backgroundColor: '#E2E8F0',
+                          flexDirection: 'row',
+                          gap: 12,
+                          padding: 10,
+                          borderRadius: 18,
+                          backgroundColor: isInstantResolving
+                            ? ALTSTREAM_COLORS.accents.skySoft
+                            : 'rgba(248, 250, 252, 0.92)',
+                          borderWidth: 1,
+                          borderColor: isInstantResolving
+                            ? ALTSTREAM_COLORS.accents.sky
+                            : ALTSTREAM_BORDERS.subtleSlate,
                           alignItems: 'center',
-                          justifyContent: 'center',
                         }}>
-                        {ep.stillUrl ? (
-                          <Image
-                            source={{uri: ep.stillUrl}}
-                            resizeMode="cover"
-                            style={{width: '100%', height: '100%'}}
-                          />
-                        ) : (
-                          <MaterialCommunityIcons
-                            name="filmstrip"
-                            size={24}
-                            color={ALTSTREAM_COLORS.text.muted}
-                          />
-                        )}
+                        {/* 16:9 Landscape Thumbnail + Play Overlay */}
                         <View
                           style={{
-                            position: 'absolute',
-                            width: 30,
-                            height: 30,
-                            borderRadius: 15,
-                            backgroundColor: 'rgba(15, 23, 42, 0.68)',
-                            borderWidth: 1,
-                            borderColor: 'rgba(255, 255, 255, 0.6)',
+                            width: 118,
+                            aspectRatio: 16 / 9,
+                            borderRadius: 12,
+                            overflow: 'hidden',
+                            backgroundColor: '#E2E8F0',
                             alignItems: 'center',
                             justifyContent: 'center',
                           }}>
-                          <MaterialCommunityIcons
-                            name="play"
-                            size={17}
-                            color="#FFFFFF"
-                          />
-                        </View>
-                      </BouncyPressable>
-
-                      <View style={{flex: 1, gap: 4}}>
-                        <AppText
-                          role="labelLarge"
-                          numberOfLines={2}
-                          style={{
-                            color: ALTSTREAM_COLORS.text.primary,
-                            fontWeight: '800',
-                          }}>
-                          E{ep.episodeNumber} • {ep.name}
-                        </AppText>
-
-                        {ep.runtime || ep.airDate || ep.rating ? (
+                          {ep.stillUrl ? (
+                            <Image
+                              source={{uri: ep.stillUrl}}
+                              resizeMode="cover"
+                              style={{width: '100%', height: '100%'}}
+                            />
+                          ) : (
+                            <MaterialCommunityIcons
+                              name="filmstrip"
+                              size={24}
+                              color={ALTSTREAM_COLORS.text.muted}
+                            />
+                          )}
                           <View
                             style={{
-                              flexDirection: 'row',
-                              flexWrap: 'wrap',
+                              position: 'absolute',
+                              width: 30,
+                              height: 30,
+                              borderRadius: 15,
+                              backgroundColor: 'rgba(15, 23, 42, 0.68)',
+                              borderWidth: 1,
+                              borderColor: 'rgba(255, 255, 255, 0.6)',
                               alignItems: 'center',
-                              gap: 6,
+                              justifyContent: 'center',
                             }}>
-                            {ep.runtime ? (
-                              <AppText
-                                role="labelSmall"
-                                style={{
-                                  color: ALTSTREAM_COLORS.accents.skyDeep,
-                                  fontWeight: '700',
-                                }}>
-                                {ep.runtime}
-                              </AppText>
-                            ) : null}
-                            {sanitizeRating(ep.rating) ? (
-                              <AppText
-                                role="labelSmall"
-                                style={{
-                                  color: ALTSTREAM_COLORS.accents.amberDeep,
-                                  fontWeight: '700',
-                                }}>
-                                ★ {sanitizeRating(ep.rating)}
-                              </AppText>
-                            ) : null}
-                            {ep.airDate ? (
-                              <AppText
-                                role="labelSmall"
-                                style={{color: ALTSTREAM_COLORS.text.muted}}>
-                                {ep.airDate}
-                              </AppText>
-                            ) : null}
+                            {isInstantResolving ? (
+                              <ActivityIndicator size="small" color="#FFFFFF" />
+                            ) : (
+                              <MaterialCommunityIcons
+                                name="play"
+                                size={17}
+                                color="#FFFFFF"
+                              />
+                            )}
                           </View>
-                        ) : null}
+                        </View>
 
-                        {ep.overview ? (
+                        <View style={{flex: 1, gap: 4}}>
                           <AppText
-                            role="bodySmall"
-                            numberOfLines={3}
+                            role="labelLarge"
+                            numberOfLines={2}
                             style={{
-                              color: ALTSTREAM_COLORS.text.secondary,
-                              lineHeight: 16,
+                              color: ALTSTREAM_COLORS.text.primary,
+                              fontWeight: '800',
                             }}>
-                            {ep.overview}
+                            E{ep.episodeNumber} • {ep.name}
                           </AppText>
-                        ) : null}
-                      </View>
 
-                      {/* One-tap Find Streams Circle */}
-                      <BouncyPressable
-                        onPress={() => handleFindEpisodeStreams(ep)}
-                        hapticPreset="lightTap"
-                        accessibilityRole="button"
-                        accessibilityLabel={`Find streams for E${ep.episodeNumber}`}
-                        style={{
-                          width: 36,
-                          height: 36,
-                          borderRadius: 18,
-                          backgroundColor: ALTSTREAM_COLORS.accents.skySoft,
-                          borderWidth: 1,
-                          borderColor: 'rgba(14, 165, 233, 0.35)',
-                          alignItems: 'center',
-                          justifyContent: 'center',
-                        }}>
-                        <MaterialCommunityIcons
-                          name="radar"
-                          size={18}
-                          color={ALTSTREAM_COLORS.accents.skyDeep}
-                        />
+                          {ep.runtime || ep.airDate || ep.rating ? (
+                            <View
+                              style={{
+                                flexDirection: 'row',
+                                flexWrap: 'wrap',
+                                alignItems: 'center',
+                                gap: 6,
+                              }}>
+                              {ep.runtime ? (
+                                <AppText
+                                  role="labelSmall"
+                                  style={{
+                                    color: ALTSTREAM_COLORS.accents.skyDeep,
+                                    fontWeight: '700',
+                                  }}>
+                                  {ep.runtime}
+                                </AppText>
+                              ) : null}
+                              {sanitizeRating(ep.rating) ? (
+                                <AppText
+                                  role="labelSmall"
+                                  style={{
+                                    color: ALTSTREAM_COLORS.accents.amberDeep,
+                                    fontWeight: '700',
+                                  }}>
+                                  ★ {sanitizeRating(ep.rating)}
+                                </AppText>
+                              ) : null}
+                              {ep.airDate ? (
+                                <AppText
+                                  role="labelSmall"
+                                  style={{color: ALTSTREAM_COLORS.text.muted}}>
+                                  {ep.airDate}
+                                </AppText>
+                              ) : null}
+                            </View>
+                          ) : null}
+
+                          {ep.overview ? (
+                            <AppText
+                              role="bodySmall"
+                              numberOfLines={3}
+                              style={{
+                                color: ALTSTREAM_COLORS.text.secondary,
+                                lineHeight: 16,
+                              }}>
+                              {ep.overview}
+                            </AppText>
+                          ) : null}
+                        </View>
+
+                        {/* Frosted-Glass Sources Pill */}
+                        <BouncyPressable
+                          onPress={event => {
+                            event?.stopPropagation?.();
+                            handleFindEpisodeStreams(ep);
+                          }}
+                          hapticPreset="lightTap"
+                          accessibilityRole="button"
+                          accessibilityLabel={`Open sources for S${ep.seasonNumber} E${ep.episodeNumber}`}
+                          style={{
+                            flexDirection: 'row',
+                            alignItems: 'center',
+                            gap: 4,
+                            paddingHorizontal: 10,
+                            paddingVertical: 7,
+                            borderRadius: 999,
+                            backgroundColor: ALTSTREAM_GLASS.surfaceElevated,
+                            borderWidth: 1,
+                            borderColor: ALTSTREAM_BORDERS.sky,
+                            ...ALTSTREAM_SHADOWS.soft,
+                          }}>
+                          <MaterialCommunityIcons
+                            name="tune-variant"
+                            size={13}
+                            color={ALTSTREAM_COLORS.accents.skyDeep}
+                          />
+                          <AppText
+                            role="labelSmall"
+                            style={{
+                              color: ALTSTREAM_COLORS.accents.skyDeep,
+                              fontWeight: '800',
+                            }}>
+                            Sources
+                          </AppText>
+                        </BouncyPressable>
                       </BouncyPressable>
-                    </View>
-                  ))}
+                    );
+                  })}
                 </View>
               ) : (
                 <AppText
@@ -1290,12 +1448,101 @@ const DiscoveryDetails = ({route, navigation}: Props) => {
         </View>
       </ScrollView>
 
+      {instantPlayState ? (
+        <View
+          pointerEvents="box-none"
+          style={{
+            position: 'absolute',
+            left: 16,
+            right: 16,
+            bottom: Math.max(16, floatingTabBarInset + 14),
+            zIndex: 30,
+          }}>
+          <GlassSurface
+            tone="elevated"
+            radius={22}
+            shadowTone="sky"
+            style={{
+              borderWidth: 1.5,
+              borderColor: ALTSTREAM_BORDERS.innerWhite,
+            }}
+            contentStyle={{
+              flexDirection: 'row',
+              alignItems: 'center',
+              gap: 12,
+              paddingHorizontal: 14,
+              paddingVertical: 12,
+            }}>
+            <View
+              style={{
+                width: 34,
+                height: 34,
+                borderRadius: 17,
+                backgroundColor: ALTSTREAM_COLORS.accents.skySoft,
+                borderWidth: 1,
+                borderColor: ALTSTREAM_BORDERS.sky,
+                alignItems: 'center',
+                justifyContent: 'center',
+              }}>
+              <ActivityIndicator
+                size="small"
+                color={ALTSTREAM_COLORS.accents.sky}
+              />
+            </View>
+            <View style={{flex: 1}}>
+              <AppText
+                role="labelLarge"
+                numberOfLines={1}
+                style={{
+                  color: ALTSTREAM_COLORS.text.primary,
+                  fontWeight: '800',
+                }}>
+                {instantPlayState.message}
+              </AppText>
+              <AppText
+                role="labelSmall"
+                numberOfLines={1}
+                style={{color: ALTSTREAM_COLORS.text.secondary}}>
+                Connecting straight to player
+              </AppText>
+            </View>
+            <BouncyPressable
+              onPress={handleCancelInstantPlay}
+              hapticPreset="lightTap"
+              accessibilityRole="button"
+              accessibilityLabel="Cancel instant play"
+              style={{
+                paddingHorizontal: 12,
+                paddingVertical: 7,
+                borderRadius: 999,
+                backgroundColor: ALTSTREAM_COLORS.accents.coralSoft,
+                borderWidth: 1,
+                borderColor: ALTSTREAM_BORDERS.coral,
+              }}>
+              <AppText
+                role="labelSmall"
+                style={{
+                  color: ALTSTREAM_COLORS.accents.coralDeep,
+                  fontWeight: '800',
+                }}>
+                Cancel
+              </AppText>
+            </BouncyPressable>
+          </GlassSurface>
+        </View>
+      ) : null}
+
       <AvailableSourcesSheet
         visible={sheetVisible}
         item={item}
         subtitleHint={episodeHint}
+        seasonNumber={targetEpisode?.seasonNumber}
+        episodeNumber={targetEpisode?.episodeNumber}
+        statusMessage={sheetMessage}
+        initialDubPrompt={initialDubPrompt}
         onClose={() => setSheetVisible(false)}
-        onSelectMatch={handleSelectMatch}
+        onPlayStream={handlePlayResolved}
+        onOpenProviderInfo={handleSelectMatch}
       />
     </View>
   );

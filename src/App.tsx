@@ -13,7 +13,7 @@ import Home from './screens/home/Home';
 import Info from './screens/home/Info';
 import DiscoveryDetails from './screens/home/DiscoveryDetails';
 import DiscoverySettings from './screens/settings/DiscoverySettings';
-import type {DiscoveryItem} from './lib/discovery';
+import type {DiscoveryItem, DiscoveryPlaybackContext} from './lib/discovery';
 import Player from './screens/home/Player';
 import {getInitialVideoIntent, subscribeVideoIntent, setVideoIntentsEnabled, supportsVideoIntents, videoIntentPlayerParams, type VideoIntentPayload} from './lib/services/videoIntent';
 import Settings from './screens/settings/Settings';
@@ -240,6 +240,7 @@ export type RootStackParamList = {
     alwaysCast?: boolean;
     // Plays first, before online servers load (an unfinished download).
     initialStream?: Stream;
+    discoveryContext?: DiscoveryPlaybackContext;
   };
 };
 

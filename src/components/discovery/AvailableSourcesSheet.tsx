@@ -11,6 +11,7 @@ import {
   View,
 } from 'react-native';
 import LinearGradient from 'react-native-linear-gradient';
+import type {RootStackParamList} from '../../App';
 import {
   ALTSTREAM_BORDERS,
   ALTSTREAM_COLORS,
@@ -18,15 +19,20 @@ import {
   ALTSTREAM_GRADIENTS,
   ALTSTREAM_SHADOWS,
   BouncyPressable,
+  haptics,
 } from '../ui';
 import AppText from '../ui/Text';
 import {
   buildSearchQueries,
   extractAudioStreamTags,
+  getShowMemory,
   normalizeTitle,
+  resolveMatchedPostHeadless,
+  saveShowMemory,
   scoreProviderMatch,
   sortMatchedProviderPosts,
   type DiscoveryItem,
+  type DubBucketOption,
   type MatchedProviderPost,
 } from '../../lib/discovery';
 import {useVisibleInstalledProviders} from '../../lib/hooks/useVisibleProviders';
@@ -41,9 +47,40 @@ export interface AvailableSourcesSheetProps {
   visible: boolean;
   item: DiscoveryItem;
   subtitleHint?: string;
+  seasonNumber?: number;
+  episodeNumber?: number;
+  statusMessage?: string;
+  initialDubPrompt?: {
+    matchedPost: MatchedProviderPost;
+    dubBuckets: DubBucketOption[];
+  };
   onClose: () => void;
-  onSelectMatch: (match: MatchedProviderPost) => void;
+  onPlayStream: (streamParams: RootStackParamList['Player']) => void;
+  onOpenProviderInfo: (match: MatchedProviderPost) => void;
 }
+
+const DUB_PILL_TONES = [
+  {
+    bg: ALTSTREAM_COLORS.accents.skySoft,
+    border: ALTSTREAM_BORDERS.sky,
+    text: ALTSTREAM_COLORS.accents.skyDeep,
+  },
+  {
+    bg: ALTSTREAM_COLORS.accents.emeraldSoft,
+    border: ALTSTREAM_BORDERS.emerald,
+    text: ALTSTREAM_COLORS.accents.emeraldDeep,
+  },
+  {
+    bg: ALTSTREAM_COLORS.accents.amberSoft,
+    border: ALTSTREAM_BORDERS.amber,
+    text: ALTSTREAM_COLORS.accents.amberDeep,
+  },
+  {
+    bg: ALTSTREAM_COLORS.accents.coralSoft,
+    border: ALTSTREAM_BORDERS.coral,
+    text: ALTSTREAM_COLORS.accents.coralDeep,
+  },
+] as const;
 
 type ProviderStatus = 'queued' | 'searching' | 'done' | 'empty' | 'error';
 
@@ -90,8 +127,13 @@ export const AvailableSourcesSheet: React.FC<AvailableSourcesSheetProps> = ({
   visible,
   item,
   subtitleHint,
+  seasonNumber,
+  episodeNumber,
+  statusMessage,
+  initialDubPrompt,
   onClose,
-  onSelectMatch,
+  onPlayStream,
+  onOpenProviderInfo,
 }) => {
   const installedProviders = useVisibleInstalledProviders();
   const priorityProviderKeys = useDiscoveryStore(
@@ -118,11 +160,17 @@ export const AvailableSourcesSheet: React.FC<AvailableSourcesSheetProps> = ({
   const [showOtherMatches, setShowOtherMatches] = useState(false);
   const [statuses, setStatuses] = useState<ProviderStatusEntry[]>([]);
   const [isSearching, setIsSearching] = useState(false);
+  const [resolvingMatchKey, setResolvingMatchKey] = useState<string | null>(null);
+  const [expandedDubsByKey, setExpandedDubsByKey] = useState<
+    Record<string, DubBucketOption[]>
+  >({});
+  const [rowErrorByKey, setRowErrorByKey] = useState<Record<string, string>>({});
   const abortRef = useRef<AbortController | null>(null);
+  const resolveAbortRef = useRef<AbortController | null>(null);
   const runTokenRef = useRef(0);
 
   const startSearch = useCallback(
-    (queryOverride?: string) => {
+    (queryOverride?: string, seededMatch?: MatchedProviderPost) => {
       if (abortRef.current) {
         abortRef.current.abort();
       }
@@ -136,9 +184,10 @@ export const AvailableSourcesSheet: React.FC<AvailableSourcesSheetProps> = ({
       const cleanManual = (queryOverride ?? '').trim();
       const queries = isManualRun ? [cleanManual] : buildSearchQueries(item);
       setActiveQuery(queries[0] || item.title);
-      setMatches([]);
+      setMatches(seededMatch ? [seededMatch] : []);
       setShowOtherMatches(false);
       setSelectedProviderFilter('all');
+      setRowErrorByKey({});
 
       const prioritySet = new Set(priorityProviderKeys);
       setStatuses(
@@ -262,7 +311,16 @@ export const AvailableSourcesSheet: React.FC<AvailableSourcesSheetProps> = ({
           );
 
           if (scored.length > 0) {
-            setMatches(prev => sortMatchedProviderPosts([...prev, ...scored], rank));
+            setMatches(prev => {
+              const byKey = new Map<string, MatchedProviderPost>();
+              for (const existing of prev) {
+                byKey.set(`${existing.providerKey}:${existing.post.link}`, existing);
+              }
+              for (const incoming of scored) {
+                byKey.set(`${incoming.providerKey}:${incoming.post.link}`, incoming);
+              }
+              return sortMatchedProviderPosts(Array.from(byKey.values()), rank);
+            });
           }
         },
       })
@@ -276,22 +334,110 @@ export const AvailableSourcesSheet: React.FC<AvailableSourcesSheetProps> = ({
     [item, orderedProviders, priorityProviderKeys],
   );
 
+  const handleResolveMatch = useCallback(
+    async (match: MatchedProviderPost, dubOption?: DubBucketOption) => {
+      const rowKey = `${match.providerKey}:${match.post.link}`;
+      haptics.lightTap();
+      resolveAbortRef.current?.abort();
+      const controller = new AbortController();
+      resolveAbortRef.current = controller;
+
+      setResolvingMatchKey(rowKey);
+      setRowErrorByKey(prev => {
+        if (!(rowKey in prev)) return prev;
+        const next = {...prev};
+        delete next[rowKey];
+        return next;
+      });
+
+      const memory = getShowMemory(item.id);
+      const preferredDubLabel = dubOption
+        ? dubOption.label
+        : memory?.providerValue === match.providerValue
+          ? memory.dubLabel
+          : undefined;
+
+      const result = await resolveMatchedPostHeadless({
+        discoveryItem: item,
+        matchedPost: match,
+        seasonNumber,
+        episodeNumber,
+        preferredDubLabel,
+        explicitBucketIndex: dubOption?.bucketIndex,
+        signal: controller.signal,
+      });
+
+      if (controller.signal.aborted) {
+        return;
+      }
+
+      setResolvingMatchKey(prev => (prev === rowKey ? null : prev));
+
+      if (result.status === 'ready') {
+        saveShowMemory(item.id, {
+          providerValue: result.matchedProviderValue,
+          providerName: result.matchedProviderName,
+          dubLabel: dubOption?.label ?? result.selectedDubLabel,
+          matchedItemUrl: result.matchedItemUrl,
+          matchedTitle: match.post.title,
+          matchedPoster: match.post.image,
+        });
+        onPlayStream(result.streamParams);
+        return;
+      }
+
+      if (result.status === 'needs_dub_choice') {
+        setExpandedDubsByKey(prev => ({
+          ...prev,
+          [rowKey]: result.dubBuckets,
+        }));
+        return;
+      }
+
+      setRowErrorByKey(prev => ({
+        ...prev,
+        [rowKey]: result.error,
+      }));
+    },
+    [episodeNumber, item, onPlayStream, seasonNumber],
+  );
+
   useEffect(() => {
     if (visible) {
       setManualOpen(false);
       setManualQuery(item.title);
-      startSearch();
-    } else if (abortRef.current) {
-      abortRef.current.abort();
-      abortRef.current = null;
+      setResolvingMatchKey(null);
+      setRowErrorByKey({});
+      if (initialDubPrompt) {
+        const promptKey = `${initialDubPrompt.matchedPost.providerKey}:${initialDubPrompt.matchedPost.post.link}`;
+        setExpandedDubsByKey({[promptKey]: initialDubPrompt.dubBuckets});
+        startSearch(undefined, initialDubPrompt.matchedPost);
+      } else {
+        setExpandedDubsByKey({});
+        startSearch();
+      }
+    } else {
+      if (abortRef.current) {
+        abortRef.current.abort();
+        abortRef.current = null;
+      }
+      if (resolveAbortRef.current) {
+        resolveAbortRef.current.abort();
+        resolveAbortRef.current = null;
+      }
+      setResolvingMatchKey(null);
     }
     return () => {
       if (abortRef.current) {
         abortRef.current.abort();
         abortRef.current = null;
       }
+      if (resolveAbortRef.current) {
+        resolveAbortRef.current.abort();
+        resolveAbortRef.current = null;
+      }
     };
-  }, [visible, item.id, startSearch]);
+  }, [visible, item.id, initialDubPrompt, startSearch]);
 
   const totalCount = orderedProviders.length;
   const completedCount = statuses.filter(
@@ -535,6 +681,36 @@ export const AvailableSourcesSheet: React.FC<AvailableSourcesSheetProps> = ({
               />
             </View>
 
+            {statusMessage ? (
+              <View
+                style={{
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  gap: 8,
+                  paddingHorizontal: 12,
+                  paddingVertical: 8,
+                  borderRadius: 14,
+                  backgroundColor: ALTSTREAM_COLORS.accents.amberSoft,
+                  borderWidth: 1,
+                  borderColor: ALTSTREAM_BORDERS.amber,
+                }}>
+                <MaterialCommunityIcons
+                  name="information-outline"
+                  size={16}
+                  color={ALTSTREAM_COLORS.accents.amberDeep}
+                />
+                <AppText
+                  role="labelSmall"
+                  style={{
+                    flex: 1,
+                    color: ALTSTREAM_COLORS.accents.amberDeep,
+                    fontWeight: '700',
+                  }}>
+                  {statusMessage}
+                </AppText>
+              </View>
+            ) : null}
+
             {/* Interactive Provider Filter & Live Status Strip */}
             {statuses.length > 0 ? (
               <ScrollView
@@ -726,160 +902,294 @@ export const AvailableSourcesSheet: React.FC<AvailableSourcesSheetProps> = ({
               </View>
             }
             renderItem={({item: match}) => {
+              const rowKey = `${match.providerKey}:${match.post.link}`;
               const badge = QUALITY_BADGES[match.matchQuality];
               const streamTags = extractAudioStreamTags(match.post.title);
+              const isResolvingRow = resolvingMatchKey === rowKey;
+              const dubBuckets = expandedDubsByKey[rowKey];
+              const rowError = rowErrorByKey[rowKey];
               return (
                 <BouncyPressable
-                  onPress={() => onSelectMatch(match)}
+                  onPress={() => handleResolveMatch(match)}
+                  disabled={isResolvingRow}
                   hapticPreset="lightTap"
                   accessibilityRole="button"
-                  accessibilityLabel={`Open ${match.post.title} from ${match.providerName}`}
+                  accessibilityLabel={`Play ${match.post.title} from ${match.providerName}`}
                   style={{
-                    flexDirection: 'row',
-                    alignItems: 'center',
-                    gap: 12,
                     padding: 10,
                     borderRadius: 20,
-                    backgroundColor: ALTSTREAM_GLASS.surfaceElevated,
+                    backgroundColor: dubBuckets
+                      ? ALTSTREAM_GLASS.surfaceSky
+                      : ALTSTREAM_GLASS.surfaceElevated,
                     borderWidth: 1,
-                    borderColor: ALTSTREAM_BORDERS.hairlineWhite,
+                    borderColor: dubBuckets
+                      ? ALTSTREAM_BORDERS.sky
+                      : ALTSTREAM_BORDERS.hairlineWhite,
+                    gap: 8,
                     ...ALTSTREAM_SHADOWS.soft,
                   }}>
                   <View
                     style={{
-                      width: 54,
-                      height: 76,
-                      borderRadius: 12,
-                      backgroundColor: '#E2E8F0',
-                      overflow: 'hidden',
+                      flexDirection: 'row',
+                      alignItems: 'center',
+                      gap: 12,
                     }}>
-                    {match.post.image ? (
-                      <Image
-                        source={{uri: match.post.image}}
-                        resizeMode="cover"
-                        style={{width: '100%', height: '100%'}}
-                      />
-                    ) : (
+                    <View
+                      style={{
+                        width: 54,
+                        height: 76,
+                        borderRadius: 12,
+                        backgroundColor: '#E2E8F0',
+                        overflow: 'hidden',
+                      }}>
+                      {match.post.image ? (
+                        <Image
+                          source={{uri: match.post.image}}
+                          resizeMode="cover"
+                          style={{width: '100%', height: '100%'}}
+                        />
+                      ) : (
+                        <View
+                          style={{
+                            flex: 1,
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                          }}>
+                          <MaterialCommunityIcons
+                            name="filmstrip"
+                            size={22}
+                            color={ALTSTREAM_COLORS.text.muted}
+                          />
+                        </View>
+                      )}
+                    </View>
+
+                    <View style={{flex: 1, gap: 5}}>
+                      <AppText
+                        role="titleSmall"
+                        numberOfLines={2}
+                        style={{
+                          color: ALTSTREAM_COLORS.text.primary,
+                          fontWeight: '700',
+                        }}>
+                        {match.post.title}
+                      </AppText>
                       <View
                         style={{
-                          flex: 1,
+                          flexDirection: 'row',
+                          flexWrap: 'wrap',
+                          alignItems: 'center',
+                          gap: 5,
+                        }}>
+                        <View
+                          style={{
+                            flexDirection: 'row',
+                            alignItems: 'center',
+                            gap: 4,
+                            paddingHorizontal: 8,
+                            paddingVertical: 3,
+                            borderRadius: 999,
+                            backgroundColor: ALTSTREAM_COLORS.accents.cyanSoft,
+                          }}>
+                          <MaterialCommunityIcons
+                            name="server-network"
+                            size={12}
+                            color={ALTSTREAM_COLORS.accents.cyanDeep}
+                          />
+                          <AppText
+                            role="labelSmall"
+                            style={{
+                              color: ALTSTREAM_COLORS.accents.cyanDeep,
+                              fontWeight: '800',
+                            }}>
+                            {match.providerName}
+                          </AppText>
+                        </View>
+
+                        <View
+                          style={{
+                            paddingHorizontal: 8,
+                            paddingVertical: 3,
+                            borderRadius: 999,
+                            backgroundColor: badge.bg,
+                            borderWidth: 1,
+                            borderColor: badge.border,
+                          }}>
+                          <AppText
+                            role="labelSmall"
+                            style={{color: badge.text, fontWeight: '700'}}>
+                            {badge.label}
+                          </AppText>
+                        </View>
+
+                        {streamTags.map(tag => (
+                          <View
+                            key={tag}
+                            style={{
+                              paddingHorizontal: 7,
+                              paddingVertical: 2.5,
+                              borderRadius: 999,
+                              backgroundColor:
+                                tag === 'Dual Audio' || tag === 'Hindi'
+                                  ? ALTSTREAM_COLORS.accents.emeraldSoft
+                                  : tag === '4K' || tag === '1080p'
+                                    ? ALTSTREAM_COLORS.accents.skySoft
+                                    : ALTSTREAM_COLORS.accents.amberSoft,
+                            }}>
+                            <AppText
+                              role="labelSmall"
+                              style={{
+                                color:
+                                  tag === 'Dual Audio' || tag === 'Hindi'
+                                    ? ALTSTREAM_COLORS.accents.emeraldDeep
+                                    : tag === '4K' || tag === '1080p'
+                                      ? ALTSTREAM_COLORS.accents.skyDeep
+                                      : ALTSTREAM_COLORS.accents.amberDeep,
+                                fontWeight: '800',
+                              }}>
+                              {tag}
+                            </AppText>
+                          </View>
+                        ))}
+                      </View>
+                    </View>
+
+                    <View style={{flexDirection: 'row', alignItems: 'center', gap: 6}}>
+                      <View
+                        style={{
+                          width: 34,
+                          height: 34,
+                          borderRadius: 17,
+                          backgroundColor: ALTSTREAM_COLORS.accents.skySoft,
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                        }}>
+                        {isResolvingRow ? (
+                          <ActivityIndicator
+                            size="small"
+                            color={ALTSTREAM_COLORS.accents.skyDeep}
+                          />
+                        ) : (
+                          <MaterialCommunityIcons
+                            name="play"
+                            size={19}
+                            color={ALTSTREAM_COLORS.accents.skyDeep}
+                          />
+                        )}
+                      </View>
+
+                      <BouncyPressable
+                        onPress={event => {
+                          event?.stopPropagation?.();
+                          onOpenProviderInfo(match);
+                        }}
+                        hapticPreset="lightTap"
+                        hitSlop={6}
+                        accessibilityRole="button"
+                        accessibilityLabel={`Inspect ${match.providerName} page`}
+                        style={{
+                          width: 28,
+                          height: 28,
+                          borderRadius: 14,
+                          backgroundColor: 'rgba(15, 23, 42, 0.06)',
+                          borderWidth: 1,
+                          borderColor: ALTSTREAM_BORDERS.subtleSlate,
                           alignItems: 'center',
                           justifyContent: 'center',
                         }}>
                         <MaterialCommunityIcons
-                          name="filmstrip"
-                          size={22}
-                          color={ALTSTREAM_COLORS.text.muted}
+                          name="arrow-top-right"
+                          size={14}
+                          color={ALTSTREAM_COLORS.text.secondary}
                         />
-                      </View>
-                    )}
-                  </View>
-
-                  <View style={{flex: 1, gap: 5}}>
-                    <AppText
-                      role="titleSmall"
-                      numberOfLines={2}
-                      style={{
-                        color: ALTSTREAM_COLORS.text.primary,
-                        fontWeight: '700',
-                      }}>
-                      {match.post.title}
-                    </AppText>
-                    <View
-                      style={{
-                        flexDirection: 'row',
-                        flexWrap: 'wrap',
-                        alignItems: 'center',
-                        gap: 5,
-                      }}>
-                      <View
-                        style={{
-                          flexDirection: 'row',
-                          alignItems: 'center',
-                          gap: 4,
-                          paddingHorizontal: 8,
-                          paddingVertical: 3,
-                          borderRadius: 999,
-                          backgroundColor: ALTSTREAM_COLORS.accents.cyanSoft,
-                        }}>
-                        <MaterialCommunityIcons
-                          name="server-network"
-                          size={12}
-                          color={ALTSTREAM_COLORS.accents.cyanDeep}
-                        />
-                        <AppText
-                          role="labelSmall"
-                          style={{
-                            color: ALTSTREAM_COLORS.accents.cyanDeep,
-                            fontWeight: '800',
-                          }}>
-                          {match.providerName}
-                        </AppText>
-                      </View>
-
-                      <View
-                        style={{
-                          paddingHorizontal: 8,
-                          paddingVertical: 3,
-                          borderRadius: 999,
-                          backgroundColor: badge.bg,
-                          borderWidth: 1,
-                          borderColor: badge.border,
-                        }}>
-                        <AppText
-                          role="labelSmall"
-                          style={{color: badge.text, fontWeight: '700'}}>
-                          {badge.label}
-                        </AppText>
-                      </View>
-
-                      {streamTags.map(tag => (
-                        <View
-                          key={tag}
-                          style={{
-                            paddingHorizontal: 7,
-                            paddingVertical: 2.5,
-                            borderRadius: 999,
-                            backgroundColor:
-                              tag === 'Dual Audio' || tag === 'Hindi'
-                                ? ALTSTREAM_COLORS.accents.emeraldSoft
-                                : tag === '4K' || tag === '1080p'
-                                  ? ALTSTREAM_COLORS.accents.skySoft
-                                  : ALTSTREAM_COLORS.accents.amberSoft,
-                          }}>
-                          <AppText
-                            role="labelSmall"
-                            style={{
-                              color:
-                                tag === 'Dual Audio' || tag === 'Hindi'
-                                  ? ALTSTREAM_COLORS.accents.emeraldDeep
-                                  : tag === '4K' || tag === '1080p'
-                                    ? ALTSTREAM_COLORS.accents.skyDeep
-                                    : ALTSTREAM_COLORS.accents.amberDeep,
-                              fontWeight: '800',
-                            }}>
-                            {tag}
-                          </AppText>
-                        </View>
-                      ))}
+                      </BouncyPressable>
                     </View>
                   </View>
 
-                  <View
-                    style={{
-                      width: 34,
-                      height: 34,
-                      borderRadius: 17,
-                      backgroundColor: ALTSTREAM_COLORS.accents.skySoft,
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                    }}>
-                    <MaterialCommunityIcons
-                      name="play"
-                      size={19}
-                      color={ALTSTREAM_COLORS.accents.skyDeep}
-                    />
-                  </View>
+                  {/* Inline Audio / Dub Selection Pills */}
+                  {dubBuckets && dubBuckets.length > 0 ? (
+                    <View
+                      style={{
+                        paddingTop: 6,
+                        borderTopWidth: 1,
+                        borderTopColor: 'rgba(14, 165, 233, 0.16)',
+                        gap: 6,
+                      }}>
+                      <AppText
+                        role="labelSmall"
+                        style={{
+                          color: ALTSTREAM_COLORS.text.secondary,
+                          fontWeight: '700',
+                        }}>
+                        Select audio / dub track to play:
+                      </AppText>
+                      <View
+                        style={{
+                          flexDirection: 'row',
+                          flexWrap: 'wrap',
+                          gap: 6,
+                        }}>
+                        {dubBuckets.map((dub, idx) => {
+                          const tone = DUB_PILL_TONES[idx % DUB_PILL_TONES.length];
+                          return (
+                            <BouncyPressable
+                              key={dub.id}
+                              onPress={event => {
+                                event?.stopPropagation?.();
+                                handleResolveMatch(match, dub);
+                              }}
+                              hapticPreset="softSelect"
+                              accessibilityRole="button"
+                              accessibilityLabel={`Play ${dub.label} on ${match.providerName}`}
+                              style={{
+                                flexDirection: 'row',
+                                alignItems: 'center',
+                                gap: 4,
+                                paddingHorizontal: 11,
+                                paddingVertical: 6,
+                                borderRadius: 999,
+                                backgroundColor: tone.bg,
+                                borderWidth: 1,
+                                borderColor: tone.border,
+                              }}>
+                              <MaterialCommunityIcons
+                                name="play-circle-outline"
+                                size={14}
+                                color={tone.text}
+                              />
+                              <AppText
+                                role="labelSmall"
+                                style={{color: tone.text, fontWeight: '800'}}>
+                                {dub.label}
+                              </AppText>
+                            </BouncyPressable>
+                          );
+                        })}
+                      </View>
+                    </View>
+                  ) : null}
+
+                  {/* Inline Error Feedback */}
+                  {rowError ? (
+                    <View
+                      style={{
+                        paddingHorizontal: 10,
+                        paddingVertical: 6,
+                        borderRadius: 12,
+                        backgroundColor: ALTSTREAM_COLORS.accents.coralSoft,
+                        borderWidth: 1,
+                        borderColor: ALTSTREAM_BORDERS.coral,
+                      }}>
+                      <AppText
+                        role="labelSmall"
+                        style={{
+                          color: ALTSTREAM_COLORS.accents.coralDeep,
+                          fontWeight: '700',
+                        }}>
+                        {rowError}
+                      </AppText>
+                    </View>
+                  ) : null}
                 </BouncyPressable>
               );
             }}

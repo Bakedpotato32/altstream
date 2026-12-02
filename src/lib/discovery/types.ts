@@ -98,3 +98,10 @@ export interface MatchedProviderPost {
   matchQuality: MatchQuality;
   matchedQuery: string;
 }
+
+export interface DiscoveryPlaybackContext {
+  item: DiscoveryItem;
+  seasonNumber?: number;
+  episodeNumber?: number;
+  dubLabel?: string;
+}

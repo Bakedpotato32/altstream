@@ -28,6 +28,8 @@ import type {
 export * from './types';
 export * from './matcher';
 export * from './ambientTint';
+export * from './showMemory';
+export * from './headlessResolver';
 export {
   clearAioDiscoveryCache,
   clearTmdbDiscoveryCache,
