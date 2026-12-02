@@ -17,6 +17,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 240
     env:
+      GRADLE_OPTS: "-Dorg.gradle.caching=false"
       CI: '1'
       APP_VARIANT: standalone
       EXPO_NO_TELEMETRY: '1'
@@ -111,7 +112,7 @@ jobs:
           set -euo pipefail
           chmod +x android/gradlew
           cd android
-          ./gradlew :app:assembleRelease --build-cache --no-daemon --max-workers=1 --no-parallel --console=plain --stacktrace \
+          ./gradlew :app:assembleRelease --no-daemon --no-build-cache --build-cache --no-daemon --max-workers=1 --no-parallel --console=plain --stacktrace \
             '-Dorg.gradle.jvmargs=-Xmx4096m -XX:MaxMetaspaceSize=768m -XX:+UseSerialGC' \
             -Pkotlin.compiler.execution.strategy=in-process \
             -PreactNativeArchitectures=${{ steps.target.outputs.rn_archs }}
