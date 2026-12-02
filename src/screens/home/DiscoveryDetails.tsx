@@ -456,17 +456,34 @@ const DiscoveryDetails = ({route, navigation}: Props) => {
             {/* Transparent PNG Title Logo or Bold Typography + Tagline */}
             <View style={{flex: 1, gap: 7, paddingBottom: 4}}>
               {resolvedLogoUrl && !logoFailed ? (
-                <Image
-                  source={{uri: resolvedLogoUrl}}
-                  onError={() => setLogoFailed(true)}
-                  resizeMode="contain"
+                <View
                   style={{
-                    width: 210,
-                    height: 68,
-                    maxHeight: 74,
                     alignSelf: 'flex-start',
-                  }}
-                />
+                    maxWidth: '100%',
+                    borderRadius: 16,
+                    paddingHorizontal: 12,
+                    paddingVertical: 8,
+                    backgroundColor: 'rgba(15, 23, 42, 0.56)',
+                    borderWidth: 1,
+                    borderColor: 'rgba(255, 255, 255, 0.28)',
+                    shadowColor: '#0F172A',
+                    shadowOffset: {width: 0, height: 6},
+                    shadowOpacity: 0.2,
+                    shadowRadius: 12,
+                    elevation: 6,
+                  }}>
+                  <Image
+                    source={{uri: resolvedLogoUrl}}
+                    onError={() => setLogoFailed(true)}
+                    resizeMode="contain"
+                    style={{
+                      width: 176,
+                      maxWidth: '100%',
+                      height: 54,
+                      maxHeight: 60,
+                    }}
+                  />
+                </View>
               ) : (
                 <AppText
                   role="headlineSmallEmphasized"

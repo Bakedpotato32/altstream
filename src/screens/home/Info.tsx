@@ -201,6 +201,15 @@ export default function Info({route, navigation}: Props): React.JSX.Element {
     () => (imageAccent ? buildDetailPalette(colors, imageAccent) : colors),
     [colors, imageAccent],
   );
+  const titleAmbientTint = useMemo(
+    () =>
+      deriveAmbientTint({
+        title: displayTitle,
+        genres: meta?.genres,
+        mediaType: info?.type,
+      }),
+    [displayTitle, info?.type, meta?.genres],
+  );
 
   const webUrl = info?.webUrl?.trim();
   const linkList = info?.linkList;
@@ -419,15 +428,6 @@ export default function Info({route, navigation}: Props): React.JSX.Element {
   const canFollowShow = !localTitle && filteredLinkList.length > 0;
   const hasStory = Boolean(info?.tmdbId || info?.imdbId);
   const trimmedTrailerUrl = info?.trailerUrl?.trim();
-  const titleAmbientTint = useMemo(
-    () =>
-      deriveAmbientTint({
-        title: displayTitle,
-        genres: meta?.genres,
-        mediaType: info?.type,
-      }),
-    [displayTitle, info?.type, meta?.genres],
-  );
   const showSearchInline = shouldShowSearchInOverview({
     hasFollow: canFollowShow,
     hasWeb: Boolean(webUrl),

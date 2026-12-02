@@ -204,16 +204,6 @@ export const GlassTabBar = React.memo(function GlassTabBar({
     [handleBarLayout],
   );
 
-  if (hideOnKeyboard && keyboardVisible) {
-    return null;
-  }
-
-  const pillHeight = showLabels
-    ? GLASS_BAR_HEIGHT_WITH_LABELS
-    : GLASS_BAR_HEIGHT_COMPACT;
-  const pillRadius = pillHeight / 2;
-  const selectionRadius = showLabels ? 28 : 22;
-  const compactText = items.length >= 5;
   const activeItem = items[selectedIndex];
   const activeAccentColor =
     (activeItem && TAB_ACCENT_COLORS[activeItem.icon]) || '#0EA5E9';
@@ -228,6 +218,17 @@ export const GlassTabBar = React.memo(function GlassTabBar({
     }),
     [activeAccentColor],
   );
+
+  if (hideOnKeyboard && keyboardVisible) {
+    return null;
+  }
+
+  const pillHeight = showLabels
+    ? GLASS_BAR_HEIGHT_WITH_LABELS
+    : GLASS_BAR_HEIGHT_COMPACT;
+  const pillRadius = pillHeight / 2;
+  const selectionRadius = showLabels ? 28 : 22;
+  const compactText = items.length >= 5;
   const sidePadding = 16;
   const tabWidth =
     barWidth > 0
