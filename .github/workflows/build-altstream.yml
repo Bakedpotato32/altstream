@@ -1,6 +1,16 @@
 name: Build AltStream APK
 
 on:
+  workflow_dispatch:
+    inputs:
+      build_mode:
+        description: 'Build mode (release or debug)'
+        required: false
+        default: 'release'
+        type: choice
+        options:
+          - release
+          - debug
   push:
     branches: [main]
   workflow_dispatch:
@@ -17,7 +27,6 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 240
     env:
-      GRADLE_OPTS: "-Dorg.gradle.caching=false"
       CI: '1'
       APP_VARIANT: standalone
       EXPO_NO_TELEMETRY: '1'
@@ -47,6 +56,32 @@ jobs:
           log-accepted-android-sdk-licenses: false
 
       - uses: gradle/actions/setup-gradle@v4
+
+      - name: Cache Gradle & C++ NDK builds
+
+        uses: hendrikmuhs/ccache-action@v1.2
+
+        with:
+
+          key: altstream-ccache-${{ runner.os }}
+
+          max-size: 1G
+
+      - name: Cache Gradle dependencies
+
+        uses: actions/cache@v4
+
+        with:
+
+          path: |
+
+            ~/.gradle/caches/modules-2
+
+            ~/.gradle/wrapper
+
+          key: gradle-deps-${{ hashFiles('**/*.gradle*', '**/gradle-wrapper.properties') }}
+
+          restore-keys: gradle-deps-
 
       - name: Install and verify Android CMake
         shell: bash
@@ -105,17 +140,39 @@ jobs:
 
       - name: Generate Android native project
         run: npm run build:sandbox && npx expo prebuild --platform android --clean --no-install
+- name: Build signed release APK
 
-      - name: Build signed release APK
+        if: github.event.inputs.build_mode != 'debug'
         shell: bash
         run: |
           set -euo pipefail
           chmod +x android/gradlew
           cd android
-          ./gradlew :app:assembleRelease --no-daemon --no-build-cache --no-daemon --max-workers=1 --no-parallel --console=plain --stacktrace \
-            '-Dorg.gradle.jvmargs=-Xmx4096m -XX:MaxMetaspaceSize=768m -XX:+UseSerialGC' \
+          ./gradlew :app:assembleRelease --no-daemon --build-cache --no-daemon --max-workers=3 --parallel -x lint -x test --console=plain --stacktrace \
+            '-Dorg.gradle.jvmargs=-Xmx5120m -XX:MaxMetaspaceSize=1024m -XX:+UseG1GC' \
             -Pkotlin.compiler.execution.strategy=in-process \
             -PreactNativeArchitectures=${{ steps.target.outputs.rn_archs }}
+
+      - name: Build debug APK (arm64-v8a)
+
+        if: github.event.inputs.build_mode == 'debug'
+
+        run: |
+
+          set -euo pipefail
+
+          chmod +x android/gradlew
+
+          cd android
+
+          ./gradlew :app:assembleDebug --build-cache --no-daemon --max-workers=3 --parallel -x lint -x test \
+
+            '-Dorg.gradle.jvmargs=-Xmx5120m -XX:MaxMetaspaceSize=1024m -XX:+UseG1GC' \
+
+            -Pkotlin.compiler.execution.strategy=in-process \
+
+            -PreactNativeArchitectures=arm64-v8a
+
 
       - name: Verify and stage APK
         shell: bash

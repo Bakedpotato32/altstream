@@ -91,7 +91,7 @@ const Downloads = () => {
   const [fsInfo, setFsInfo] = useState<{totalSpace: number; freeSpace: number} | null>(null);
 
   useEffect(() => {
-    RNFS.getFSInfo()
+    (await (async () => { try { const FS = require('expo-file-system'); const free = await FS.getFreeDiskStorageAsync?.(); const total = await FS.getTotalDiskCapacityAsync?.(); if (typeof free === 'number') return { freeSpace: free, totalSpace: total || free * 2 }; } catch {} return { freeSpace: 0, totalSpace: 0 }; })())
       .then(info => {
         if (info && Number.isFinite(info.totalSpace) && info.totalSpace > 0) {
           setFsInfo({totalSpace: info.totalSpace, freeSpace: info.freeSpace});
