@@ -12,6 +12,9 @@ import {
 } from 'react-native';
 import LinearGradient from 'react-native-linear-gradient';
 import type {RootStackParamList} from '../../App';
+import {isTV} from '../../lib/tv';
+import {useTVFocusBorderColor} from '../../lib/tv/useTVFocusBorderColor';
+import {TVFocusable, TVFocusGuide} from '../tv';
 import {
   ALTSTREAM_BORDERS,
   ALTSTREAM_COLORS,
@@ -136,6 +139,7 @@ export const AvailableSourcesSheet: React.FC<AvailableSourcesSheetProps> = ({
   onOpenProviderInfo,
 }) => {
   const installedProviders = useVisibleInstalledProviders();
+  const focusBorderColor = useTVFocusBorderColor();
   const priorityProviderKeys = useDiscoveryStore(
     state => state.priorityProviderKeys,
   );
@@ -167,6 +171,8 @@ export const AvailableSourcesSheet: React.FC<AvailableSourcesSheetProps> = ({
   const [rowErrorByKey, setRowErrorByKey] = useState<Record<string, string>>({});
   const abortRef = useRef<AbortController | null>(null);
   const resolveAbortRef = useRef<AbortController | null>(null);
+  const manualInputRef = useRef<TextInput>(null);
+  const resultsListRef = useRef<FlatList<MatchedProviderPost>>(null);
   const runTokenRef = useRef(0);
 
   const startSearch = useCallback(
@@ -476,8 +482,13 @@ export const AvailableSourcesSheet: React.FC<AvailableSourcesSheetProps> = ({
           backgroundColor: 'rgba(15, 23, 42, 0.38)',
           justifyContent: 'flex-end',
         }}>
-        <Pressable style={{flex: 1}} onPress={onClose} />
-        <View
+        <Pressable style={{flex: 1}} onPress={onClose} focusable={false} />
+        <TVFocusGuide
+          autoFocus={true}
+          trapFocusLeft={true}
+          trapFocusRight={true}
+          trapFocusUp={true}
+          trapFocusDown={true}
           style={{
             maxHeight: '86%',
             minHeight: '54%',
@@ -555,62 +566,129 @@ export const AvailableSourcesSheet: React.FC<AvailableSourcesSheetProps> = ({
                 </AppText>
               </View>
 
-              <BouncyPressable
-                onPress={() => setManualOpen(prev => !prev)}
-                hapticPreset="lightTap"
-                accessibilityRole="button"
-                accessibilityLabel="Manual Search"
-                style={{
-                  flexDirection: 'row',
-                  alignItems: 'center',
-                  gap: 5,
-                  paddingHorizontal: 12,
-                  paddingVertical: 7,
-                  borderRadius: 999,
-                  backgroundColor: manualOpen
-                    ? ALTSTREAM_COLORS.accents.skySoft
-                    : ALTSTREAM_GLASS.surfaceElevated,
-                  borderWidth: 1,
-                  borderColor: manualOpen
-                    ? ALTSTREAM_COLORS.accents.sky
-                    : ALTSTREAM_BORDERS.subtleSlate,
-                }}>
-                <MaterialCommunityIcons
-                  name="magnify"
-                  size={15}
-                  color={ALTSTREAM_COLORS.accents.skyDeep}
-                />
-                <AppText
-                  role="labelSmall"
-                  style={{
-                    color: ALTSTREAM_COLORS.accents.skyDeep,
-                    fontWeight: '700',
-                  }}>
-                  Refine
-                </AppText>
-              </BouncyPressable>
+              {isTV ? (
+                <>
+                  <TVFocusable
+                    registerScreenFocus={false}
+                    onPress={() => setManualOpen(prev => !prev)}
+                    focusBorderColor={focusBorderColor}
+                    borderRadius={999}
+                    accessibilityRole="button"
+                    accessibilityLabel="Manual Search"
+                    style={{
+                      flexDirection: 'row',
+                      alignItems: 'center',
+                      gap: 5,
+                      paddingHorizontal: 12,
+                      paddingVertical: 7,
+                      borderRadius: 999,
+                      backgroundColor: manualOpen
+                        ? ALTSTREAM_COLORS.accents.skySoft
+                        : ALTSTREAM_GLASS.surfaceElevated,
+                      borderWidth: 1,
+                      borderColor: manualOpen
+                        ? ALTSTREAM_COLORS.accents.sky
+                        : ALTSTREAM_BORDERS.subtleSlate,
+                    }}>
+                    <MaterialCommunityIcons
+                      name="magnify"
+                      size={15}
+                      color={ALTSTREAM_COLORS.accents.skyDeep}
+                    />
+                    <AppText
+                      role="labelSmall"
+                      style={{
+                        color: ALTSTREAM_COLORS.accents.skyDeep,
+                        fontWeight: '700',
+                      }}>
+                      Refine
+                    </AppText>
+                  </TVFocusable>
 
-              <BouncyPressable
-                onPress={onClose}
-                hapticPreset="lightTap"
-                accessibilityRole="button"
-                accessibilityLabel="Close sources"
-                style={{
-                  width: 34,
-                  height: 34,
-                  borderRadius: 17,
-                  backgroundColor: ALTSTREAM_GLASS.surfaceElevated,
-                  borderWidth: 1,
-                  borderColor: ALTSTREAM_BORDERS.subtleSlate,
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                }}>
-                <MaterialCommunityIcons
-                  name="close"
-                  size={18}
-                  color={ALTSTREAM_COLORS.text.primary}
-                />
-              </BouncyPressable>
+                  <TVFocusable
+                    registerScreenFocus={false}
+                    onPress={onClose}
+                    focusBorderColor={focusBorderColor}
+                    borderRadius={17}
+                    accessibilityRole="button"
+                    accessibilityLabel="Close sources"
+                    style={{
+                      width: 34,
+                      height: 34,
+                      borderRadius: 17,
+                      backgroundColor: ALTSTREAM_GLASS.surfaceElevated,
+                      borderWidth: 1,
+                      borderColor: ALTSTREAM_BORDERS.subtleSlate,
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                    }}>
+                    <MaterialCommunityIcons
+                      name="close"
+                      size={18}
+                      color={ALTSTREAM_COLORS.text.primary}
+                    />
+                  </TVFocusable>
+                </>
+              ) : (
+                <>
+                  <BouncyPressable
+                    onPress={() => setManualOpen(prev => !prev)}
+                    hapticPreset="lightTap"
+                    accessibilityRole="button"
+                    accessibilityLabel="Manual Search"
+                    style={{
+                      flexDirection: 'row',
+                      alignItems: 'center',
+                      gap: 5,
+                      paddingHorizontal: 12,
+                      paddingVertical: 7,
+                      borderRadius: 999,
+                      backgroundColor: manualOpen
+                        ? ALTSTREAM_COLORS.accents.skySoft
+                        : ALTSTREAM_GLASS.surfaceElevated,
+                      borderWidth: 1,
+                      borderColor: manualOpen
+                        ? ALTSTREAM_COLORS.accents.sky
+                        : ALTSTREAM_BORDERS.subtleSlate,
+                    }}>
+                    <MaterialCommunityIcons
+                      name="magnify"
+                      size={15}
+                      color={ALTSTREAM_COLORS.accents.skyDeep}
+                    />
+                    <AppText
+                      role="labelSmall"
+                      style={{
+                        color: ALTSTREAM_COLORS.accents.skyDeep,
+                        fontWeight: '700',
+                      }}>
+                      Refine
+                    </AppText>
+                  </BouncyPressable>
+
+                  <BouncyPressable
+                    onPress={onClose}
+                    hapticPreset="lightTap"
+                    accessibilityRole="button"
+                    accessibilityLabel="Close sources"
+                    style={{
+                      width: 34,
+                      height: 34,
+                      borderRadius: 17,
+                      backgroundColor: ALTSTREAM_GLASS.surfaceElevated,
+                      borderWidth: 1,
+                      borderColor: ALTSTREAM_BORDERS.subtleSlate,
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                    }}>
+                    <MaterialCommunityIcons
+                      name="close"
+                      size={18}
+                      color={ALTSTREAM_COLORS.text.primary}
+                    />
+                  </BouncyPressable>
+                </>
+              )}
             </View>
 
             {/* Manual Query Input */}
@@ -627,36 +705,88 @@ export const AvailableSourcesSheet: React.FC<AvailableSourcesSheetProps> = ({
                   paddingHorizontal: 12,
                   paddingVertical: 4,
                 }}>
-                <TextInput
-                  value={manualQuery}
-                  onChangeText={setManualQuery}
-                  onSubmitEditing={() => startSearch(manualQuery)}
-                  placeholder="Enter exact provider search query..."
-                  placeholderTextColor={ALTSTREAM_COLORS.text.muted}
-                  returnKeyType="search"
-                  style={{
-                    flex: 1,
-                    color: ALTSTREAM_COLORS.text.primary,
-                    fontSize: 13,
-                    paddingVertical: 8,
-                  }}
-                />
-                <BouncyPressable
-                  onPress={() => startSearch(manualQuery)}
-                  hapticPreset="lightTap"
-                  style={{borderRadius: 999, overflow: 'hidden'}}>
-                  <LinearGradient
-                    colors={[...ALTSTREAM_GRADIENTS.ocean.colors]}
-                    start={{x: 0, y: 0}}
-                    end={{x: 1, y: 0}}
-                    style={{paddingHorizontal: 14, paddingVertical: 7}}>
-                    <AppText
-                      role="labelMedium"
-                      style={{color: '#FFFFFF', fontWeight: '800'}}>
-                      Search
-                    </AppText>
-                  </LinearGradient>
-                </BouncyPressable>
+                {isTV ? (
+                  <>
+                    <TVFocusable
+                      registerScreenFocus={false}
+                      onPress={() => manualInputRef.current?.focus()}
+                      focusBorderColor={focusBorderColor}
+                      borderRadius={12}
+                      accessibilityRole="button"
+                      accessibilityLabel="Edit provider search query"
+                      style={{flex: 1}}>
+                      <TextInput
+                        ref={manualInputRef}
+                        value={manualQuery}
+                        onChangeText={setManualQuery}
+                        onSubmitEditing={() => startSearch(manualQuery)}
+                        placeholder="Enter exact provider search query..."
+                        placeholderTextColor={ALTSTREAM_COLORS.text.muted}
+                        returnKeyType="search"
+                        style={{
+                          flex: 1,
+                          color: ALTSTREAM_COLORS.text.primary,
+                          fontSize: 13,
+                          paddingVertical: 8,
+                        }}
+                      />
+                    </TVFocusable>
+                    <TVFocusable
+                      registerScreenFocus={false}
+                      onPress={() => startSearch(manualQuery)}
+                      focusBorderColor={focusBorderColor}
+                      borderRadius={999}
+                      accessibilityRole="button"
+                      accessibilityLabel="Search providers"
+                      style={{borderRadius: 999, overflow: 'hidden'}}>
+                      <LinearGradient
+                        colors={[...ALTSTREAM_GRADIENTS.ocean.colors]}
+                        start={{x: 0, y: 0}}
+                        end={{x: 1, y: 0}}
+                        style={{paddingHorizontal: 14, paddingVertical: 7}}>
+                        <AppText
+                          role="labelMedium"
+                          style={{color: '#FFFFFF', fontWeight: '800'}}>
+                          Search
+                        </AppText>
+                      </LinearGradient>
+                    </TVFocusable>
+                  </>
+                ) : (
+                  <>
+                    <TextInput
+                      ref={manualInputRef}
+                      value={manualQuery}
+                      onChangeText={setManualQuery}
+                      onSubmitEditing={() => startSearch(manualQuery)}
+                      placeholder="Enter exact provider search query..."
+                      placeholderTextColor={ALTSTREAM_COLORS.text.muted}
+                      returnKeyType="search"
+                      style={{
+                        flex: 1,
+                        color: ALTSTREAM_COLORS.text.primary,
+                        fontSize: 13,
+                        paddingVertical: 8,
+                      }}
+                    />
+                    <BouncyPressable
+                      onPress={() => startSearch(manualQuery)}
+                      hapticPreset="lightTap"
+                      style={{borderRadius: 999, overflow: 'hidden'}}>
+                      <LinearGradient
+                        colors={[...ALTSTREAM_GRADIENTS.ocean.colors]}
+                        start={{x: 0, y: 0}}
+                        end={{x: 1, y: 0}}
+                        style={{paddingHorizontal: 14, paddingVertical: 7}}>
+                        <AppText
+                          role="labelMedium"
+                          style={{color: '#FFFFFF', fontWeight: '800'}}>
+                          Search
+                        </AppText>
+                      </LinearGradient>
+                    </BouncyPressable>
+                  </>
+                )}
               </View>
             ) : null}
 
@@ -717,35 +847,71 @@ export const AvailableSourcesSheet: React.FC<AvailableSourcesSheetProps> = ({
                 horizontal
                 showsHorizontalScrollIndicator={false}
                 contentContainerStyle={{gap: 6}}>
-                <BouncyPressable
-                  onPress={() => setSelectedProviderFilter('all')}
-                  hapticPreset="softSelect"
-                  style={{
-                    paddingHorizontal: 11,
-                    paddingVertical: 5,
-                    borderRadius: 999,
-                    backgroundColor:
-                      selectedProviderFilter === 'all'
-                        ? ALTSTREAM_COLORS.accents.skySoft
-                        : 'rgba(15, 23, 42, 0.06)',
-                    borderWidth: 1,
-                    borderColor:
-                      selectedProviderFilter === 'all'
-                        ? ALTSTREAM_COLORS.accents.sky
-                        : 'transparent',
-                  }}>
-                  <AppText
-                    role="labelSmall"
+                {isTV ? (
+                  <TVFocusable
+                    registerScreenFocus={false}
+                    onPress={() => setSelectedProviderFilter('all')}
+                    focusBorderColor={focusBorderColor}
+                    borderRadius={999}
+                    accessibilityRole="button"
+                    accessibilityLabel="Show all matched providers"
                     style={{
-                      color:
+                      paddingHorizontal: 11,
+                      paddingVertical: 5,
+                      borderRadius: 999,
+                      backgroundColor:
                         selectedProviderFilter === 'all'
-                          ? ALTSTREAM_COLORS.accents.skyDeep
-                          : ALTSTREAM_COLORS.text.secondary,
-                      fontWeight: '800',
+                          ? ALTSTREAM_COLORS.accents.skySoft
+                          : 'rgba(15, 23, 42, 0.06)',
+                      borderWidth: 1,
+                      borderColor:
+                        selectedProviderFilter === 'all'
+                          ? ALTSTREAM_COLORS.accents.sky
+                          : 'transparent',
                     }}>
-                    All ({matches.length})
-                  </AppText>
-                </BouncyPressable>
+                    <AppText
+                      role="labelSmall"
+                      style={{
+                        color:
+                          selectedProviderFilter === 'all'
+                            ? ALTSTREAM_COLORS.accents.skyDeep
+                            : ALTSTREAM_COLORS.text.secondary,
+                        fontWeight: '800',
+                      }}>
+                      All ({matches.length})
+                    </AppText>
+                  </TVFocusable>
+                ) : (
+                  <BouncyPressable
+                    onPress={() => setSelectedProviderFilter('all')}
+                    hapticPreset="softSelect"
+                    style={{
+                      paddingHorizontal: 11,
+                      paddingVertical: 5,
+                      borderRadius: 999,
+                      backgroundColor:
+                        selectedProviderFilter === 'all'
+                          ? ALTSTREAM_COLORS.accents.skySoft
+                          : 'rgba(15, 23, 42, 0.06)',
+                      borderWidth: 1,
+                      borderColor:
+                        selectedProviderFilter === 'all'
+                          ? ALTSTREAM_COLORS.accents.sky
+                          : 'transparent',
+                    }}>
+                    <AppText
+                      role="labelSmall"
+                      style={{
+                        color:
+                          selectedProviderFilter === 'all'
+                            ? ALTSTREAM_COLORS.accents.skyDeep
+                            : ALTSTREAM_COLORS.text.secondary,
+                        fontWeight: '800',
+                      }}>
+                      All ({matches.length})
+                    </AppText>
+                  </BouncyPressable>
+                )}
 
                 {statuses.map(st => {
                   const selected = selectedProviderFilter === st.key;
@@ -767,6 +933,54 @@ export const AvailableSourcesSheet: React.FC<AvailableSourcesSheetProps> = ({
                         : st.status === 'searching'
                           ? ALTSTREAM_COLORS.accents.skyDeep
                           : ALTSTREAM_COLORS.text.muted;
+                  if (isTV) {
+                    return (
+                      <TVFocusable
+                        key={st.key}
+                        registerScreenFocus={false}
+                        disabled={st.status !== 'done'}
+                        onPress={() =>
+                          setSelectedProviderFilter(prev =>
+                            prev === st.key ? 'all' : st.key,
+                          )
+                        }
+                        focusBorderColor={focusBorderColor}
+                        borderRadius={999}
+                        accessibilityRole="button"
+                        accessibilityLabel={`Filter by ${st.name}`}
+                        style={{
+                          flexDirection: 'row',
+                          alignItems: 'center',
+                          gap: 5,
+                          paddingHorizontal: 10,
+                          paddingVertical: 5,
+                          borderRadius: 999,
+                          backgroundColor: chipBg,
+                          borderWidth: 1,
+                          borderColor: selected
+                            ? ALTSTREAM_COLORS.accents.emerald
+                            : 'transparent',
+                        }}>
+                        {st.priority ? (
+                          <MaterialCommunityIcons
+                            name="star"
+                            size={12}
+                            color={ALTSTREAM_COLORS.accents.amber}
+                          />
+                        ) : null}
+                        {st.status === 'searching' ? (
+                          <ActivityIndicator size="small" color={chipColor} />
+                        ) : null}
+                        <AppText
+                          role="labelSmall"
+                          style={{color: chipColor, fontWeight: '700'}}>
+                          {st.name}
+                          {st.status === 'done' ? ` (${st.count})` : ''}
+                          {st.status === 'error' ? ' (timeout)' : ''}
+                        </AppText>
+                      </TVFocusable>
+                    );
+                  }
                   return (
                     <BouncyPressable
                       key={st.key}
@@ -816,9 +1030,11 @@ export const AvailableSourcesSheet: React.FC<AvailableSourcesSheetProps> = ({
 
           {/* Matched Results */}
           <FlatList
+            ref={resultsListRef}
             data={visibleMatches}
             keyExtractor={m => `${m.providerKey}:${m.post.link}`}
             showsVerticalScrollIndicator={false}
+            onScrollToIndexFailed={() => {}}
             contentContainerStyle={{
               paddingHorizontal: 18,
               paddingBottom: 28,
@@ -826,30 +1042,65 @@ export const AvailableSourcesSheet: React.FC<AvailableSourcesSheetProps> = ({
             }}
             ListFooterComponent={
               weakMatches.length > 0 ? (
-                <BouncyPressable
-                  onPress={() => setShowOtherMatches(prev => !prev)}
-                  hapticPreset="softSelect"
-                  style={{
-                    alignSelf: 'center',
-                    marginTop: 6,
-                    paddingHorizontal: 14,
-                    paddingVertical: 8,
-                    borderRadius: 999,
-                    backgroundColor: ALTSTREAM_COLORS.accents.amberSoft,
-                    borderWidth: 1,
-                    borderColor: 'rgba(245, 158, 11, 0.35)',
-                  }}>
-                  <AppText
-                    role="labelSmall"
+                isTV ? (
+                  <TVFocusable
+                    registerScreenFocus={false}
+                    onPress={() => setShowOtherMatches(prev => !prev)}
+                    focusBorderColor={focusBorderColor}
+                    borderRadius={999}
+                    accessibilityRole="button"
+                    accessibilityLabel={
+                      showOtherMatches
+                        ? 'Hide partial matches'
+                        : 'Show other matches'
+                    }
                     style={{
-                      color: ALTSTREAM_COLORS.accents.amberDeep,
-                      fontWeight: '800',
+                      alignSelf: 'center',
+                      marginTop: 6,
+                      paddingHorizontal: 14,
+                      paddingVertical: 8,
+                      borderRadius: 999,
+                      backgroundColor: ALTSTREAM_COLORS.accents.amberSoft,
+                      borderWidth: 1,
+                      borderColor: 'rgba(245, 158, 11, 0.35)',
                     }}>
-                    {showOtherMatches
-                      ? `Hide partial matches (${weakMatches.length})`
-                      : `Show other matches (${weakMatches.length})`}
-                  </AppText>
-                </BouncyPressable>
+                    <AppText
+                      role="labelSmall"
+                      style={{
+                        color: ALTSTREAM_COLORS.accents.amberDeep,
+                        fontWeight: '800',
+                      }}>
+                      {showOtherMatches
+                        ? `Hide partial matches (${weakMatches.length})`
+                        : `Show other matches (${weakMatches.length})`}
+                    </AppText>
+                  </TVFocusable>
+                ) : (
+                  <BouncyPressable
+                    onPress={() => setShowOtherMatches(prev => !prev)}
+                    hapticPreset="softSelect"
+                    style={{
+                      alignSelf: 'center',
+                      marginTop: 6,
+                      paddingHorizontal: 14,
+                      paddingVertical: 8,
+                      borderRadius: 999,
+                      backgroundColor: ALTSTREAM_COLORS.accents.amberSoft,
+                      borderWidth: 1,
+                      borderColor: 'rgba(245, 158, 11, 0.35)',
+                    }}>
+                    <AppText
+                      role="labelSmall"
+                      style={{
+                        color: ALTSTREAM_COLORS.accents.amberDeep,
+                        fontWeight: '800',
+                      }}>
+                      {showOtherMatches
+                        ? `Hide partial matches (${weakMatches.length})`
+                        : `Show other matches (${weakMatches.length})`}
+                    </AppText>
+                  </BouncyPressable>
+                )
               ) : null
             }
             ListEmptyComponent={
@@ -901,13 +1152,361 @@ export const AvailableSourcesSheet: React.FC<AvailableSourcesSheetProps> = ({
                 )}
               </View>
             }
-            renderItem={({item: match}) => {
+            renderItem={({item: match, index}) => {
               const rowKey = `${match.providerKey}:${match.post.link}`;
               const badge = QUALITY_BADGES[match.matchQuality];
               const streamTags = extractAudioStreamTags(match.post.title);
               const isResolvingRow = resolvingMatchKey === rowKey;
               const dubBuckets = expandedDubsByKey[rowKey];
               const rowError = rowErrorByKey[rowKey];
+
+              const rowMainContent = (
+                <>
+                  <View
+                    style={{
+                      width: 54,
+                      height: 76,
+                      borderRadius: 12,
+                      backgroundColor: '#E2E8F0',
+                      overflow: 'hidden',
+                    }}>
+                    {match.post.image ? (
+                      <Image
+                        source={{uri: match.post.image}}
+                        resizeMode="cover"
+                        style={{width: '100%', height: '100%'}}
+                      />
+                    ) : (
+                      <View
+                        style={{
+                          flex: 1,
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                        }}>
+                        <MaterialCommunityIcons
+                          name="filmstrip"
+                          size={22}
+                          color={ALTSTREAM_COLORS.text.muted}
+                        />
+                      </View>
+                    )}
+                  </View>
+
+                  <View style={{flex: 1, gap: 5}}>
+                    <AppText
+                      role="titleSmall"
+                      numberOfLines={2}
+                      style={{
+                        color: ALTSTREAM_COLORS.text.primary,
+                        fontWeight: '700',
+                      }}>
+                      {match.post.title}
+                    </AppText>
+                    <View
+                      style={{
+                        flexDirection: 'row',
+                        flexWrap: 'wrap',
+                        alignItems: 'center',
+                        gap: 5,
+                      }}>
+                      <View
+                        style={{
+                          flexDirection: 'row',
+                          alignItems: 'center',
+                          gap: 4,
+                          paddingHorizontal: 8,
+                          paddingVertical: 3,
+                          borderRadius: 999,
+                          backgroundColor: ALTSTREAM_COLORS.accents.cyanSoft,
+                        }}>
+                        <MaterialCommunityIcons
+                          name="server-network"
+                          size={12}
+                          color={ALTSTREAM_COLORS.accents.cyanDeep}
+                        />
+                        <AppText
+                          role="labelSmall"
+                          style={{
+                            color: ALTSTREAM_COLORS.accents.cyanDeep,
+                            fontWeight: '800',
+                          }}>
+                          {match.providerName}
+                        </AppText>
+                      </View>
+
+                      <View
+                        style={{
+                          paddingHorizontal: 8,
+                          paddingVertical: 3,
+                          borderRadius: 999,
+                          backgroundColor: badge.bg,
+                          borderWidth: 1,
+                          borderColor: badge.border,
+                        }}>
+                        <AppText
+                          role="labelSmall"
+                          style={{color: badge.text, fontWeight: '700'}}>
+                          {badge.label}
+                        </AppText>
+                      </View>
+
+                      {streamTags.map(tag => (
+                        <View
+                          key={tag}
+                          style={{
+                            paddingHorizontal: 7,
+                            paddingVertical: 2.5,
+                            borderRadius: 999,
+                            backgroundColor:
+                              tag === 'Dual Audio' || tag === 'Hindi'
+                                ? ALTSTREAM_COLORS.accents.emeraldSoft
+                                : tag === '4K' || tag === '1080p'
+                                  ? ALTSTREAM_COLORS.accents.skySoft
+                                  : ALTSTREAM_COLORS.accents.amberSoft,
+                          }}>
+                          <AppText
+                            role="labelSmall"
+                            style={{
+                              color:
+                                tag === 'Dual Audio' || tag === 'Hindi'
+                                  ? ALTSTREAM_COLORS.accents.emeraldDeep
+                                  : tag === '4K' || tag === '1080p'
+                                    ? ALTSTREAM_COLORS.accents.skyDeep
+                                    : ALTSTREAM_COLORS.accents.amberDeep,
+                              fontWeight: '800',
+                            }}>
+                            {tag}
+                          </AppText>
+                        </View>
+                      ))}
+                    </View>
+                  </View>
+
+                  <View
+                    style={{
+                      width: 34,
+                      height: 34,
+                      borderRadius: 17,
+                      backgroundColor: ALTSTREAM_COLORS.accents.skySoft,
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                    }}>
+                    {isResolvingRow ? (
+                      <ActivityIndicator
+                        size="small"
+                        color={ALTSTREAM_COLORS.accents.skyDeep}
+                      />
+                    ) : (
+                      <MaterialCommunityIcons
+                        name="play"
+                        size={19}
+                        color={ALTSTREAM_COLORS.accents.skyDeep}
+                      />
+                    )}
+                  </View>
+                </>
+              );
+
+              const dubSection =
+                dubBuckets && dubBuckets.length > 0 ? (
+                  <View
+                    style={{
+                      paddingTop: 6,
+                      borderTopWidth: 1,
+                      borderTopColor: 'rgba(14, 165, 233, 0.16)',
+                      gap: 6,
+                    }}>
+                    <AppText
+                      role="labelSmall"
+                      style={{
+                        color: ALTSTREAM_COLORS.text.secondary,
+                        fontWeight: '700',
+                      }}>
+                      Select audio / dub track to play:
+                    </AppText>
+                    <View
+                      style={{
+                        flexDirection: 'row',
+                        flexWrap: 'wrap',
+                        gap: 6,
+                      }}>
+                      {dubBuckets.map((dub, idx) => {
+                        const tone = DUB_PILL_TONES[idx % DUB_PILL_TONES.length];
+                        if (isTV) {
+                          return (
+                            <TVFocusable
+                              key={dub.id}
+                              registerScreenFocus={false}
+                              hasTVPreferredFocus={index === 0 && idx === 0}
+                              onPress={() => handleResolveMatch(match, dub)}
+                              focusBorderColor={focusBorderColor}
+                              borderRadius={999}
+                              accessibilityRole="button"
+                              accessibilityLabel={`Play ${dub.label} on ${match.providerName}`}
+                              style={{
+                                flexDirection: 'row',
+                                alignItems: 'center',
+                                gap: 4,
+                                paddingHorizontal: 11,
+                                paddingVertical: 6,
+                                borderRadius: 999,
+                                backgroundColor: tone.bg,
+                                borderWidth: 1,
+                                borderColor: tone.border,
+                              }}>
+                              <MaterialCommunityIcons
+                                name="play-circle-outline"
+                                size={14}
+                                color={tone.text}
+                              />
+                              <AppText
+                                role="labelSmall"
+                                style={{color: tone.text, fontWeight: '800'}}>
+                                {dub.label}
+                              </AppText>
+                            </TVFocusable>
+                          );
+                        }
+                        return (
+                          <BouncyPressable
+                            key={dub.id}
+                            onPress={event => {
+                              event?.stopPropagation?.();
+                              handleResolveMatch(match, dub);
+                            }}
+                            hapticPreset="softSelect"
+                            accessibilityRole="button"
+                            accessibilityLabel={`Play ${dub.label} on ${match.providerName}`}
+                            style={{
+                              flexDirection: 'row',
+                              alignItems: 'center',
+                              gap: 4,
+                              paddingHorizontal: 11,
+                              paddingVertical: 6,
+                              borderRadius: 999,
+                              backgroundColor: tone.bg,
+                              borderWidth: 1,
+                              borderColor: tone.border,
+                            }}>
+                            <MaterialCommunityIcons
+                              name="play-circle-outline"
+                              size={14}
+                              color={tone.text}
+                            />
+                            <AppText
+                              role="labelSmall"
+                              style={{color: tone.text, fontWeight: '800'}}>
+                              {dub.label}
+                            </AppText>
+                          </BouncyPressable>
+                        );
+                      })}
+                    </View>
+                  </View>
+                ) : null;
+
+              const errorSection = rowError ? (
+                <View
+                  style={{
+                    paddingHorizontal: 10,
+                    paddingVertical: 6,
+                    borderRadius: 12,
+                    backgroundColor: ALTSTREAM_COLORS.accents.coralSoft,
+                    borderWidth: 1,
+                    borderColor: ALTSTREAM_BORDERS.coral,
+                  }}>
+                  <AppText
+                    role="labelSmall"
+                    style={{
+                      color: ALTSTREAM_COLORS.accents.coralDeep,
+                      fontWeight: '700',
+                    }}>
+                    {rowError}
+                  </AppText>
+                </View>
+              ) : null;
+
+              if (isTV) {
+                return (
+                  <View
+                    style={{
+                      padding: 10,
+                      borderRadius: 20,
+                      backgroundColor: dubBuckets
+                        ? ALTSTREAM_GLASS.surfaceSky
+                        : ALTSTREAM_GLASS.surfaceElevated,
+                      borderWidth: 1,
+                      borderColor: dubBuckets
+                        ? ALTSTREAM_BORDERS.sky
+                        : ALTSTREAM_BORDERS.hairlineWhite,
+                      gap: 8,
+                    }}>
+                    <View
+                      style={{
+                        flexDirection: 'row',
+                        alignItems: 'center',
+                        gap: 8,
+                      }}>
+                      <TVFocusable
+                        registerScreenFocus={false}
+                        hasTVPreferredFocus={index === 0 && !dubBuckets}
+                        onPress={() => handleResolveMatch(match)}
+                        onFocus={() => {
+                          try {
+                            resultsListRef.current?.scrollToIndex({
+                              index,
+                              viewPosition: 0.35,
+                              animated: true,
+                            });
+                          } catch {
+                            // Ignore before layout
+                          }
+                        }}
+                        disabled={isResolvingRow}
+                        focusBorderColor={focusBorderColor}
+                        borderRadius={16}
+                        accessibilityRole="button"
+                        accessibilityLabel={`Play ${match.post.title} from ${match.providerName}`}
+                        style={{
+                          flex: 1,
+                          flexDirection: 'row',
+                          alignItems: 'center',
+                          gap: 12,
+                          padding: 2,
+                        }}>
+                        {rowMainContent}
+                      </TVFocusable>
+
+                      <TVFocusable
+                        registerScreenFocus={false}
+                        onPress={() => onOpenProviderInfo(match)}
+                        focusBorderColor={focusBorderColor}
+                        borderRadius={14}
+                        accessibilityRole="button"
+                        accessibilityLabel={`Inspect ${match.providerName} page`}
+                        style={{
+                          width: 32,
+                          height: 32,
+                          borderRadius: 16,
+                          backgroundColor: 'rgba(15, 23, 42, 0.06)',
+                          borderWidth: 1,
+                          borderColor: ALTSTREAM_BORDERS.subtleSlate,
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                        }}>
+                        <MaterialCommunityIcons
+                          name="arrow-top-right"
+                          size={15}
+                          color={ALTSTREAM_COLORS.text.secondary}
+                        />
+                      </TVFocusable>
+                    </View>
+                    {dubSection}
+                    {errorSection}
+                  </View>
+                );
+              }
+
               return (
                 <BouncyPressable
                   onPress={() => handleResolveMatch(match)}
@@ -934,267 +1533,41 @@ export const AvailableSourcesSheet: React.FC<AvailableSourcesSheetProps> = ({
                       alignItems: 'center',
                       gap: 12,
                     }}>
-                    <View
+                    {rowMainContent}
+
+                    <BouncyPressable
+                      onPress={event => {
+                        event?.stopPropagation?.();
+                        onOpenProviderInfo(match);
+                      }}
+                      hapticPreset="lightTap"
+                      hitSlop={6}
+                      accessibilityRole="button"
+                      accessibilityLabel={`Inspect ${match.providerName} page`}
                       style={{
-                        width: 54,
-                        height: 76,
-                        borderRadius: 12,
-                        backgroundColor: '#E2E8F0',
-                        overflow: 'hidden',
-                      }}>
-                      {match.post.image ? (
-                        <Image
-                          source={{uri: match.post.image}}
-                          resizeMode="cover"
-                          style={{width: '100%', height: '100%'}}
-                        />
-                      ) : (
-                        <View
-                          style={{
-                            flex: 1,
-                            alignItems: 'center',
-                            justifyContent: 'center',
-                          }}>
-                          <MaterialCommunityIcons
-                            name="filmstrip"
-                            size={22}
-                            color={ALTSTREAM_COLORS.text.muted}
-                          />
-                        </View>
-                      )}
-                    </View>
-
-                    <View style={{flex: 1, gap: 5}}>
-                      <AppText
-                        role="titleSmall"
-                        numberOfLines={2}
-                        style={{
-                          color: ALTSTREAM_COLORS.text.primary,
-                          fontWeight: '700',
-                        }}>
-                        {match.post.title}
-                      </AppText>
-                      <View
-                        style={{
-                          flexDirection: 'row',
-                          flexWrap: 'wrap',
-                          alignItems: 'center',
-                          gap: 5,
-                        }}>
-                        <View
-                          style={{
-                            flexDirection: 'row',
-                            alignItems: 'center',
-                            gap: 4,
-                            paddingHorizontal: 8,
-                            paddingVertical: 3,
-                            borderRadius: 999,
-                            backgroundColor: ALTSTREAM_COLORS.accents.cyanSoft,
-                          }}>
-                          <MaterialCommunityIcons
-                            name="server-network"
-                            size={12}
-                            color={ALTSTREAM_COLORS.accents.cyanDeep}
-                          />
-                          <AppText
-                            role="labelSmall"
-                            style={{
-                              color: ALTSTREAM_COLORS.accents.cyanDeep,
-                              fontWeight: '800',
-                            }}>
-                            {match.providerName}
-                          </AppText>
-                        </View>
-
-                        <View
-                          style={{
-                            paddingHorizontal: 8,
-                            paddingVertical: 3,
-                            borderRadius: 999,
-                            backgroundColor: badge.bg,
-                            borderWidth: 1,
-                            borderColor: badge.border,
-                          }}>
-                          <AppText
-                            role="labelSmall"
-                            style={{color: badge.text, fontWeight: '700'}}>
-                            {badge.label}
-                          </AppText>
-                        </View>
-
-                        {streamTags.map(tag => (
-                          <View
-                            key={tag}
-                            style={{
-                              paddingHorizontal: 7,
-                              paddingVertical: 2.5,
-                              borderRadius: 999,
-                              backgroundColor:
-                                tag === 'Dual Audio' || tag === 'Hindi'
-                                  ? ALTSTREAM_COLORS.accents.emeraldSoft
-                                  : tag === '4K' || tag === '1080p'
-                                    ? ALTSTREAM_COLORS.accents.skySoft
-                                    : ALTSTREAM_COLORS.accents.amberSoft,
-                            }}>
-                            <AppText
-                              role="labelSmall"
-                              style={{
-                                color:
-                                  tag === 'Dual Audio' || tag === 'Hindi'
-                                    ? ALTSTREAM_COLORS.accents.emeraldDeep
-                                    : tag === '4K' || tag === '1080p'
-                                      ? ALTSTREAM_COLORS.accents.skyDeep
-                                      : ALTSTREAM_COLORS.accents.amberDeep,
-                                fontWeight: '800',
-                              }}>
-                              {tag}
-                            </AppText>
-                          </View>
-                        ))}
-                      </View>
-                    </View>
-
-                    <View style={{flexDirection: 'row', alignItems: 'center', gap: 6}}>
-                      <View
-                        style={{
-                          width: 34,
-                          height: 34,
-                          borderRadius: 17,
-                          backgroundColor: ALTSTREAM_COLORS.accents.skySoft,
-                          alignItems: 'center',
-                          justifyContent: 'center',
-                        }}>
-                        {isResolvingRow ? (
-                          <ActivityIndicator
-                            size="small"
-                            color={ALTSTREAM_COLORS.accents.skyDeep}
-                          />
-                        ) : (
-                          <MaterialCommunityIcons
-                            name="play"
-                            size={19}
-                            color={ALTSTREAM_COLORS.accents.skyDeep}
-                          />
-                        )}
-                      </View>
-
-                      <BouncyPressable
-                        onPress={event => {
-                          event?.stopPropagation?.();
-                          onOpenProviderInfo(match);
-                        }}
-                        hapticPreset="lightTap"
-                        hitSlop={6}
-                        accessibilityRole="button"
-                        accessibilityLabel={`Inspect ${match.providerName} page`}
-                        style={{
-                          width: 28,
-                          height: 28,
-                          borderRadius: 14,
-                          backgroundColor: 'rgba(15, 23, 42, 0.06)',
-                          borderWidth: 1,
-                          borderColor: ALTSTREAM_BORDERS.subtleSlate,
-                          alignItems: 'center',
-                          justifyContent: 'center',
-                        }}>
-                        <MaterialCommunityIcons
-                          name="arrow-top-right"
-                          size={14}
-                          color={ALTSTREAM_COLORS.text.secondary}
-                        />
-                      </BouncyPressable>
-                    </View>
-                  </View>
-
-                  {/* Inline Audio / Dub Selection Pills */}
-                  {dubBuckets && dubBuckets.length > 0 ? (
-                    <View
-                      style={{
-                        paddingTop: 6,
-                        borderTopWidth: 1,
-                        borderTopColor: 'rgba(14, 165, 233, 0.16)',
-                        gap: 6,
-                      }}>
-                      <AppText
-                        role="labelSmall"
-                        style={{
-                          color: ALTSTREAM_COLORS.text.secondary,
-                          fontWeight: '700',
-                        }}>
-                        Select audio / dub track to play:
-                      </AppText>
-                      <View
-                        style={{
-                          flexDirection: 'row',
-                          flexWrap: 'wrap',
-                          gap: 6,
-                        }}>
-                        {dubBuckets.map((dub, idx) => {
-                          const tone = DUB_PILL_TONES[idx % DUB_PILL_TONES.length];
-                          return (
-                            <BouncyPressable
-                              key={dub.id}
-                              onPress={event => {
-                                event?.stopPropagation?.();
-                                handleResolveMatch(match, dub);
-                              }}
-                              hapticPreset="softSelect"
-                              accessibilityRole="button"
-                              accessibilityLabel={`Play ${dub.label} on ${match.providerName}`}
-                              style={{
-                                flexDirection: 'row',
-                                alignItems: 'center',
-                                gap: 4,
-                                paddingHorizontal: 11,
-                                paddingVertical: 6,
-                                borderRadius: 999,
-                                backgroundColor: tone.bg,
-                                borderWidth: 1,
-                                borderColor: tone.border,
-                              }}>
-                              <MaterialCommunityIcons
-                                name="play-circle-outline"
-                                size={14}
-                                color={tone.text}
-                              />
-                              <AppText
-                                role="labelSmall"
-                                style={{color: tone.text, fontWeight: '800'}}>
-                                {dub.label}
-                              </AppText>
-                            </BouncyPressable>
-                          );
-                        })}
-                      </View>
-                    </View>
-                  ) : null}
-
-                  {/* Inline Error Feedback */}
-                  {rowError ? (
-                    <View
-                      style={{
-                        paddingHorizontal: 10,
-                        paddingVertical: 6,
-                        borderRadius: 12,
-                        backgroundColor: ALTSTREAM_COLORS.accents.coralSoft,
+                        width: 28,
+                        height: 28,
+                        borderRadius: 14,
+                        backgroundColor: 'rgba(15, 23, 42, 0.06)',
                         borderWidth: 1,
-                        borderColor: ALTSTREAM_BORDERS.coral,
+                        borderColor: ALTSTREAM_BORDERS.subtleSlate,
+                        alignItems: 'center',
+                        justifyContent: 'center',
                       }}>
-                      <AppText
-                        role="labelSmall"
-                        style={{
-                          color: ALTSTREAM_COLORS.accents.coralDeep,
-                          fontWeight: '700',
-                        }}>
-                        {rowError}
-                      </AppText>
-                    </View>
-                  ) : null}
+                      <MaterialCommunityIcons
+                        name="arrow-top-right"
+                        size={14}
+                        color={ALTSTREAM_COLORS.text.secondary}
+                      />
+                    </BouncyPressable>
+                  </View>
+                  {dubSection}
+                  {errorSection}
                 </BouncyPressable>
               );
             }}
           />
-        </View>
+        </TVFocusGuide>
       </View>
     </Modal>
   );

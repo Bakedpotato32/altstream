@@ -21,12 +21,16 @@ export interface TVRemoteEvent {
 
 export type TVRemoteHandler = (event: TVRemoteEvent) => void;
 
-export const useTVRemote = (handler: TVRemoteHandler, enabled: boolean = true) => {
+export const useTVRemote = (
+  handler: TVRemoteHandler,
+  enabled: boolean = true,
+  allowNonTV: boolean = false,
+) => {
   const handlerRef = useRef<TVRemoteHandler>(handler);
   handlerRef.current = handler;
 
   useEffect(() => {
-    if (!isTV || !enabled) {
+    if ((!isTV && !allowNonTV) || !enabled) {
       return;
     }
 
@@ -58,5 +62,5 @@ export const useTVRemote = (handler: TVRemoteHandler, enabled: boolean = true) =
       deviceSub?.remove?.();
       tvSub?.remove?.();
     };
-  }, [enabled]);
+  }, [enabled, allowNonTV]);
 };

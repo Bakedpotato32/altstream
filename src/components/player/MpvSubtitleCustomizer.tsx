@@ -10,6 +10,8 @@ import {
   SUBTITLE_TEXT_COLOR_CHIPS,
   type SubtitlePreferences,
 } from '../../lib/subtitles/style';
+import {isTV} from '../../lib/tv';
+import {TVFocusable} from '../tv';
 import {BouncyPressable} from '../ui/BouncyPressable';
 import {haptics} from '../ui/haptics';
 import {MpvGlassSlider} from './MpvGlassSlider';
@@ -79,49 +81,72 @@ const GlassChip = ({
   tokens: MpvGlassTokens;
   swatchColor?: string;
   onPress: () => void;
-}) => (
-  <BouncyPressable
-    onPress={() => {
-      haptics.softSelect();
-      onPress();
-    }}
-    style={{
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: 6,
-      paddingHorizontal: 11,
-      paddingVertical: 7,
-      borderRadius: 999,
-      backgroundColor: selected ? tokens.chipActiveBg : tokens.surfaceBg,
-      borderWidth: 1,
-      borderColor: selected ? accent : tokens.border,
-    }}>
-    {swatchColor !== undefined && (
-      <View
+}) => {
+  const chipStyle = {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 11,
+    paddingVertical: 7,
+    borderRadius: 999,
+    backgroundColor: selected ? tokens.chipActiveBg : tokens.surfaceBg,
+    borderWidth: 1,
+    borderColor: selected ? accent : tokens.border,
+  } as const;
+  const content = (
+    <>
+      {swatchColor !== undefined && (
+        <View
+          style={{
+            width: 11,
+            height: 11,
+            borderRadius: 6,
+            backgroundColor:
+              swatchColor === 'transparent' ? 'transparent' : swatchColor,
+            borderWidth: 1.2,
+            borderColor:
+              swatchColor === 'transparent'
+                ? tokens.textMuted
+                : 'rgba(255,255,255,0.4)',
+          }}
+        />
+      )}
+      <Text
         style={{
-          width: 11,
-          height: 11,
-          borderRadius: 6,
-          backgroundColor:
-            swatchColor === 'transparent' ? 'transparent' : swatchColor,
-          borderWidth: 1.2,
-          borderColor:
-            swatchColor === 'transparent'
-              ? tokens.textMuted
-              : 'rgba(255,255,255,0.4)',
-        }}
-      />
-    )}
-    <Text
-      style={{
-        color: selected ? accent : tokens.textPrimary,
-        fontSize: 11,
-        fontWeight: selected ? '800' : '700',
-      }}>
-      {label}
-    </Text>
-  </BouncyPressable>
-);
+          color: selected ? accent : tokens.textPrimary,
+          fontSize: 11,
+          fontWeight: selected ? '800' : '700',
+        }}>
+        {label}
+      </Text>
+    </>
+  );
+
+  if (isTV) {
+    return (
+      <TVFocusable
+        registerScreenFocus={false}
+        onPress={onPress}
+        borderRadius={999}
+        accessibilityRole="button"
+        accessibilityLabel={label}
+        style={chipStyle}>
+        {content}
+      </TVFocusable>
+    );
+  }
+
+  return (
+    <BouncyPressable
+      onPress={() => {
+        haptics.softSelect();
+        onPress();
+      }}
+      style={chipStyle}>
+      {content}
+    </BouncyPressable>
+  );
+};
 
 const MiniToggle = ({
   label,
@@ -135,34 +160,62 @@ const MiniToggle = ({
   accent: string;
   tokens: MpvGlassTokens;
   onValueChange: (val: boolean) => void;
-}) => (
-  <View
-    style={{
-      flex: 1,
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'space-between',
-      paddingHorizontal: 10,
-      paddingVertical: 6,
-      borderRadius: 12,
-      backgroundColor: tokens.surfaceBg,
-      borderWidth: 1,
-      borderColor: value ? accent : tokens.border,
-    }}>
-    <Text style={{color: tokens.textPrimary, fontSize: 12, fontWeight: '700'}}>
-      {label}
-    </Text>
-    <Switch
-      value={value}
-      onValueChange={val => {
-        haptics.softSelect();
-        onValueChange(val);
-      }}
-      trackColor={{false: tokens.trackBg, true: accent}}
-      thumbColor="#FFFFFF"
-    />
-  </View>
-);
+}) => {
+  const rowStyle = {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 12,
+    backgroundColor: tokens.surfaceBg,
+    borderWidth: 1,
+    borderColor: value ? accent : tokens.border,
+  } as const;
+
+  if (isTV) {
+    return (
+      <TVFocusable
+        registerScreenFocus={false}
+        onPress={() => onValueChange(!value)}
+        borderRadius={12}
+        accessibilityRole="switch"
+        accessibilityLabel={label}
+        accessibilityState={{checked: value}}
+        style={rowStyle}>
+        <Text style={{color: tokens.textPrimary, fontSize: 12, fontWeight: '700'}}>
+          {label}
+        </Text>
+        <View pointerEvents="none">
+          <Switch
+            value={value}
+            focusable={false}
+            trackColor={{false: tokens.trackBg, true: accent}}
+            thumbColor="#FFFFFF"
+          />
+        </View>
+      </TVFocusable>
+    );
+  }
+
+  return (
+    <View style={rowStyle}>
+      <Text style={{color: tokens.textPrimary, fontSize: 12, fontWeight: '700'}}>
+        {label}
+      </Text>
+      <Switch
+        value={value}
+        onValueChange={val => {
+          haptics.softSelect();
+          onValueChange(val);
+        }}
+        trackColor={{false: tokens.trackBg, true: accent}}
+        thumbColor="#FFFFFF"
+      />
+    </View>
+  );
+};
 
 export const MpvSubtitleCustomizer = ({
   prefs,
@@ -551,33 +604,64 @@ export const MpvSubtitleCustomizer = ({
           />
         </View>
 
-        <BouncyPressable
-          onPress={() => {
-            haptics.bouncySuccess();
-            onResetToMpvDefault();
-          }}
-          style={{
-            flexDirection: 'row',
-            alignItems: 'center',
-            justifyContent: 'center',
-            gap: 8,
-            paddingVertical: 11,
-            borderRadius: 14,
-            backgroundColor: 'rgba(14, 165, 233, 0.14)',
-            borderWidth: 1,
-            borderColor: MPV_PALETTE.sky,
-            marginTop: 2,
-          }}>
-          <Ionicons name="refresh" size={15} color={MPV_PALETTE.sky} />
-          <Text
+        {isTV ? (
+          <TVFocusable
+            registerScreenFocus={false}
+            onPress={onResetToMpvDefault}
+            borderRadius={14}
+            accessibilityRole="button"
+            accessibilityLabel="Reset to MPV Default"
             style={{
-              color: MPV_PALETTE.sky,
-              fontSize: 12,
-              fontWeight: '800',
+              flexDirection: 'row',
+              alignItems: 'center',
+              justifyContent: 'center',
+              gap: 8,
+              paddingVertical: 11,
+              borderRadius: 14,
+              backgroundColor: 'rgba(14, 165, 233, 0.14)',
+              borderWidth: 1,
+              borderColor: MPV_PALETTE.sky,
+              marginTop: 2,
             }}>
-            Reset to MPV Default
-          </Text>
-        </BouncyPressable>
+            <Ionicons name="refresh" size={15} color={MPV_PALETTE.sky} />
+            <Text
+              style={{
+                color: MPV_PALETTE.sky,
+                fontSize: 12,
+                fontWeight: '800',
+              }}>
+              Reset to MPV Default
+            </Text>
+          </TVFocusable>
+        ) : (
+          <BouncyPressable
+            onPress={() => {
+              haptics.bouncySuccess();
+              onResetToMpvDefault();
+            }}
+            style={{
+              flexDirection: 'row',
+              alignItems: 'center',
+              justifyContent: 'center',
+              gap: 8,
+              paddingVertical: 11,
+              borderRadius: 14,
+              backgroundColor: 'rgba(14, 165, 233, 0.14)',
+              borderWidth: 1,
+              borderColor: MPV_PALETTE.sky,
+              marginTop: 2,
+            }}>
+            <Ionicons name="refresh" size={15} color={MPV_PALETTE.sky} />
+            <Text
+              style={{
+                color: MPV_PALETTE.sky,
+                fontSize: 12,
+                fontWeight: '800',
+              }}>
+              Reset to MPV Default
+            </Text>
+          </BouncyPressable>
+        )}
       </View>
     </View>
   );

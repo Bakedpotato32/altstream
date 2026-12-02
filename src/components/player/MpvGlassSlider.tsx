@@ -1,5 +1,5 @@
 import React, {useCallback, useMemo, useState} from 'react';
-import {View, type LayoutChangeEvent} from 'react-native';
+import {Text, View, type LayoutChangeEvent} from 'react-native';
 import {Gesture, GestureDetector} from 'react-native-gesture-handler';
 import LinearGradient from 'react-native-linear-gradient';
 import Animated, {
@@ -8,6 +8,8 @@ import Animated, {
   useSharedValue,
   withSpring,
 } from 'react-native-reanimated';
+import {isTV} from '../../lib/tv';
+import {TVFocusable} from '../tv';
 import {ALTSTREAM_SPRING} from '../ui/altstreamTheme';
 import {haptics} from '../ui/haptics';
 import {MPV_PALETTE, type MpvGlassTokens} from './mpvTheme';
@@ -134,13 +136,29 @@ export const MpvGlassSlider = ({
 
   const thumbLeft = trackWidth > 0 ? ratio * trackWidth - 9 : 0;
 
-  return (
+  const stepValue = useCallback(
+    (delta: number) => {
+      const next = Math.max(
+        min,
+        Math.min(max, Number((value + delta).toFixed(2))),
+      );
+      if (next !== value) {
+        haptics.softSelect();
+        onValueChange(next);
+        onSlidingComplete?.(next);
+      }
+    },
+    [max, min, onSlidingComplete, onValueChange, value],
+  );
+
+  const sliderTrack = (
     <GestureDetector gesture={composed}>
       <View
         onLayout={handleLayout}
         style={{
           height: 32,
-          width: '100%',
+          width: isTV ? undefined : '100%',
+          flex: isTV ? 1 : undefined,
           justifyContent: 'center',
         }}>
         <View
@@ -191,4 +209,54 @@ export const MpvGlassSlider = ({
       </View>
     </GestureDetector>
   );
+
+  if (isTV) {
+    return (
+      <View style={{flexDirection: 'row', alignItems: 'center', gap: 8}}>
+        <TVFocusable
+          registerScreenFocus={false}
+          onPress={() => stepValue(-step)}
+          borderRadius={10}
+          accessibilityRole="button"
+          accessibilityLabel="Decrease slider value"
+          style={{
+            width: 28,
+            height: 28,
+            borderRadius: 10,
+            alignItems: 'center',
+            justifyContent: 'center',
+            backgroundColor: tokens.surfaceBg,
+            borderWidth: 1,
+            borderColor: tokens.border,
+          }}>
+          <Text style={{color: tokens.textPrimary, fontSize: 15, fontWeight: '800'}}>
+            −
+          </Text>
+        </TVFocusable>
+        {sliderTrack}
+        <TVFocusable
+          registerScreenFocus={false}
+          onPress={() => stepValue(step)}
+          borderRadius={10}
+          accessibilityRole="button"
+          accessibilityLabel="Increase slider value"
+          style={{
+            width: 28,
+            height: 28,
+            borderRadius: 10,
+            alignItems: 'center',
+            justifyContent: 'center',
+            backgroundColor: tokens.surfaceBg,
+            borderWidth: 1,
+            borderColor: tokens.border,
+          }}>
+          <Text style={{color: tokens.textPrimary, fontSize: 15, fontWeight: '800'}}>
+            +
+          </Text>
+        </TVFocusable>
+      </View>
+    );
+  }
+
+  return sliderTrack;
 };

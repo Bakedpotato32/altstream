@@ -125,7 +125,7 @@ const AnimatedVideoPlayer = (
     onPinchZoomSnap,
   } = props;
 
-  const useMobileCustomHud = !Platform.isTV && typeof renderMobileHud === 'function';
+  const useMobileCustomHud = typeof renderMobileHud === 'function';
 
   const localVideoView = useRef<View>(null);
   const ambientView = props.nativeVideoViewRef || localVideoView;
@@ -1025,7 +1025,7 @@ const AnimatedVideoPlayer = (
         {useMobileCustomHud ? (
           <>
             <Error error={error} />
-            {!hideAllControlls && (
+            {!hideAllControlls && !Platform.isTV && (
               <Gestures
                 maxVolume={volumeBoostAvailable ? 2 : 1}
                 onVolumeBoostChange={setVolumeBoost}

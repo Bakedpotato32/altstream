@@ -47,7 +47,6 @@ import SearchHistory from '../components/search/SearchHistory';
 import IconButton from '../components/ui/IconButton';
 import AppText from '../components/ui/Text';
 import SearchField, {type SearchFieldRef} from '../components/ui/SearchField';
-import {useM3Colors} from '../theme/M3PaletteContext';
 import {TVFocusable, TVFocusGuide} from '../components/tv';
 import {isTV} from '../lib/tv';
 import {useFloatingTabBarInset} from '../components/navigation/FloatingTabBarInsetContext';
@@ -61,99 +60,32 @@ const SearchResultItem = memo(
   ({
     item,
     onPress,
+    onFocus,
     gridCardWidth,
   }: {
     item: OMDBResult;
     onPress: (title: string) => void;
+    onFocus?: () => void;
     gridCardWidth: number;
   }) => {
-    const colors = useM3Colors();
     const isSeries = item.Type === 'series';
-    const accent = isSeries
-      ? ALTSTREAM_COLORS.accents.emerald
-      : ALTSTREAM_COLORS.accents.sky;
-    const accentSoft = isSeries
-      ? ALTSTREAM_COLORS.accents.emeraldSoft
-      : ALTSTREAM_COLORS.accents.skySoft;
     const handlePress = useCallback(() => {
       onPress(item.Title);
     }, [item.Title, onPress]);
-
-    if (!isTV) {
-      const posterUri =
-        item.Poster && item.Poster !== 'N/A' ? item.Poster : undefined;
-      return (
-        <MediaPosterCard
-          title={item.Title}
-          subtitle={item.Year}
-          poster={posterUri}
-          cornerTag={isSeries ? 'TV' : 'FILM'}
-          width={gridCardWidth}
-          borderRadius={18}
-          onPress={handlePress}
-        />
-      );
-    }
-
-    const cardContent = (
-      <GlassCard
-        tone="elevated"
-        shadowTone={isSeries ? 'emerald' : 'sky'}
-        radius={20}
-        padding={14}>
-        <View style={{alignItems: 'center', flexDirection: 'row'}}>
-          <View
-            style={{
-              alignItems: 'center',
-              backgroundColor: accentSoft,
-              borderRadius: 16,
-              height: 44,
-              justifyContent: 'center',
-              marginRight: 14,
-              width: 44,
-            }}>
-            <MaterialCommunityIcons
-              name={isSeries ? 'television' : 'movie-open'}
-              size={22}
-              color={accent}
-            />
-          </View>
-          <View style={{flex: 1}}>
-            <AppText
-              role="bodyLargeEmphasized"
-              style={{color: ALTSTREAM_COLORS.text.primary}}>
-              {item.Title}
-            </AppText>
-            <AppText
-              role="bodySmall"
-              style={{color: ALTSTREAM_COLORS.text.secondary, marginTop: 2}}>
-              {isSeries ? 'TV Show' : 'Movie'} • {item.Year}
-            </AppText>
-          </View>
-          <MaterialCommunityIcons
-            name="arrow-top-right"
-            size={20}
-            color={accent}
-          />
-        </View>
-      </GlassCard>
-    );
+    const posterUri =
+      item.Poster && item.Poster !== 'N/A' ? item.Poster : undefined;
 
     return (
-      <View style={{paddingHorizontal: 16, paddingVertical: 5}}>
-        <TVFocusable
-          onPress={handlePress}
-          borderRadius={20}
-          focusScale={1}
-          showFocusBorder={true}
-          focusedStyle={{
-            backgroundColor: colors.surfaceContainerHigh,
-          }}
-          accessibilityRole="button"
-          accessibilityLabel={`Search result: ${item.Title}`}>
-          {cardContent}
-        </TVFocusable>
-      </View>
+      <MediaPosterCard
+        title={item.Title}
+        subtitle={item.Year}
+        poster={posterUri}
+        cornerTag={isSeries ? 'TV' : 'FILM'}
+        width={gridCardWidth}
+        borderRadius={18}
+        onPress={handlePress}
+        onFocus={onFocus}
+      />
     );
   },
 );
@@ -164,9 +96,14 @@ const HeaderContainer = isTV ? View : Animated.View;
 const AnimatedContainer = Animated.View;
 
 const Search = () => {
-  const colors = useM3Colors();
   const {width: windowWidth} = useWindowDimensions();
-  const gridCardWidth = Math.max(88, Math.floor((windowWidth - 32 - 22) / 3));
+  const numColumns = isTV ? (windowWidth >= 1120 ? 5 : 4) : 3;
+  const gridCardWidth = isTV
+    ? Math.max(
+        130,
+        Math.floor((windowWidth - 88 - 36 - 14 * (numColumns - 1)) / numColumns),
+      )
+    : Math.max(88, Math.floor((windowWidth - 32 - 22) / 3));
   const floatingTabBarInset = useFloatingTabBarInset();
   const navigation =
     useNavigation<NativeStackNavigationProp<SearchStackParamList>>();
@@ -197,6 +134,11 @@ const Search = () => {
   const focusAfterTabResetRef = useRef(false);
   const focusAfterHistoryDeleteRef = useRef(false);
   const suppressSuggestionsRef = useRef(false);
+  const discoveryGridRef = useRef<FlatList<DiscoveryItem>>(null);
+  const searchGridRef = useRef<FlatList<OMDBResult>>(null);
+  const hubGridRef = useRef<FlatList<DiscoveryItem>>(null);
+  const genreScrollRef = useRef<ScrollView>(null);
+  const historyScrollRef = useRef<ScrollView>(null);
 
   useEffect(() => {
     const tabNavigation =
@@ -503,16 +445,34 @@ const Search = () => {
     [navigation],
   );
 
+  const scrollGridToItemIndex = useCallback(
+    (listRef: React.RefObject<FlatList<any> | null>, index: number) => {
+      if (!isTV || !listRef.current || index < 0) return;
+      const rowIndex = Math.floor(index / Math.max(1, numColumns));
+      try {
+        listRef.current.scrollToIndex({
+          index: rowIndex,
+          viewPosition: 0.35,
+          animated: true,
+        });
+      } catch {
+        // Ignore out-of-range measurements before layout completes
+      }
+    },
+    [numColumns],
+  );
+
   // Memoized render function for search results
   const renderSearchResult = useCallback(
-    ({item}: {item: OMDBResult}) => (
+    ({item, index}: {item: OMDBResult; index: number}) => (
       <SearchResultItem
         item={item}
         onPress={handleResultPress}
+        onFocus={() => scrollGridToItemIndex(searchGridRef, index)}
         gridCardWidth={gridCardWidth}
       />
     ),
-    [gridCardWidth, handleResultPress],
+    [gridCardWidth, handleResultPress, scrollGridToItemIndex],
   );
 
   const searchResultKeyExtractor = useCallback(
@@ -521,18 +481,34 @@ const Search = () => {
   );
 
   const renderDiscoveryResult = useCallback(
-    ({item}: {item: DiscoveryItem}) => (
-      <MediaPosterCard
-        title={item.title}
-        subtitle={item.year}
-        poster={item.poster}
-        cornerTag={formatDiscoveryCornerTag(item)}
-        width={isTV ? 160 : gridCardWidth}
-        borderRadius={18}
-        onPress={() => navigation.navigate('DiscoveryDetails', {item})}
-      />
-    ),
-    [gridCardWidth, navigation],
+    (
+      listRef: React.RefObject<FlatList<DiscoveryItem> | null>,
+    ) =>
+      ({item, index}: {item: DiscoveryItem; index: number}) => (
+        <MediaPosterCard
+          title={item.title}
+          subtitle={item.year}
+          poster={item.poster}
+          cornerTag={formatDiscoveryCornerTag(item)}
+          width={gridCardWidth}
+          borderRadius={18}
+          onPress={() => navigation.navigate('DiscoveryDetails', {item})}
+          onFocus={() => scrollGridToItemIndex(listRef, index)}
+        />
+      ),
+    [gridCardWidth, navigation, scrollGridToItemIndex],
+  );
+
+  const renderDiscoverySearchCard = useCallback(
+    (params: {item: DiscoveryItem; index: number}) =>
+      renderDiscoveryResult(discoveryGridRef)(params),
+    [renderDiscoveryResult],
+  );
+
+  const renderDiscoveryHubCard = useCallback(
+    (params: {item: DiscoveryItem; index: number}) =>
+      renderDiscoveryResult(hubGridRef)(params),
+    [renderDiscoveryResult],
   );
 
   const showSuggestions =
@@ -568,54 +544,103 @@ const Search = () => {
               Search
             </AppText>
           </View>
-          {discoveryAvailable && (
-            <BouncyPressable
-              onPress={() =>
-                setHomeSourceMode(isDiscoverySearch ? 'providers' : 'discovery')
-              }
-              hapticPreset="softSelect"
-              accessibilityRole="button"
-              accessibilityLabel="Toggle Discovery or Classic Search"
-              style={{
-                flexDirection: 'row',
-                alignItems: 'center',
-                gap: 6,
-                paddingHorizontal: 11,
-                paddingVertical: 6,
-                borderRadius: 999,
-                backgroundColor: isDiscoverySearch
-                  ? ALTSTREAM_COLORS.accents.emeraldSoft
-                  : ALTSTREAM_COLORS.accents.skySoft,
-                borderWidth: 1,
-                borderColor: isDiscoverySearch
-                  ? 'rgba(16, 185, 129, 0.35)'
-                  : 'rgba(14, 165, 233, 0.35)',
-              }}>
-              <MaterialCommunityIcons
-                name={isDiscoverySearch ? 'compass' : 'television-classic'}
-                size={14}
-                color={
-                  isDiscoverySearch
-                    ? ALTSTREAM_COLORS.accents.emeraldDeep
-                    : ALTSTREAM_COLORS.accents.skyDeep
+          {discoveryAvailable &&
+            (isTV ? (
+              <TVFocusable
+                registerScreenFocus={false}
+                onPress={() =>
+                  setHomeSourceMode(isDiscoverySearch ? 'providers' : 'discovery')
                 }
-              />
-              <AppText
-                role="labelSmall"
+                borderRadius={999}
+                accessibilityRole="button"
+                accessibilityLabel="Toggle Discovery or Classic Search"
                 style={{
-                  color: isDiscoverySearch
-                    ? ALTSTREAM_COLORS.accents.emeraldDeep
-                    : ALTSTREAM_COLORS.accents.skyDeep,
-                  fontWeight: '800',
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  gap: 6,
+                  paddingHorizontal: 12,
+                  paddingVertical: 7,
+                  borderRadius: 999,
+                  backgroundColor: isDiscoverySearch
+                    ? ALTSTREAM_COLORS.accents.emeraldSoft
+                    : ALTSTREAM_COLORS.accents.skySoft,
+                  borderWidth: 1,
+                  borderColor: isDiscoverySearch
+                    ? 'rgba(16, 185, 129, 0.35)'
+                    : 'rgba(14, 165, 233, 0.35)',
                 }}>
-                {isDiscoverySearch
-                  ? discoveryMode === 'tmdb'
-                    ? 'Discovery · TMDB'
-                    : 'Discovery · AIO'
-                  : 'Classic Search'}
-              </AppText>
-            </BouncyPressable>
-          )}
+                <MaterialCommunityIcons
+                  name={isDiscoverySearch ? 'compass' : 'television-classic'}
+                  size={14}
+                  color={
+                    isDiscoverySearch
+                      ? ALTSTREAM_COLORS.accents.emeraldDeep
+                      : ALTSTREAM_COLORS.accents.skyDeep
+                  }
+                />
+                <AppText
+                  role="labelSmall"
+                  style={{
+                    color: isDiscoverySearch
+                      ? ALTSTREAM_COLORS.accents.emeraldDeep
+                      : ALTSTREAM_COLORS.accents.skyDeep,
+                    fontWeight: '800',
+                  }}>
+                  {isDiscoverySearch
+                    ? discoveryMode === 'tmdb'
+                      ? 'Discovery · TMDB'
+                      : 'Discovery · AIO'
+                    : 'Classic Search'}
+                </AppText>
+              </TVFocusable>
+            ) : (
+              <BouncyPressable
+                onPress={() =>
+                  setHomeSourceMode(isDiscoverySearch ? 'providers' : 'discovery')
+                }
+                hapticPreset="softSelect"
+                accessibilityRole="button"
+                accessibilityLabel="Toggle Discovery or Classic Search"
+                style={{
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  gap: 6,
+                  paddingHorizontal: 11,
+                  paddingVertical: 6,
+                  borderRadius: 999,
+                  backgroundColor: isDiscoverySearch
+                    ? ALTSTREAM_COLORS.accents.emeraldSoft
+                    : ALTSTREAM_COLORS.accents.skySoft,
+                  borderWidth: 1,
+                  borderColor: isDiscoverySearch
+                    ? 'rgba(16, 185, 129, 0.35)'
+                    : 'rgba(14, 165, 233, 0.35)',
+                }}>
+                <MaterialCommunityIcons
+                  name={isDiscoverySearch ? 'compass' : 'television-classic'}
+                  size={14}
+                  color={
+                    isDiscoverySearch
+                      ? ALTSTREAM_COLORS.accents.emeraldDeep
+                      : ALTSTREAM_COLORS.accents.skyDeep
+                  }
+                />
+                <AppText
+                  role="labelSmall"
+                  style={{
+                    color: isDiscoverySearch
+                      ? ALTSTREAM_COLORS.accents.emeraldDeep
+                      : ALTSTREAM_COLORS.accents.skyDeep,
+                    fontWeight: '800',
+                  }}>
+                  {isDiscoverySearch
+                    ? discoveryMode === 'tmdb'
+                      ? 'Discovery · TMDB'
+                      : 'Discovery · AIO'
+                    : 'Classic Search'}
+                </AppText>
+              </BouncyPressable>
+            ))}
         </View>
         {isTV ? (
           <View className="flex-row items-center space-x-3 mb-3">
@@ -697,8 +722,9 @@ const Search = () => {
         )}
 
         {/* Quick Genre Filter Pills */}
-        {!isTV && searchText.trim().length < 2 && (
+        {searchText.trim().length < 2 && (
           <ScrollView
+            ref={genreScrollRef}
             horizontal
             showsHorizontalScrollIndicator={false}
             contentContainerStyle={{gap: 8, paddingBottom: 10}}>
@@ -713,16 +739,59 @@ const Search = () => {
                       ? {bg: ALTSTREAM_COLORS.accents.emeraldSoft, border: ALTSTREAM_COLORS.accents.emerald, text: ALTSTREAM_COLORS.accents.emeraldDeep}
                       : {bg: ALTSTREAM_COLORS.accents.amberSoft, border: ALTSTREAM_COLORS.accents.amber, text: ALTSTREAM_COLORS.accents.amberDeep};
 
+              const onGenrePress = () => {
+                if (hasHubBackend) {
+                  setActiveQuickGenre(genre);
+                } else if (genre !== 'Trending') {
+                  handleSearch(genre);
+                }
+              };
+
+              if (isTV) {
+                return (
+                  <TVFocusable
+                    key={genre}
+                    registerScreenFocus={false}
+                    onPress={onGenrePress}
+                    onFocus={() => {
+                      genreScrollRef.current?.scrollTo({
+                        x: Math.max(0, idx * 96 - 120),
+                        animated: true,
+                      });
+                    }}
+                    borderRadius={999}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Filter by ${genre}`}
+                    style={{
+                      paddingHorizontal: 14,
+                      paddingVertical: 8,
+                      borderRadius: 999,
+                      backgroundColor: selected
+                        ? palette.bg
+                        : ALTSTREAM_GLASS.surfaceElevated,
+                      borderWidth: 1,
+                      borderColor: selected
+                        ? palette.border
+                        : ALTSTREAM_BORDERS.subtleSlate,
+                    }}>
+                    <AppText
+                      role="labelMedium"
+                      style={{
+                        color: selected
+                          ? palette.text
+                          : ALTSTREAM_COLORS.text.secondary,
+                        fontWeight: selected ? '800' : '600',
+                      }}>
+                      {genre}
+                    </AppText>
+                  </TVFocusable>
+                );
+              }
+
               return (
                 <BouncyPressable
                   key={genre}
-                  onPress={() => {
-                    if (hasHubBackend) {
-                      setActiveQuickGenre(genre);
-                    } else if (genre !== 'Trending') {
-                      handleSearch(genre);
-                    }
-                  }}
+                  onPress={onGenrePress}
                   hapticPreset="softSelect"
                   style={{
                     paddingHorizontal: 13,
@@ -764,14 +833,20 @@ const Search = () => {
                 <SearchGridGlassSkeleton cardWidth={gridCardWidth} />
               )
             ) : discoveryResults.length > 0 ? (
-              <TVFocusGuide trapFocusLeft={true} trapFocusRight={true} autoFocus={false} style={{flex: 1}}>
+              <TVFocusGuide trapFocusLeft={false} trapFocusRight={true} autoFocus={false} style={{flex: 1}}>
                 <FlatList
-                  key={isTV ? 'tv-discovery-grid' : 'mobile-discovery-grid-3'}
+                  ref={discoveryGridRef}
+                  key={`discovery-grid-${numColumns}`}
                   data={discoveryResults}
-                  numColumns={isTV ? 4 : 3}
-                  columnWrapperStyle={{gap: 11, paddingHorizontal: 16, marginBottom: 14}}
+                  numColumns={numColumns}
+                  columnWrapperStyle={{
+                    gap: isTV ? 14 : 11,
+                    paddingHorizontal: 16,
+                    marginBottom: 14,
+                  }}
                   keyExtractor={item => item.id}
-                  renderItem={renderDiscoveryResult}
+                  renderItem={renderDiscoverySearchCard}
+                  onScrollToIndexFailed={() => {}}
                   contentContainerStyle={{paddingTop: 8, paddingBottom: 28 + floatingTabBarInset}}
                   showsVerticalScrollIndicator={false}
                   keyboardShouldPersistTaps="handled"
@@ -844,18 +919,20 @@ const Search = () => {
               />
             </View>
           ) : searchResults.length > 0 ? (
-            <TVFocusGuide trapFocusLeft={true} trapFocusRight={true} autoFocus={false} style={{flex: 1}}>
+            <TVFocusGuide trapFocusLeft={false} trapFocusRight={true} autoFocus={false} style={{flex: 1}}>
               <FlatList
-                key={isTV ? 'tv-search-list' : 'mobile-search-grid-3'}
+                ref={searchGridRef}
+                key={`search-grid-${numColumns}`}
                 data={searchResults}
-                numColumns={isTV ? 1 : 3}
-                columnWrapperStyle={
-                  isTV
-                    ? undefined
-                    : {gap: 11, paddingHorizontal: 16, marginBottom: 14}
-                }
+                numColumns={numColumns}
+                columnWrapperStyle={{
+                  gap: isTV ? 14 : 11,
+                  paddingHorizontal: 16,
+                  marginBottom: 14,
+                }}
                 keyExtractor={searchResultKeyExtractor}
                 renderItem={renderSearchResult}
+                onScrollToIndexFailed={() => {}}
                 contentContainerStyle={{paddingTop: 8, paddingBottom: 28 + floatingTabBarInset}}
                 showsVerticalScrollIndicator={false}
                 removeClippedSubviews={true}
@@ -866,14 +943,20 @@ const Search = () => {
                 keyboardShouldPersistTaps="handled"
               />
             </TVFocusGuide>
-          ) : !isTV && (hasHubBackend || searchHistory.length > 0) ? (
+          ) : (hasHubBackend || searchHistory.length > 0) ? (
             <FlatList
-              key={`hub-${activeQuickGenre}`}
+              ref={hubGridRef}
+              key={`hub-${activeQuickGenre}-${numColumns}`}
               data={hubItems}
-              numColumns={3}
-              columnWrapperStyle={{gap: 11, paddingHorizontal: 16, marginBottom: 14}}
+              numColumns={numColumns}
+              columnWrapperStyle={{
+                gap: isTV ? 14 : 11,
+                paddingHorizontal: 16,
+                marginBottom: 14,
+              }}
               keyExtractor={item => item.id}
-              renderItem={renderDiscoveryResult}
+              renderItem={renderDiscoveryHubCard}
+              onScrollToIndexFailed={() => {}}
               showsVerticalScrollIndicator={false}
               keyboardShouldPersistTaps="handled"
               contentContainerStyle={{
@@ -898,22 +981,42 @@ const Search = () => {
                           }}>
                           Recent Searches
                         </AppText>
-                        <BouncyPressable onPress={clearHistory} hapticPreset="lightTap">
-                          <AppText
-                            role="labelSmall"
-                            style={{
-                              color: ALTSTREAM_COLORS.accents.coralDeep,
-                              fontWeight: '700',
-                            }}>
-                            Clear
-                          </AppText>
-                        </BouncyPressable>
+                        {isTV ? (
+                          <TVFocusable
+                            registerScreenFocus={false}
+                            onPress={clearHistory}
+                            borderRadius={999}
+                            accessibilityRole="button"
+                            accessibilityLabel="Clear search history"
+                            style={{paddingHorizontal: 8, paddingVertical: 4}}>
+                            <AppText
+                              role="labelSmall"
+                              style={{
+                                color: ALTSTREAM_COLORS.accents.coralDeep,
+                                fontWeight: '700',
+                              }}>
+                              Clear
+                            </AppText>
+                          </TVFocusable>
+                        ) : (
+                          <BouncyPressable onPress={clearHistory} hapticPreset="lightTap">
+                            <AppText
+                              role="labelSmall"
+                              style={{
+                                color: ALTSTREAM_COLORS.accents.coralDeep,
+                                fontWeight: '700',
+                              }}>
+                              Clear
+                            </AppText>
+                          </BouncyPressable>
+                        )}
                       </View>
                       <ScrollView
+                        ref={historyScrollRef}
                         horizontal
                         showsHorizontalScrollIndicator={false}
                         contentContainerStyle={{gap: 8}}>
-                        {searchHistory.slice(0, 12).map(term => (
+                        {searchHistory.slice(0, 12).map((term, idx) => (
                           <View
                             key={term}
                             style={{
@@ -928,33 +1031,79 @@ const Search = () => {
                               borderWidth: 1,
                               borderColor: ALTSTREAM_BORDERS.subtleSlate,
                             }}>
-                            <BouncyPressable
-                              onPress={() => {
-                                setSearchText(term);
-                                if (!isDiscoverySearch) {
-                                  handleSearch(term);
-                                }
-                              }}
-                              hapticPreset="lightTap">
-                              <AppText
-                                role="labelMedium"
-                                style={{
-                                  color: ALTSTREAM_COLORS.text.primary,
-                                  fontWeight: '700',
-                                }}>
-                                {term}
-                              </AppText>
-                            </BouncyPressable>
-                            <BouncyPressable
-                              onPress={() => removeHistoryItem(term)}
-                              hitSlop={6}
-                              hapticPreset="lightTap">
-                              <MaterialCommunityIcons
-                                name="close"
-                                size={14}
-                                color={ALTSTREAM_COLORS.text.muted}
-                              />
-                            </BouncyPressable>
+                            {isTV ? (
+                              <>
+                                <TVFocusable
+                                  registerScreenFocus={false}
+                                  onPress={() => {
+                                    setSearchText(term);
+                                    if (!isDiscoverySearch) {
+                                      handleSearch(term);
+                                    }
+                                  }}
+                                  onFocus={() => {
+                                    historyScrollRef.current?.scrollTo({
+                                      x: Math.max(0, idx * 120 - 120),
+                                      animated: true,
+                                    });
+                                  }}
+                                  borderRadius={999}
+                                  accessibilityRole="button"
+                                  accessibilityLabel={`Search recent term ${term}`}>
+                                  <AppText
+                                    role="labelMedium"
+                                    style={{
+                                      color: ALTSTREAM_COLORS.text.primary,
+                                      fontWeight: '700',
+                                    }}>
+                                    {term}
+                                  </AppText>
+                                </TVFocusable>
+                                <TVFocusable
+                                  registerScreenFocus={false}
+                                  onPress={() => removeHistoryItem(term)}
+                                  borderRadius={999}
+                                  accessibilityRole="button"
+                                  accessibilityLabel={`Remove ${term} from recent searches`}
+                                  style={{padding: 2}}>
+                                  <MaterialCommunityIcons
+                                    name="close"
+                                    size={14}
+                                    color={ALTSTREAM_COLORS.text.muted}
+                                  />
+                                </TVFocusable>
+                              </>
+                            ) : (
+                              <>
+                                <BouncyPressable
+                                  onPress={() => {
+                                    setSearchText(term);
+                                    if (!isDiscoverySearch) {
+                                      handleSearch(term);
+                                    }
+                                  }}
+                                  hapticPreset="lightTap">
+                                  <AppText
+                                    role="labelMedium"
+                                    style={{
+                                      color: ALTSTREAM_COLORS.text.primary,
+                                      fontWeight: '700',
+                                    }}>
+                                    {term}
+                                  </AppText>
+                                </BouncyPressable>
+                                <BouncyPressable
+                                  onPress={() => removeHistoryItem(term)}
+                                  hitSlop={6}
+                                  hapticPreset="lightTap">
+                                  <MaterialCommunityIcons
+                                    name="close"
+                                    size={14}
+                                    color={ALTSTREAM_COLORS.text.muted}
+                                  />
+                                </BouncyPressable>
+                              </>
+                            )}
                           </View>
                         ))}
                       </ScrollView>

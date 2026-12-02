@@ -194,8 +194,7 @@ import ReactNativeHapticFeedback from 'react-native-haptic-feedback';
 import {syncParallelStreaming} from '../../lib/parallelStreaming';
 import {EpisodeLink, SkipInterval, Stream} from '../../lib/providers/types';
 import {getValidImageUri} from '../../components/EpisodeRowContent';
-import {Feather} from '@expo/vector-icons';
-import {isTV, usePlayerTVControls} from '../../lib/tv';
+import {isTV, usePlayerTVControls, useTVRemote} from '../../lib/tv';
 import {TVFocusable, TVFocusGuide} from '../../components/tv';
 import AutoNextOverlay from '../../components/AutoNextOverlay';
 import {
@@ -227,6 +226,18 @@ import {
 import PlayerErrorOverlay from '../../components/player/PlayerErrorOverlay';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Player'>;
+
+const formatSignedDeltaBadge = (deltaSec: number): string => {
+  const sign = deltaSec < 0 ? '-' : '+';
+  const abs = Math.abs(Math.round(deltaSec));
+  const hrs = Math.floor(abs / 3600);
+  const mins = Math.floor((abs % 3600) / 60);
+  const secs = abs % 60;
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return hrs > 0
+    ? `${sign}${hrs}:${pad(mins)}:${pad(secs)}`
+    : `${sign}${pad(mins)}:${pad(secs)}`;
+};
 
 const readCachedProgress = (link?: string) => {
   if (!link) {
@@ -710,10 +721,33 @@ const Player = ({route}: Props): React.JSX.Element => {
   const [nextDiscoveryStatus, setNextDiscoveryStatus] = useState<string | null>(
     null,
   );
+  const [remoteDeltaBadge, setRemoteDeltaBadge] = useState<{
+    label: string;
+    sublabel?: string;
+    icon: React.ComponentProps<typeof MaterialIcons>['name'];
+    accent: string;
+  } | null>(null);
+  const remoteDeltaTimerRef = useRef<ReturnType<typeof setTimeout> | null>(
+    null,
+  );
+  const remoteSeekAccumRef = useRef(0);
+  const remoteSeekBaseRef = useRef(0);
+  const remoteSeekDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(
+    null,
+  );
+  const lastSurfaceToggleRef = useRef(0);
+  const hudResetTimeoutRef = useRef<(() => void) | null>(null);
+  const hudTogglePlayPauseRef = useRef<(() => void) | null>(null);
   const nextDiscoveryAbortRef = useRef<AbortController | null>(null);
   useEffect(() => {
     return () => {
       nextDiscoveryAbortRef.current?.abort();
+      if (remoteDeltaTimerRef.current) {
+        clearTimeout(remoteDeltaTimerRef.current);
+      }
+      if (remoteSeekDebounceRef.current) {
+        clearTimeout(remoteSeekDebounceRef.current);
+      }
     };
   }, []);
   const upsertContinueWatching = useContinueWatchingStore(
@@ -1407,8 +1441,213 @@ const Player = ({route}: Props): React.JSX.Element => {
     primaryColor: primary,
     onTogglePlayPause: handleTogglePlayPause,
     onSeekNotification: handleSeekNotification,
-    remoteSuspended: autoNextVisible || editingControls || showMoreControls,
+    remoteSuspended: true,
   });
+
+  const showRemoteDeltaBadge = useCallback(
+    (
+      label: string,
+      icon: React.ComponentProps<typeof MaterialIcons>['name'],
+      accent: string,
+      sublabel?: string,
+      durationMs = 1100,
+    ) => {
+      setRemoteDeltaBadge({label, sublabel, icon, accent});
+      if (remoteDeltaTimerRef.current) {
+        clearTimeout(remoteDeltaTimerRef.current);
+      }
+      remoteDeltaTimerRef.current = setTimeout(() => {
+        setRemoteDeltaBadge(null);
+        remoteSeekAccumRef.current = 0;
+      }, durationMs);
+    },
+    [],
+  );
+
+  const performRemoteSeek = useCallback(
+    (deltaSec: number) => {
+      const timeline = playbackWindowRef.current;
+      if (timeline.isLive && !timeline.canSeek) {
+        return;
+      }
+      if (remoteSeekAccumRef.current === 0) {
+        remoteSeekBaseRef.current = videoPositionRef.current.position || 0;
+      }
+      const rawNextAccum = remoteSeekAccumRef.current + deltaSec;
+      const unclampedTarget = remoteSeekBaseRef.current + rawNextAccum;
+      const clampedTarget = clampTimelineSeek(unclampedTarget, timeline);
+      if (clampedTarget === undefined) {
+        return;
+      }
+      remoteSeekAccumRef.current = clampedTarget - remoteSeekBaseRef.current;
+      const isBack = deltaSec < 0;
+      showRemoteDeltaBadge(
+        formatSignedDeltaBadge(remoteSeekAccumRef.current),
+        isBack ? 'replay-10' : 'forward-10',
+        isBack
+          ? ALTSTREAM_COLORS.accents.cyan
+          : ALTSTREAM_COLORS.accents.skyDeep,
+        formatTVTimelineTime(clampedTarget),
+      );
+      if (remoteSeekDebounceRef.current) {
+        clearTimeout(remoteSeekDebounceRef.current);
+      }
+      remoteSeekDebounceRef.current = setTimeout(() => {
+        playerRef.current?.seek?.(clampedTarget);
+      }, 150);
+    },
+    [showRemoteDeltaBadge],
+  );
+
+  const togglePlayPauseViaRemote = useCallback(
+    (showBadge = true) => {
+      const now = Date.now();
+      if (now - lastSurfaceToggleRef.current < 180) {
+        return;
+      }
+      lastSurfaceToggleRef.current = now;
+      if (isTV) {
+        setIsPaused(prev => {
+          const nextPaused = !prev;
+          if (showBadge) {
+            showRemoteDeltaBadge(
+              nextPaused ? 'Paused' : 'Playing',
+              nextPaused ? 'pause' : 'play-arrow',
+              nextPaused
+                ? ALTSTREAM_COLORS.accents.amber
+                : ALTSTREAM_COLORS.accents.emerald,
+              undefined,
+              850,
+            );
+          }
+          return nextPaused;
+        });
+      } else {
+        hudTogglePlayPauseRef.current?.();
+      }
+      if (showControls) {
+        hudResetTimeoutRef.current?.();
+      }
+    },
+    [showControls, showRemoteDeltaBadge],
+  );
+
+  const handleVideoSurfaceSelect = useCallback(() => {
+    togglePlayPauseViaRemote(true);
+  }, [togglePlayPauseViaRemote]);
+
+  useTVRemote(
+    evt => {
+      if (evt?.eventKeyAction !== undefined && evt.eventKeyAction !== 0) {
+        return;
+      }
+      const key = evt?.eventType;
+      if (!key) return;
+      if (
+        isCasting ||
+        isPlayerLocked ||
+        editingControls ||
+        showMoreControls ||
+        autoNextVisible
+      ) {
+        return;
+      }
+
+      if (key === 'menu') {
+        if (showSettings) setShowSettings(false);
+        if (showEpisodeSidebar) setShowEpisodeSidebar(false);
+        setMpvDrawerOpen(prev => !prev);
+        return;
+      }
+
+      if (key === 'playPause') {
+        togglePlayPauseViaRemote(true);
+        return;
+      }
+      if (key === 'play') {
+        if (isTV) {
+          setIsPaused(false);
+        } else {
+          playerRef.current?.resume?.();
+        }
+        showRemoteDeltaBadge(
+          'Playing',
+          'play-arrow',
+          ALTSTREAM_COLORS.accents.emerald,
+          undefined,
+          850,
+        );
+        return;
+      }
+      if (key === 'pause') {
+        if (isTV) {
+          setIsPaused(true);
+        } else {
+          playerRef.current?.pause?.();
+        }
+        showRemoteDeltaBadge(
+          'Paused',
+          'pause',
+          ALTSTREAM_COLORS.accents.amber,
+          undefined,
+          850,
+        );
+        return;
+      }
+
+      if (key === 'rewind') {
+        if (mpvDrawerOpen || showSettings || showEpisodeSidebar) return;
+        performRemoteSeek(-10);
+        return;
+      }
+      if (key === 'fastForward') {
+        if (mpvDrawerOpen || showSettings || showEpisodeSidebar) return;
+        performRemoteSeek(10);
+        return;
+      }
+
+      if (mpvDrawerOpen || showSettings || showEpisodeSidebar) {
+        return;
+      }
+
+      if (key === 'select') {
+        if (!showControls) {
+          togglePlayPauseViaRemote(true);
+        } else {
+          hudResetTimeoutRef.current?.();
+        }
+        return;
+      }
+
+      if (key === 'left' || key === 'longLeft') {
+        if (!showControls) {
+          performRemoteSeek(-Math.max(1, seekIntervalSec || 10));
+        } else {
+          hudResetTimeoutRef.current?.();
+        }
+        return;
+      }
+
+      if (key === 'right' || key === 'longRight') {
+        if (!showControls) {
+          performRemoteSeek(Math.max(1, seekIntervalSec || 10));
+        } else {
+          hudResetTimeoutRef.current?.();
+        }
+        return;
+      }
+
+      if (key === 'up' || key === 'down') {
+        if (!showControls) {
+          setShowControls(true);
+        } else {
+          hudResetTimeoutRef.current?.();
+        }
+      }
+    },
+    !streamLoading && localDecision !== 'pending',
+    true,
+  );
 
   const [showTimeRemaining, setShowTimeRemaining] = useState<boolean>(() =>
     settingsStorage.isShowTimeRemaining(),
@@ -3315,10 +3554,41 @@ const Player = ({route}: Props): React.JSX.Element => {
     };
   }, [isFullScreen]);
 
+  const exitPlaybackCleanly = useCallback(() => {
+    if (remoteDeltaTimerRef.current) {
+      clearTimeout(remoteDeltaTimerRef.current);
+      remoteDeltaTimerRef.current = null;
+    }
+    if (remoteSeekDebounceRef.current) {
+      clearTimeout(remoteSeekDebounceRef.current);
+      remoteSeekDebounceRef.current = null;
+    }
+    setIsPaused(true);
+    try {
+      playerRef.current?.pause?.();
+    } catch {}
+    flushProgress();
+    exitFullScreen();
+    navigation.goBack();
+  }, [exitFullScreen, flushProgress, navigation]);
+
   useEffect(() => {
     const subscription = BackHandler.addEventListener(
       'hardwareBackPress',
       () => {
+        if (mpvDrawerOpen) {
+          setMpvDrawerOpen(false);
+          return true;
+        }
+        if (editingControls) {
+          setEditingControls(false);
+          setShowControls(true);
+          return true;
+        }
+        if (showMoreControls) {
+          setShowMoreControls(false);
+          return true;
+        }
         if (isTV && scrubPosition !== null) {
           cancelScrub();
           return true;
@@ -3332,11 +3602,10 @@ const Player = ({route}: Props): React.JSX.Element => {
           return true;
         }
         if (isTV && showControls) {
-          hideTVControls();
+          setShowControls(false);
           return true;
         }
-        exitFullScreen();
-        navigation.goBack();
+        exitPlaybackCleanly();
         return true;
       },
     );
@@ -3346,11 +3615,14 @@ const Player = ({route}: Props): React.JSX.Element => {
     };
   }, [
     cancelScrub,
-    hideTVControls,
-    navigation,
+    editingControls,
+    exitPlaybackCleanly,
+    mpvDrawerOpen,
     scrubPosition,
+    setShowControls,
     showControls,
     showEpisodeSidebar,
+    showMoreControls,
     showSettings,
   ]);
 
@@ -3666,7 +3938,6 @@ const Player = ({route}: Props): React.JSX.Element => {
   );
 
   const mpvComputedResizeMode = useMemo(() => {
-    if (isTV) return resizeMode;
     switch (mpvAspectMode) {
       case 'fill':
         return ResizeMode.COVER;
@@ -3677,10 +3948,10 @@ const Player = ({route}: Props): React.JSX.Element => {
       default:
         return ResizeMode.CONTAIN;
     }
-  }, [isTV, resizeMode, mpvAspectMode]);
+  }, [mpvAspectMode]);
 
   const mpvComputedVideoStyle = useMemo(() => {
-    if (isTV || (mpvAspectMode !== '16:9' && mpvAspectMode !== '4:3')) {
+    if (mpvAspectMode !== '16:9' && mpvAspectMode !== '4:3') {
       return undefined;
     }
     const ratio = mpvAspectMode === '16:9' ? 16 / 9 : 4 / 3;
@@ -3707,7 +3978,7 @@ const Player = ({route}: Props): React.JSX.Element => {
       height: boxH,
       bottom: undefined,
     };
-  }, [isTV, mpvAspectMode, playerWidth, playerHeight]);
+  }, [mpvAspectMode, playerWidth, playerHeight]);
 
   // Memoized video player props
   const videoPlayerProps = useMemo(
@@ -3717,8 +3988,7 @@ const Player = ({route}: Props): React.JSX.Element => {
       disableSeekButtons: isPlayerLocked || hideSeekButtons,
       showControls,
       showOnStart: showControls,
-      // TV visibility and its idle timer are owned by usePlayerTVControls.
-      alwaysShowControls: isTV,
+      alwaysShowControls: false,
       source: {
         textTracks: externalSubs,
         uri:
@@ -3775,7 +4045,7 @@ const Player = ({route}: Props): React.JSX.Element => {
       toggleResizeModeOnFullscreen: false,
       onShowControls: handleShowControls,
       onHideControls: handleHideControls,
-      rewindTime: isTV ? settingsStorage.getSeekInterval() : seekIntervalSec,
+      rewindTime: seekIntervalSec,
       isFullscreen: true,
       disableFullscreen: true,
       disableVolume: true,
@@ -3785,7 +4055,7 @@ const Player = ({route}: Props): React.JSX.Element => {
       showNotificationControls: showMediaControls,
       // debug: {enable: true, thread: false},
       onError: handleVideoError,
-      resizeMode: isTV ? resizeMode : mpvComputedResizeMode,
+      resizeMode: mpvComputedResizeMode,
       selectedAudioTrack,
       onAudioTracks: handleAudioTracks,
       selectedTextTrack: effectiveSelectedTextTrack,
@@ -3795,9 +4065,8 @@ const Player = ({route}: Props): React.JSX.Element => {
       style: {flex: 1, zIndex: 100},
       controlAnimationTiming: 350,
       useAnimations: useSharedControlAnimations,
-      controlTimeoutDelay: isTV ? 10000 : hudTimeoutSec * 1000,
+      controlTimeoutDelay: hudTimeoutSec * 1000,
       hideAllControlls:
-        isTV ||
         isPlayerLocked ||
         mpvDrawerOpen ||
         showSettings ||
@@ -4248,9 +4517,8 @@ const Player = ({route}: Props): React.JSX.Element => {
   }, [playerIsPortrait, setShowControls]);
 
   const handleMpvBack = useCallback(() => {
-    flushProgress();
-    navigation.goBack();
-  }, [flushProgress, navigation]);
+    exitPlaybackCleanly();
+  }, [exitPlaybackCleanly]);
 
   const openMpvDrawerTab = useCallback(
     (tab: MpvDrawerTab = 'video') => {
@@ -4265,6 +4533,8 @@ const Player = ({route}: Props): React.JSX.Element => {
       subtitleSyncRef.current.paused =
         hud.paused || hud.buffering || hud.loading;
       subtitleSyncRef.current.rate = playbackRate;
+      hudResetTimeoutRef.current = hud.resetControlTimeout;
+      hudTogglePlayPauseRef.current = hud.togglePlayPause;
       const resolvedTitle =
         route.params?.primaryTitle && route.params.primaryTitle.length > 52
           ? route.params.primaryTitle.slice(0, 52) + '...'
@@ -4293,7 +4563,7 @@ const Player = ({route}: Props): React.JSX.Element => {
                 : undefined
           }
           decoderLabel={decoderMode === 'hardware' ? 'HW' : 'SW'}
-          paused={hud.paused}
+          paused={isTV ? isPaused : hud.paused}
           loading={hud.loading}
           buffering={hud.buffering}
           currentTime={hud.currentTime}
@@ -4322,7 +4592,14 @@ const Player = ({route}: Props): React.JSX.Element => {
           canPip={Platform.OS === 'android'}
           isFullscreenLandscape={!playerIsPortrait}
           onBack={handleMpvBack}
-          onTogglePlayPause={hud.togglePlayPause}
+          onTogglePlayPause={
+            isTV
+              ? () => {
+                  setIsPaused(prev => !prev);
+                  hud.resetControlTimeout();
+                }
+              : hud.togglePlayPause
+          }
           onRewind={() => hud.rewind(seekIntervalSec)}
           onForward={() => hud.forward(seekIntervalSec)}
           onPreviousEpisode={handlePreviousEpisode}
@@ -4349,6 +4626,7 @@ const Player = ({route}: Props): React.JSX.Element => {
       );
     },
     [
+      isPaused,
       route.params?.primaryTitle,
       mpvDrawerOpen,
       showSettings,
@@ -4682,7 +4960,7 @@ const Player = ({route}: Props): React.JSX.Element => {
       ) : processedStreamUrl ? (
         <VideoPlayer
           {...videoPlayerProps}
-          videoStyle={!isTV ? mpvComputedVideoStyle : undefined}
+          videoStyle={mpvComputedVideoStyle}
           controlAppearance={controlStyle}
           subtitleStyle={playbackSubtitleStyle}
           nativeVideoViewRef={nativeVideoViewRef}
@@ -4702,7 +4980,7 @@ const Player = ({route}: Props): React.JSX.Element => {
           enablePinchToZoom={pinchToZoomEnabled}
           onPinchZoomSnap={handlePinchZoomSnap}
           hudTheme={hudTheme}
-          renderMobileHud={!isTV ? renderMpvMobileHud : undefined}
+          renderMobileHud={renderMpvMobileHud}
         />
       ) : (
         <View className="flex-1 justify-center items-center">
@@ -4748,6 +5026,7 @@ const Player = ({route}: Props): React.JSX.Element => {
         !isCasting &&
         !streamLoading &&
         !isPlayerLocked &&
+        !mpvDrawerOpen &&
         !showSettings &&
         !showEpisodeSidebar &&
         !autoNextVisible &&
@@ -4755,11 +5034,11 @@ const Player = ({route}: Props): React.JSX.Element => {
           <Pressable
             ref={videoSurfaceTVRef}
             accessibilityRole="button"
-            accessibilityLabel="Video. Select to show controls. Left and right skip ten seconds."
+            accessibilityLabel="Video. Center toggles play or pause. Left and right skip ten seconds. Up or down opens HUD."
             hasTVPreferredFocus
             focusable
             isTVSelectable
-            onPress={showTVControls}
+            onPress={handleVideoSurfaceSelect}
             style={{
               position: 'absolute',
               top: 0,
@@ -4771,217 +5050,64 @@ const Player = ({route}: Props): React.JSX.Element => {
           />
         )}
 
-      {isTV &&
-        !isCasting &&
-        !streamLoading &&
-        !isPlayerLocked &&
-        !showSettings &&
-        !showEpisodeSidebar &&
-        showControls && (
-          <>
-            <TVFocusPressable
-              ref={playPauseTVRef}
-              focusRadius={40 * controlStyle.scale}
-              focusWidth={3}
-              onLayout={() =>
-                setPlayPauseTVHandle(findNodeHandle(playPauseTVRef.current))
-              }
-              nextFocusLeft={playPauseTVHandle ?? undefined}
-              nextFocusRight={playPauseTVHandle ?? undefined}
-              nextFocusUp={topControlTVHandle ?? undefined}
-              nextFocusDown={timelineFocusHandle ?? undefined}
-              accessibilityRole="button"
-              accessibilityLabel={isPaused ? 'Play video' : 'Pause video'}
-              hasTVPreferredFocus
-              {...getTVFocusProps('play_pause')}
-              onPress={() => setIsPaused(previous => !previous)}
-              style={{
-                position: 'absolute',
-                alignSelf: 'center',
-                top: '40%',
-                width: 72 * controlStyle.scale,
-                height: 72 * controlStyle.scale,
-                alignItems: 'center',
-                justifyContent: 'center',
-                borderRadius: 40 * controlStyle.scale,
-                borderWidth: 1.5,
-                borderColor: ALTSTREAM_BORDERS.hairlineWhite,
-                backgroundColor: 'rgba(255, 255, 255, 0.88)',
-                zIndex: 65,
-              }}>
-              <MaterialIcons
-                name={isPaused ? 'play-arrow' : 'pause'}
-                size={44 * controlStyle.scale}
-                color={ALTSTREAM_COLORS.text.primary}
-              />
-            </TVFocusPressable>
-            <TVFocusPressable
-              ref={timelineRef}
-              focusWidth={2}
-              onLayout={() =>
-                setTimelineFocusHandle(findNodeHandle(timelineRef.current))
-              }
-              nextFocusLeft={timelineFocusHandle ?? undefined}
-              nextFocusRight={timelineFocusHandle ?? undefined}
-              nextFocusUp={playPauseTVHandle ?? undefined}
-              nextFocusDown={bottomControlTVHandle ?? undefined}
-              accessibilityRole="adjustable"
-              accessibilityLabel={playbackWindow.isLive ? (playbackWindow.canSeek ? "Live DVR timeline. Left and right preview, select seeks or returns to live." : "LIVE. Seeking unavailable.") : "Video timeline. Left and right preview, select seeks, back cancels."}
-              accessibilityValue={{
-                text: playbackWindow.isLive ? liveTimeLabel(scrubPosition ?? currentPlaybackTime, playbackWindow) : `${formatTVTimelineTime(scrubPosition ?? currentPlaybackTime)} of ${
-                  videoPositionRef.current.duration > 0
-                    ? (showTimeRemaining
-                        ? `-${formatTVTimelineTime(Math.max(0, videoPositionRef.current.duration - (scrubPosition ?? currentPlaybackTime)))} remaining`
-                        : `${formatTVTimelineTime(videoPositionRef.current.duration)} total`)
-                    : 'unknown duration'
-                }`,
-              }}
-              {...getTVFocusProps('timeline')}
-              onPress={handleTimelinePress}
-              style={{
-                position: 'absolute',
-                left: '10%',
-                right: '10%',
-                bottom: 62 * controlStyle.scale,
-                padding: 12,
-                borderRadius: 14,
-                borderWidth: 1,
-                borderColor: ALTSTREAM_BORDERS.hairlineWhite,
-                backgroundColor: 'rgba(255, 255, 255, 0.88)',
-                zIndex: 65,
-              }}>
-              <View
+      {/* Centered floating frosted glass timestamp delta / Play-Pause badge */}
+      {remoteDeltaBadge && !isCasting && !streamLoading && (
+        <View
+          pointerEvents="none"
+          style={{
+            position: 'absolute',
+            top: 0,
+            bottom: 0,
+            left: 0,
+            right: 0,
+            alignItems: 'center',
+            justifyContent: 'center',
+            zIndex: 95,
+          }}>
+          <View
+            style={{
+              flexDirection: 'row',
+              alignItems: 'center',
+              gap: 10,
+              paddingHorizontal: 20,
+              paddingVertical: 12,
+              borderRadius: 999,
+              backgroundColor: 'rgba(15, 23, 42, 0.82)',
+              borderWidth: 1.5,
+              borderColor: remoteDeltaBadge.accent,
+              ...ALTSTREAM_SHADOWS.sky,
+            }}>
+            <MaterialIcons
+              name={remoteDeltaBadge.icon}
+              size={24}
+              color={remoteDeltaBadge.accent}
+            />
+            <View>
+              <Text
                 style={{
-                  height: 5 * controlStyle.scale * controlStyle.seekbarScale,
-                  borderRadius: 3 * controlStyle.scale * controlStyle.seekbarScale,
-                  backgroundColor: 'rgba(15, 23, 42, 0.16)',
+                  color: '#FFFFFF',
+                  fontSize: 18,
+                  fontWeight: '800',
+                  letterSpacing: 0.4,
                 }}>
-                <View
-                  style={{
-                    width: `${
-                      videoPositionRef.current.duration > 0
-                        ? Math.min(
-                            100,
-                            Math.max(
-                              0,
-                              (100 * (scrubPosition ?? currentPlaybackTime)) /
-                                videoPositionRef.current.duration,
-                            ),
-                          )
-                        : 0
-                    }%`,
-                    height: 5 * controlStyle.scale * controlStyle.seekbarScale,
-                    borderRadius: 3 * controlStyle.scale * controlStyle.seekbarScale,
-                    backgroundColor: primary,
-                  }}
-                />
-              </View>
-              {!playbackWindow.isLive && (
-              <Text style={{color: ALTSTREAM_COLORS.text.primary, fontSize: 14 * controlStyle.scale, fontWeight: '600', marginTop: 6, textAlign: 'center'}}>
-                {playbackWindow.isLive ? liveTimeLabel(scrubPosition ?? currentPlaybackTime, playbackWindow) : formatTVTimelineTime(scrubPosition ?? currentPlaybackTime)} /{' '}
-                {playbackWindow.isLive ? (playbackWindow.canSeek ? 'Go Live' : 'LIVE') : videoPositionRef.current.duration > 0
-                  ? (showTimeRemaining
-                      ? `-${formatTVTimelineTime(Math.max(0, videoPositionRef.current.duration - (scrubPosition ?? currentPlaybackTime)))}`
-                      : formatTVTimelineTime(videoPositionRef.current.duration))
-                  : '--:--'}
-                {scrubPosition !== null
-                  ? '  •  Select to seek · Back to cancel'
-                  : ''}
+                {remoteDeltaBadge.label}
               </Text>
-              )}
-            </TVFocusPressable>
-          </>
-        )}
-
-      {/* Full-screen overlay to detect taps when locked (TV / legacy fallback only; mobile lock handled by MpvPlayerHud) */}
-      {isTV && !isCasting && isPlayerLocked && (
-        <TouchableOpacity
-          activeOpacity={1}
-          onPress={handleLockedScreenTap}
-          className="absolute top-0 left-0 right-0 bottom-0 z-40 bg-transparent"
-        />
-      )}
-
-      {/* Configurable toolbar controls (TV / legacy fallback only; mobile uses MpvPlayerHud). */}
-      {isTV && !isCasting && (
-        <LockAnimatedView
-          style={[isPlayerLocked ? lockButtonStyle : [controlsTopStyle, controlsOpacityStyle],
-            portraitPlayback && !isPlayerLocked && {top: portraitToolbarTop, right: 12},
-            (streamLoading || editingControls) && {display: 'none'}]}
-          className="absolute top-3 right-5 z-50"
-          pointerEvents={!streamLoading && !editingControls && (isPlayerLocked ? showUnlockButton : showControls) && !showSettings && !showEpisodeSidebar ? 'box-none' : 'none'}>
-          {isPlayerLocked && (
-            <BouncyPressable
-              onPress={togglePlayerLock}
-              accessibilityRole="button"
-              accessibilityLabel="Unlock player"
-              className="p-2 items-center justify-center rounded-full"
-              style={{
-                backgroundColor: 'rgba(255,255,255,0.88)',
-                borderWidth: 1,
-                borderColor: ALTSTREAM_BORDERS.hairlineWhite,
-              }}>
-              <MaterialCommunityIcons name="lock-outline" color={BOTTOM_CONTROL_ICON_COLOR} size={24 * controlStyle.scale} />
-            </BouncyPressable>
-          )}
-            <View style={{flexDirection: 'row', alignItems: 'center', display: isPlayerLocked ? 'none' : 'flex'}}>
-              {playbackWindow.isLive && (
-                <TVFocusPressable
-                  {...getTVFocusProps('live')}
-                  disabled={!playbackWindow.canSeek}
-                  accessibilityRole={playbackWindow.canSeek ? 'button' : 'text'}
-                  accessibilityLabel={playbackWindow.canSeek ? 'Live stream. Go Live' : 'Live stream'}
-                  onPress={() => {
-                    const window = playbackWindowRef.current;
-                    if (!window.canSeek) return;
-                    playerRef.current?.seek(window.liveEdge);
-                    setIsPaused(false);
-                    setShowControls(true);
-                  }}
-                  onLayout={event => setLiveBadgeWidth(event.nativeEvent.layout.width + 20 * controlStyle.scale)}
-                  style={{...topControlPillStyle(controlStyle.scale), paddingHorizontal: 16,
-                    marginRight: 20 * controlStyle.scale,
-                    flexDirection: 'row', alignItems: 'center', justifyContent: 'center',
-                    backgroundColor: `rgba(255,255,255,${controlStyle.backgroundOpacity > 0 ? controlStyle.backgroundOpacity : 0.88})`,
-                    borderWidth: 1, borderColor: ALTSTREAM_BORDERS.hairlineWhite}}>
-                  <View style={{width: 6 * controlStyle.scale, height: 6 * controlStyle.scale,
-                    borderRadius: 3 * controlStyle.scale, backgroundColor: '#ef4444', marginRight: 5 * controlStyle.scale}} />
-                  <Text allowFontScaling={false} style={{color: ALTSTREAM_COLORS.text.primary, fontSize: 12 * controlStyle.scale,
-                    lineHeight: 16 * controlStyle.scale, includeFontPadding: false, fontWeight: '700'}}>LIVE</Text>
-                </TVFocusPressable>
-              )}
-              <HdrBadge videoView={nativeVideoViewRef} source={String(videoPlayerProps.source?.uri || '')}
-                suspended={streamLoading || editingControls || isPlayerLocked} scale={controlStyle.scale} backgroundOpacity={controlStyle.backgroundOpacity}
-                onWidthChange={setHdrWidth} onInteract={() => setShowControls(true)} />
-            {toolbarControls.some(control => control.visible) ? (
-                <PlayerControlBar ids={fittedControlLayout.top} controls={toolbarControls} top
-                  nextFocusDown={playPauseTVHandle ?? undefined}
-                  onEntryHandle={setTopControlTVHandle}
-                  onEdit={openControlEditor} appearance={controlStyle} getTVFocusProps={getTVFocusProps} />
-            ) : (
-              <EditControlsButton {...getTVFocusProps('edit_controls')} accessibilityRole="button" accessibilityLabel="Edit player controls" onPress={openControlEditor}
-                style={{
-                  backgroundColor: 'rgba(255,255,255,0.88)',
-                  borderWidth: 1,
-                  borderColor: ALTSTREAM_BORDERS.hairlineWhite,
-                }}
-                className="p-2 items-center justify-center rounded-full">
-                <MaterialCommunityIcons name="tune" size={24 * controlStyle.scale} color={BOTTOM_CONTROL_ICON_COLOR} />
-              </EditControlsButton>
-            )}
+              {remoteDeltaBadge.sublabel ? (
+                <Text
+                  style={{
+                    color: 'rgba(255, 255, 255, 0.78)',
+                    fontSize: 12,
+                    fontWeight: '600',
+                    marginTop: 1,
+                  }}>
+                  {remoteDeltaBadge.sublabel}
+                </Text>
+              ) : null}
             </View>
-        </LockAnimatedView>
+          </View>
+        </View>
       )}
-      {isTV && !isCasting && !isPlayerLocked && !showSettings && !showEpisodeSidebar && !editingControls && (
-        <NativeAnimated.View pointerEvents={showControls ? 'auto' : 'none'}
-          onLayout={event => setBottomControlHeight(event.nativeEvent.layout.height)}
-          style={[controlsStyle, {left: portraitPlayback ? 8 : '10%', right: portraitPlayback ? 8 : '10%', bottom: 10}]} className="absolute">
-          <PlayerBottomControlBar left={fittedControlLayout.bottom} right={fittedControlLayout.bottomRight} controls={toolbarControls}
-            nextFocusUp={timelineFocusHandle ?? undefined}
-            onEntryHandle={setBottomControlTVHandle}
-            onEdit={openControlEditor} appearance={controlStyle} getTVFocusProps={getTVFocusProps} />
-        </NativeAnimated.View>
-      )}
+
       {showMoreControls && !editingControls && (
         <PlayerMoreMenu controls={moreControls} appearance={controlStyle} color={primary} onClose={() => {setShowMoreControls(false); setShowControls(true);}} />
       )}
@@ -4989,36 +5115,6 @@ const Player = ({route}: Props): React.JSX.Element => {
         <PlayerControlEditor layout={controlLayout} controls={editorControls} color={primary} hiddenControls={hiddenControls} appearance={controlStyle}
           onHaptic={handleControlHaptic}
           onClose={closeControlEditor} onSave={saveControlLayout} />
-      )}
-
-      {/* Floating Skip Button (TV only; mobile Skip Intro/Outro/Recap lives cleanly inside MpvPlayerHud dock) */}
-      {isTV && activeSkip && !isCasting && !streamLoading && !isPlayerLocked && (
-        <NativeAnimated.View
-          pointerEvents={showControls ? 'auto' : 'none'}
-          style={[
-            controlsOpacityStyle,
-            {
-              position: 'absolute',
-              bottom: actionBottom,
-              right: 28,
-              zIndex: 65,
-            },
-          ]}>
-          <SkipButton
-            label={
-              activeSkip.title
-                ? activeSkip.title.toLowerCase().startsWith('skip')
-                  ? activeSkip.title
-                  : `Skip ${activeSkip.title}`
-                : 'Skip Intro'
-            }
-            focusColor={colors.primary}
-            // The button fades out with the controls. On TV it must not
-            // stay focusable while invisible.
-            focusable={!isTV || showControls}
-            onPress={handleSkip}
-          />
-        </NativeAnimated.View>
       )}
 
       {customSubtitleOverlayActive && !streamLoading && (
@@ -5516,8 +5612,8 @@ const Player = ({route}: Props): React.JSX.Element => {
         </PlayerSettingsLayer>
       )}
 
-      {/* Slide-Over MPV Studio Customization Drawer (Mobile) */}
-      {!isTV && !isCasting && !streamLoading && !isPlayerLocked && (
+      {/* Slide-Over MPV Studio Customization Drawer */}
+      {!isCasting && !streamLoading && !isPlayerLocked && (
         <MpvCustomizationDrawer
           visible={mpvDrawerOpen}
           activeTab={mpvDrawerTab}
@@ -5894,81 +5990,6 @@ const Player = ({route}: Props): React.JSX.Element => {
         />
       ) : null}
     </PlayerViewport>
-  );
-};
-
-// The pill is styled on an inner View driven by plain state, so its shape
-// does not depend on a Pressable style function being applied.
-const SkipButton = ({
-  label,
-  focusColor,
-  focusable,
-  onPress,
-}: {
-  label: string;
-  focusColor: string;
-  focusable: boolean;
-  onPress: () => void;
-}) => {
-  const [focused, setFocused] = useState(false);
-  const pill = (
-    <View
-      style={{
-        flexDirection: 'row',
-        alignItems: 'center',
-        alignSelf: 'flex-start',
-        backgroundColor:
-          focused ? focusColor : ALTSTREAM_GLASS.surfaceElevated,
-        borderColor: focused ? focusColor : ALTSTREAM_BORDERS.hairlineWhite,
-        borderWidth: focused ? 2 : 1,
-        borderRadius: 24,
-        paddingVertical: 8,
-        paddingHorizontal: 16,
-        gap: 6,
-        ...ALTSTREAM_SHADOWS.soft,
-        transform: [{scale: isTV ? 1 : focused ? 1.06 : 1}],
-      }}>
-      <Text
-        numberOfLines={1}
-        style={{
-          color: focused ? '#FFFFFF' : ALTSTREAM_COLORS.text.primary,
-          fontWeight: '700',
-          fontSize: 13,
-          letterSpacing: 0.2,
-        }}>
-        {label}
-      </Text>
-      <Feather
-        name="chevrons-right"
-        size={18}
-        color={focused ? '#FFFFFF' : ALTSTREAM_COLORS.text.primary}
-      />
-    </View>
-  );
-
-  if (!isTV) {
-    return (
-      <BouncyPressable
-        hapticPreset="lightTap"
-        accessibilityRole="button"
-        accessibilityLabel={label}
-        onPress={onPress}>
-        {pill}
-      </BouncyPressable>
-    );
-  }
-
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={label}
-      focusable={focusable}
-      isTVSelectable={focusable}
-      onPress={onPress}
-      onFocus={() => setFocused(true)}
-      onBlur={() => setFocused(false)}>
-      {pill}
-    </Pressable>
   );
 };
 

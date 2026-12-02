@@ -8,6 +8,8 @@ import {
   StyleSheet,
   Text,
   View,
+  type StyleProp,
+  type ViewStyle,
 } from 'react-native';
 import Animated, {
   useAnimatedStyle,
@@ -24,6 +26,8 @@ import {
   type NormalizedSkipInterval,
 } from '../../lib/player/skipTimes';
 import type {MpvAspectMode, MpvHudTheme} from '../../lib/storage';
+import {isTV} from '../../lib/tv';
+import {TVFocusable, TVFocusGuide} from '../tv';
 import {BouncyPressable} from '../ui/BouncyPressable';
 import {haptics} from '../ui/haptics';
 import {MpvScrubBar} from './MpvScrubBar';
@@ -324,15 +328,10 @@ export const MpvPlayerHud = ({
 
   const bufferAheadSec = Math.max(0, Math.round(cachedDuration - currentTime));
   const horizontalPad = Math.max(16, insets.left + 8, insets.right + 8);
+  const tvCanFocus = visible && !isLocked;
 
-  return (
-    <Animated.View
-      pointerEvents={visible ? 'box-none' : 'none'}
-      style={[
-        StyleSheet.absoluteFill,
-        {zIndex: 80, justifyContent: 'space-between'},
-        hudOpacityStyle,
-      ]}>
+  const hudBody = (
+    <>
       {/* Top & bottom vertical edge gradient scrims (visible with HUD, pointerEvents none) */}
       <LinearGradient
         pointerEvents="none"
@@ -386,7 +385,11 @@ export const MpvPlayerHud = ({
               alignItems: 'center',
               gap: 8,
             }}>
-            <BouncyPressable
+            <HudPressable
+              disabled={isTV && !tvCanFocus}
+              onFocus={resetControlTimeout}
+              borderRadius={20}
+              accessibilityLabel="Back"
               onPress={() => {
                 haptics.lightTap();
                 onBack();
@@ -411,7 +414,7 @@ export const MpvPlayerHud = ({
                 size={21}
                 color={tokens.textPrimary}
               />
-            </BouncyPressable>
+            </HudPressable>
 
             <View
               style={{
@@ -522,40 +525,47 @@ export const MpvPlayerHud = ({
             )}
 
             {/* Orientation Rotate Pill */}
-            <BouncyPressable
-              onPress={() => {
-                resetControlTimeout();
-                onToggleOrientation();
-              }}
-              style={{
-                width: 38,
-                height: 38,
-                borderRadius: 19,
-                alignItems: 'center',
-                justifyContent: 'center',
-                overflow: 'hidden',
-                backgroundColor: tokens.surfaceBg,
-                borderWidth: 1,
-                borderColor: tokens.border,
-              }}>
-              <LinearGradient
-                colors={tokens.sheenColors}
-                style={StyleSheet.absoluteFill}
-              />
-              <MaterialCommunityIcons
-                name={
-                  isFullscreenLandscape
-                    ? 'phone-rotate-portrait'
-                    : 'phone-rotate-landscape'
-                }
-                size={18}
-                color={tokens.textPrimary}
-              />
-            </BouncyPressable>
+            {!isTV && (
+              <HudPressable
+                onPress={() => {
+                  resetControlTimeout();
+                  onToggleOrientation();
+                }}
+                accessibilityLabel="Toggle orientation"
+                style={{
+                  width: 38,
+                  height: 38,
+                  borderRadius: 19,
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  overflow: 'hidden',
+                  backgroundColor: tokens.surfaceBg,
+                  borderWidth: 1,
+                  borderColor: tokens.border,
+                }}>
+                <LinearGradient
+                  colors={tokens.sheenColors}
+                  style={StyleSheet.absoluteFill}
+                />
+                <MaterialCommunityIcons
+                  name={
+                    isFullscreenLandscape
+                      ? 'phone-rotate-portrait'
+                      : 'phone-rotate-landscape'
+                  }
+                  size={18}
+                  color={tokens.textPrimary}
+                />
+              </HudPressable>
+            )}
 
             {/* PiP Button */}
             {canPip && Platform.OS === 'android' && (
-              <BouncyPressable
+              <HudPressable
+                disabled={isTV && !tvCanFocus}
+                onFocus={resetControlTimeout}
+                borderRadius={19}
+                accessibilityLabel="Picture in Picture"
                 onPress={() => {
                   resetControlTimeout();
                   onEnterPip();
@@ -580,12 +590,16 @@ export const MpvPlayerHud = ({
                   size={18}
                   color={tokens.iconCyan}
                 />
-              </BouncyPressable>
+              </HudPressable>
             )}
 
             {/* Cast Button */}
             {canCast && (
-              <BouncyPressable
+              <HudPressable
+                disabled={isTV && !tvCanFocus}
+                onFocus={resetControlTimeout}
+                borderRadius={19}
+                accessibilityLabel="Cast"
                 onPress={() => {
                   resetControlTimeout();
                   onOpenCast();
@@ -606,39 +620,46 @@ export const MpvPlayerHud = ({
                   style={StyleSheet.absoluteFill}
                 />
                 <Ionicons name="tv-outline" size={18} color={tokens.iconSky} />
-              </BouncyPressable>
+              </HudPressable>
             )}
 
             {/* Screen Lock Pill */}
-            <BouncyPressable
-              onPress={() => {
-                haptics.bouncySuccess();
-                onToggleLock();
-              }}
-              style={{
-                width: 38,
-                height: 38,
-                borderRadius: 19,
-                alignItems: 'center',
-                justifyContent: 'center',
-                overflow: 'hidden',
-                backgroundColor: tokens.surfaceBg,
-                borderWidth: 1,
-                borderColor: tokens.border,
-              }}>
-              <LinearGradient
-                colors={tokens.sheenColors}
-                style={StyleSheet.absoluteFill}
-              />
-              <Ionicons
-                name="lock-closed-outline"
-                size={17}
-                color={tokens.iconAmber}
-              />
-            </BouncyPressable>
+            {!isTV && (
+              <HudPressable
+                onPress={() => {
+                  haptics.bouncySuccess();
+                  onToggleLock();
+                }}
+                accessibilityLabel="Lock screen"
+                style={{
+                  width: 38,
+                  height: 38,
+                  borderRadius: 19,
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  overflow: 'hidden',
+                  backgroundColor: tokens.surfaceBg,
+                  borderWidth: 1,
+                  borderColor: tokens.border,
+                }}>
+                <LinearGradient
+                  colors={tokens.sheenColors}
+                  style={StyleSheet.absoluteFill}
+                />
+                <Ionicons
+                  name="lock-closed-outline"
+                  size={17}
+                  color={tokens.iconAmber}
+                />
+              </HudPressable>
+            )}
 
             {/* Quick Settings Gear */}
-            <BouncyPressable
+            <HudPressable
+              disabled={isTV && !tvCanFocus}
+              onFocus={resetControlTimeout}
+              borderRadius={19}
+              accessibilityLabel="Open Player Studio"
               onPress={() => {
                 resetControlTimeout();
                 onOpenDrawer('video');
@@ -663,7 +684,7 @@ export const MpvPlayerHud = ({
                 size={18}
                 color={tokens.iconSky}
               />
-            </BouncyPressable>
+            </HudPressable>
           </View>
         </View>
 
@@ -724,7 +745,11 @@ export const MpvPlayerHud = ({
           paddingHorizontal: horizontalPad,
         }}>
         {hasPreviousEpisode && (
-          <BouncyPressable
+          <HudPressable
+            disabled={isTV && !tvCanFocus}
+            onFocus={resetControlTimeout}
+            borderRadius={22}
+            accessibilityLabel="Previous Episode"
             onPress={() => {
               resetControlTimeout();
               onPreviousEpisode();
@@ -749,10 +774,14 @@ export const MpvPlayerHud = ({
               size={20}
               color={tokens.textPrimary}
             />
-          </BouncyPressable>
+          </HudPressable>
         )}
 
-        <BouncyPressable
+        <HudPressable
+          disabled={isTV && !tvCanFocus}
+          onFocus={resetControlTimeout}
+          borderRadius={24}
+          accessibilityLabel={`Rewind ${seekIntervalSec} seconds`}
           onPress={() => {
             resetControlTimeout();
             onRewind();
@@ -786,11 +815,16 @@ export const MpvPlayerHud = ({
             }}>
             -{seekIntervalSec}s
           </Text>
-        </BouncyPressable>
+        </HudPressable>
 
         {/* Center Play / Pause / Buffering Glass Circle */}
-        <BouncyPressable
+        <HudPressable
+          disabled={isTV && !tvCanFocus}
+          onFocus={resetControlTimeout}
+          hasTVPreferredFocus={isTV && tvCanFocus}
+          borderRadius={36}
           pressScale={0.9}
+          accessibilityLabel={paused ? 'Play' : 'Pause'}
           onPress={() => {
             resetControlTimeout();
             onTogglePlayPause();
@@ -829,9 +863,13 @@ export const MpvPlayerHud = ({
               style={{marginLeft: paused ? 3 : 0}}
             />
           )}
-        </BouncyPressable>
+        </HudPressable>
 
-        <BouncyPressable
+        <HudPressable
+          disabled={isTV && !tvCanFocus}
+          onFocus={resetControlTimeout}
+          borderRadius={24}
+          accessibilityLabel={`Forward ${seekIntervalSec} seconds`}
           onPress={() => {
             resetControlTimeout();
             onForward();
@@ -861,10 +899,14 @@ export const MpvPlayerHud = ({
             +{seekIntervalSec}s
           </Text>
           <Ionicons name="play-forward" size={18} color={tokens.iconSky} />
-        </BouncyPressable>
+        </HudPressable>
 
         {hasNextEpisode && (
-          <BouncyPressable
+          <HudPressable
+            disabled={isTV && !tvCanFocus}
+            onFocus={resetControlTimeout}
+            borderRadius={22}
+            accessibilityLabel="Next Episode"
             onPress={() => {
               resetControlTimeout();
               onNextEpisode();
@@ -889,7 +931,7 @@ export const MpvPlayerHud = ({
               size={20}
               color={tokens.textPrimary}
             />
-          </BouncyPressable>
+          </HudPressable>
         )}
       </View>
 
@@ -966,7 +1008,11 @@ export const MpvPlayerHud = ({
               }}>
               {/* Skip Intro Pill */}
               {!isLive && canSeek && (
-                <BouncyPressable
+                <HudPressable
+                  disabled={isTV && !tvCanFocus}
+                  onFocus={resetControlTimeout}
+                  borderRadius={999}
+                  accessibilityLabel={skipButtonLabel}
                   onPress={handleSkipIntroPress}
                   style={{
                     flexDirection: 'row',
@@ -994,11 +1040,13 @@ export const MpvPlayerHud = ({
                     }}>
                     {skipButtonLabel}
                   </Text>
-                </BouncyPressable>
+                </HudPressable>
               )}
 
               {/* Speed Pill */}
               <QuickActionPill
+                disabled={isTV && !tvCanFocus}
+                onFocus={resetControlTimeout}
                 icon="speedometer-outline"
                 label={`${Number(playbackRate.toFixed(2))}×`}
                 accent={tokens.iconEmerald}
@@ -1011,6 +1059,8 @@ export const MpvPlayerHud = ({
 
               {/* Audio Tracks Pill */}
               <QuickActionPill
+                disabled={isTV && !tvCanFocus}
+                onFocus={resetControlTimeout}
                 icon="volume-high-outline"
                 label="Audio"
                 accent={tokens.iconCoral}
@@ -1023,6 +1073,8 @@ export const MpvPlayerHud = ({
 
               {/* Subtitles Pill */}
               <QuickActionPill
+                disabled={isTV && !tvCanFocus}
+                onFocus={resetControlTimeout}
                 icon="chatbox-ellipses-outline"
                 label="Subtitles"
                 accent={tokens.iconAmber}
@@ -1035,6 +1087,8 @@ export const MpvPlayerHud = ({
 
               {/* Aspect / Zoom Pill */}
               <QuickActionPill
+                disabled={isTV && !tvCanFocus}
+                onFocus={resetControlTimeout}
                 icon="expand-outline"
                 label={getAspectLabel(aspectMode)}
                 accent={tokens.iconSky}
@@ -1052,6 +1106,8 @@ export const MpvPlayerHud = ({
               {/* Quality / Source Switcher Pill */}
               {hasMultipleSources && (
                 <QuickActionPill
+                  disabled={isTV && !tvCanFocus}
+                  onFocus={resetControlTimeout}
                   icon="layers-outline"
                   label="Source"
                   accent={tokens.iconCyan}
@@ -1066,6 +1122,8 @@ export const MpvPlayerHud = ({
               {/* Episodes Pill */}
               {hasEpisodesList && (
                 <QuickActionPill
+                  disabled={isTV && !tvCanFocus}
+                  onFocus={resetControlTimeout}
                   icon="list-outline"
                   label="Episodes"
                   accent={tokens.iconSky}
@@ -1088,6 +1146,8 @@ export const MpvPlayerHud = ({
               }}>
               {hasPreviousEpisode && (
                 <QuickActionPill
+                  disabled={isTV && !tvCanFocus}
+                  onFocus={resetControlTimeout}
                   icon="play-skip-back"
                   label="Prev Ep"
                   accent={tokens.iconSky}
@@ -1100,6 +1160,8 @@ export const MpvPlayerHud = ({
               )}
               {hasNextEpisode && (
                 <QuickActionPill
+                  disabled={isTV && !tvCanFocus}
+                  onFocus={resetControlTimeout}
                   icon="play-skip-forward"
                   label="Next Ep"
                   accent={tokens.iconEmerald}
@@ -1138,7 +1200,87 @@ export const MpvPlayerHud = ({
           </View>
         </View>
       </Animated.View>
+    </>
+  );
+
+  return (
+    <Animated.View
+      pointerEvents={visible ? 'box-none' : 'none'}
+      style={[
+        StyleSheet.absoluteFill,
+        {zIndex: 80, justifyContent: 'space-between'},
+        hudOpacityStyle,
+      ]}>
+      {isTV ? (
+        <TVFocusGuide
+          autoFocus={tvCanFocus}
+          trapFocusUp={tvCanFocus}
+          trapFocusDown={tvCanFocus}
+          trapFocusLeft={tvCanFocus}
+          trapFocusRight={tvCanFocus}
+          style={{flex: 1, justifyContent: 'space-between'}}>
+          {hudBody}
+        </TVFocusGuide>
+      ) : (
+        hudBody
+      )}
     </Animated.View>
+  );
+};
+
+interface HudPressableProps {
+  children: React.ReactNode;
+  onPress: () => void;
+  onLongPress?: () => void;
+  onFocus?: () => void;
+  disabled?: boolean;
+  borderRadius?: number;
+  hasTVPreferredFocus?: boolean;
+  pressScale?: number;
+  accessibilityLabel?: string;
+  style?: StyleProp<ViewStyle>;
+}
+
+const HudPressable = ({
+  children,
+  onPress,
+  onLongPress,
+  onFocus,
+  disabled,
+  borderRadius = 999,
+  hasTVPreferredFocus = false,
+  pressScale,
+  accessibilityLabel,
+  style,
+}: HudPressableProps) => {
+  if (isTV) {
+    return (
+      <TVFocusable
+        registerScreenFocus={false}
+        onPress={onPress}
+        onLongPress={onLongPress}
+        onFocus={onFocus}
+        disabled={disabled}
+        borderRadius={borderRadius}
+        hasTVPreferredFocus={hasTVPreferredFocus}
+        accessibilityRole="button"
+        accessibilityLabel={accessibilityLabel}
+        style={style}>
+        {children}
+      </TVFocusable>
+    );
+  }
+  return (
+    <BouncyPressable
+      onPress={onPress}
+      onLongPress={onLongPress}
+      disabled={disabled}
+      pressScale={pressScale}
+      accessibilityRole="button"
+      accessibilityLabel={accessibilityLabel}
+      style={style}>
+      {children}
+    </BouncyPressable>
   );
 };
 
@@ -1149,6 +1291,8 @@ interface QuickActionPillProps {
   tokens: ReturnType<typeof getMpvGlassTokens>;
   onPress: () => void;
   onLongPress?: () => void;
+  onFocus?: () => void;
+  disabled?: boolean;
 }
 
 const QuickActionPill = ({
@@ -1158,8 +1302,14 @@ const QuickActionPill = ({
   tokens,
   onPress,
   onLongPress,
+  onFocus,
+  disabled,
 }: QuickActionPillProps) => (
-  <BouncyPressable
+  <HudPressable
+    disabled={disabled}
+    onFocus={onFocus}
+    borderRadius={999}
+    accessibilityLabel={label}
     onPress={onPress}
     onLongPress={onLongPress}
     style={{
@@ -1182,5 +1332,5 @@ const QuickActionPill = ({
       }}>
       {label}
     </Text>
-  </BouncyPressable>
+  </HudPressable>
 );

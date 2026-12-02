@@ -1,5 +1,9 @@
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
-import {useNavigation, type CompositeNavigationProp} from '@react-navigation/native';
+import {
+  useFocusEffect,
+  useNavigation,
+  type CompositeNavigationProp,
+} from '@react-navigation/native';
 import type {
   NativeStackNavigationProp,
   NativeStackScreenProps,
@@ -8,6 +12,7 @@ import {StatusBar} from 'expo-status-bar';
 import React, {useCallback, useEffect, useMemo, useRef, useState} from 'react';
 import {
   ActivityIndicator,
+  findNodeHandle,
   Image,
   Linking,
   ScrollView,
@@ -20,7 +25,7 @@ import type {HomeStackParamList, RootStackParamList} from '../../App';
 import {sanitizeRating} from '../../components/MediaPosterCard';
 import AvailableSourcesSheet from '../../components/discovery/AvailableSourcesSheet';
 import {useFloatingTabBarInset} from '../../components/navigation/FloatingTabBarInsetContext';
-import {TVFocusable} from '../../components/tv';
+import {TVFocusable, TVFocusGuide} from '../../components/tv';
 import {
   ALTSTREAM_BORDERS,
   ALTSTREAM_COLORS,
@@ -49,6 +54,7 @@ import {useVisibleInstalledProviders} from '../../lib/hooks/useVisibleProviders'
 import {isTV} from '../../lib/tv';
 import {useTVFocusBorderColor} from '../../lib/tv/useTVFocusBorderColor';
 import useDiscoveryStore from '../../lib/zustand/discoveryStore';
+import useTVNavigationStore from '../../lib/zustand/tvNavigationStore';
 import useWatchListStore from '../../lib/zustand/watchListStore';
 
 type Props = NativeStackScreenProps<HomeStackParamList, 'DiscoveryDetails'>;
@@ -111,7 +117,33 @@ const DiscoveryDetails = ({route, navigation}: Props) => {
     message: string;
   } | null>(null);
   const instantPlayAbortRef = useRef<AbortController | null>(null);
+  const primaryActionRef = useRef<View>(null);
+  const seasonScrollRef = useRef<ScrollView>(null);
+  const castScrollRef = useRef<ScrollView>(null);
+  const similarScrollRef = useRef<ScrollView>(null);
   const [synopsisExpanded, setSynopsisExpanded] = useState(false);
+
+  const registerPrimaryFocus = useCallback(() => {
+    if (!isTV) return;
+    const handle = findNodeHandle(primaryActionRef.current);
+    if (handle) {
+      useTVNavigationStore.getState().setActiveScreenFocusHandle(handle);
+    }
+  }, []);
+
+  useFocusEffect(
+    useCallback(() => {
+      if (!isTV) return;
+      registerPrimaryFocus();
+      return () => {
+        const handle = findNodeHandle(primaryActionRef.current);
+        const store = useTVNavigationStore.getState();
+        if (handle && store.activeScreenFocusHandle === handle) {
+          store.setActiveScreenFocusHandle(null);
+        }
+      };
+    }, [registerPrimaryFocus]),
+  );
   const [selectedSeason, setSelectedSeason] = useState<number | null>(null);
   const [seasonEpisodesMap, setSeasonEpisodesMap] = useState<
     Record<number, DiscoveryEpisode[]>
@@ -404,7 +436,11 @@ const DiscoveryDetails = ({route, navigation}: Props) => {
   const hasLongSynopsis = Boolean(item.overview && item.overview.length > 190);
 
   return (
-    <View style={{flex: 1, backgroundColor: ALTSTREAM_COLORS.canvas.alabaster}}>
+    <TVFocusGuide
+      autoFocus={true}
+      trapFocusRight={true}
+      trapFocusDown={true}
+      style={{flex: 1, backgroundColor: ALTSTREAM_COLORS.canvas.alabaster}}>
       <StatusBar style="dark" />
       <AmbientCanvas
         washColors={ambientTint.washColors}
@@ -497,59 +533,120 @@ const DiscoveryDetails = ({route, navigation}: Props) => {
             )}
 
             <View style={{flexDirection: 'row', alignItems: 'center', gap: 8}}>
-              <BouncyPressable
-                onPress={handleToggleWatchlist}
-                hapticPreset="softSelect"
-                accessibilityRole="button"
-                accessibilityLabel={inWatchlist ? 'Remove from Watchlist' : 'Add to Watchlist'}
-                style={{
-                  width: 42,
-                  height: 42,
-                  borderRadius: 21,
-                  backgroundColor: inWatchlist
-                    ? ALTSTREAM_COLORS.accents.emeraldSoft
-                    : ALTSTREAM_GLASS.surfaceElevated,
-                  borderWidth: 1,
-                  borderColor: inWatchlist
-                    ? ALTSTREAM_COLORS.accents.emerald
-                    : ALTSTREAM_BORDERS.innerWhite,
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  ...ALTSTREAM_SHADOWS.soft,
-                }}>
-                <MaterialCommunityIcons
-                  name={inWatchlist ? 'bookmark-check' : 'bookmark-plus-outline'}
-                  size={20}
-                  color={
-                    inWatchlist
-                      ? ALTSTREAM_COLORS.accents.emeraldDeep
-                      : ALTSTREAM_COLORS.text.primary
-                  }
-                />
-              </BouncyPressable>
+              {isTV ? (
+                <>
+                  <TVFocusable
+                    registerScreenFocus={false}
+                    onPress={handleToggleWatchlist}
+                    focusBorderColor={focusBorderColor}
+                    borderRadius={21}
+                    accessibilityRole="button"
+                    accessibilityLabel={inWatchlist ? 'Remove from Watchlist' : 'Add to Watchlist'}
+                    style={{
+                      width: 42,
+                      height: 42,
+                      borderRadius: 21,
+                      backgroundColor: inWatchlist
+                        ? ALTSTREAM_COLORS.accents.emeraldSoft
+                        : ALTSTREAM_GLASS.surfaceElevated,
+                      borderWidth: 1,
+                      borderColor: inWatchlist
+                        ? ALTSTREAM_COLORS.accents.emerald
+                        : ALTSTREAM_BORDERS.innerWhite,
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                    }}>
+                    <MaterialCommunityIcons
+                      name={inWatchlist ? 'bookmark-check' : 'bookmark-plus-outline'}
+                      size={20}
+                      color={
+                        inWatchlist
+                          ? ALTSTREAM_COLORS.accents.emeraldDeep
+                          : ALTSTREAM_COLORS.text.primary
+                      }
+                    />
+                  </TVFocusable>
+                  <TVFocusable
+                    registerScreenFocus={false}
+                    onPress={handleShare}
+                    focusBorderColor={focusBorderColor}
+                    borderRadius={21}
+                    accessibilityRole="button"
+                    accessibilityLabel="Share title"
+                    style={{
+                      width: 42,
+                      height: 42,
+                      borderRadius: 21,
+                      backgroundColor: ALTSTREAM_GLASS.surfaceElevated,
+                      borderWidth: 1,
+                      borderColor: ALTSTREAM_BORDERS.innerWhite,
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                    }}>
+                    <MaterialCommunityIcons
+                      name="share-variant-outline"
+                      size={19}
+                      color={ALTSTREAM_COLORS.accents.skyDeep}
+                    />
+                  </TVFocusable>
+                </>
+              ) : (
+                <>
+                  <BouncyPressable
+                    onPress={handleToggleWatchlist}
+                    hapticPreset="softSelect"
+                    accessibilityRole="button"
+                    accessibilityLabel={inWatchlist ? 'Remove from Watchlist' : 'Add to Watchlist'}
+                    style={{
+                      width: 42,
+                      height: 42,
+                      borderRadius: 21,
+                      backgroundColor: inWatchlist
+                        ? ALTSTREAM_COLORS.accents.emeraldSoft
+                        : ALTSTREAM_GLASS.surfaceElevated,
+                      borderWidth: 1,
+                      borderColor: inWatchlist
+                        ? ALTSTREAM_COLORS.accents.emerald
+                        : ALTSTREAM_BORDERS.innerWhite,
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      ...ALTSTREAM_SHADOWS.soft,
+                    }}>
+                    <MaterialCommunityIcons
+                      name={inWatchlist ? 'bookmark-check' : 'bookmark-plus-outline'}
+                      size={20}
+                      color={
+                        inWatchlist
+                          ? ALTSTREAM_COLORS.accents.emeraldDeep
+                          : ALTSTREAM_COLORS.text.primary
+                      }
+                    />
+                  </BouncyPressable>
 
-              <BouncyPressable
-                onPress={handleShare}
-                hapticPreset="lightTap"
-                accessibilityRole="button"
-                accessibilityLabel="Share title"
-                style={{
-                  width: 42,
-                  height: 42,
-                  borderRadius: 21,
-                  backgroundColor: ALTSTREAM_GLASS.surfaceElevated,
-                  borderWidth: 1,
-                  borderColor: ALTSTREAM_BORDERS.innerWhite,
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  ...ALTSTREAM_SHADOWS.soft,
-                }}>
-                <MaterialCommunityIcons
-                  name="share-variant-outline"
-                  size={19}
-                  color={ALTSTREAM_COLORS.accents.skyDeep}
-                />
-              </BouncyPressable>
+                  <BouncyPressable
+                    onPress={handleShare}
+                    hapticPreset="lightTap"
+                    accessibilityRole="button"
+                    accessibilityLabel="Share title"
+                    style={{
+                      width: 42,
+                      height: 42,
+                      borderRadius: 21,
+                      backgroundColor: ALTSTREAM_GLASS.surfaceElevated,
+                      borderWidth: 1,
+                      borderColor: ALTSTREAM_BORDERS.innerWhite,
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      ...ALTSTREAM_SHADOWS.soft,
+                    }}>
+                    <MaterialCommunityIcons
+                      name="share-variant-outline"
+                      size={19}
+                      color={ALTSTREAM_COLORS.accents.skyDeep}
+                    />
+                  </BouncyPressable>
+                </>
+              )}
             </View>
           </View>
         </View>
@@ -801,6 +898,10 @@ const DiscoveryDetails = ({route, navigation}: Props) => {
           <View style={{gap: 10}}>
             {isTV ? (
               <TVFocusable
+                ref={primaryActionRef}
+                onLayout={registerPrimaryFocus}
+                hasTVPreferredFocus={true}
+                registerScreenFocus={true}
                 accessibilityRole="button"
                 accessibilityLabel="Find Streams"
                 onPress={handleOpenStreamsForTitle}
@@ -875,8 +976,123 @@ const DiscoveryDetails = ({route, navigation}: Props) => {
 
             <View style={{flexDirection: 'row', gap: 10}}>
               {item.trailers && item.trailers.length > 0 ? (
+                isTV ? (
+                  <TVFocusable
+                    registerScreenFocus={false}
+                    onPress={handleOpenTrailer}
+                    focusBorderColor={focusBorderColor}
+                    borderRadius={999}
+                    accessibilityRole="button"
+                    accessibilityLabel="Watch Trailer"
+                    style={{
+                      flex: 1,
+                      flexDirection: 'row',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      gap: 7,
+                      paddingVertical: 11,
+                      paddingHorizontal: 14,
+                      borderRadius: 999,
+                      backgroundColor: ALTSTREAM_COLORS.accents.amberSoft,
+                      borderWidth: 1,
+                      borderColor: 'rgba(245, 158, 11, 0.4)',
+                    }}>
+                    <MaterialCommunityIcons
+                      name="youtube"
+                      size={19}
+                      color={ALTSTREAM_COLORS.accents.coral}
+                    />
+                    <AppText
+                      role="labelLarge"
+                      style={{
+                        color: ALTSTREAM_COLORS.accents.amberDeep,
+                        fontWeight: '800',
+                      }}>
+                      Trailer
+                    </AppText>
+                  </TVFocusable>
+                ) : (
+                  <BouncyPressable
+                    onPress={handleOpenTrailer}
+                    hapticPreset="softSelect"
+                    containerStyle={{flex: 1}}
+                    style={{
+                      flexDirection: 'row',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      gap: 7,
+                      paddingVertical: 11,
+                      paddingHorizontal: 14,
+                      borderRadius: 999,
+                      backgroundColor: ALTSTREAM_COLORS.accents.amberSoft,
+                      borderWidth: 1,
+                      borderColor: 'rgba(245, 158, 11, 0.4)',
+                    }}>
+                    <MaterialCommunityIcons
+                      name="youtube"
+                      size={19}
+                      color={ALTSTREAM_COLORS.accents.coral}
+                    />
+                    <AppText
+                      role="labelLarge"
+                      style={{
+                        color: ALTSTREAM_COLORS.accents.amberDeep,
+                        fontWeight: '800',
+                      }}>
+                      Trailer
+                    </AppText>
+                  </BouncyPressable>
+                )
+              ) : null}
+
+              {isTV ? (
+                <TVFocusable
+                  registerScreenFocus={false}
+                  onPress={handleToggleWatchlist}
+                  focusBorderColor={focusBorderColor}
+                  borderRadius={999}
+                  accessibilityRole="button"
+                  accessibilityLabel={inWatchlist ? 'Remove from Watchlist' : 'Add to Watchlist'}
+                  style={{
+                    flex: 1,
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    gap: 7,
+                    paddingVertical: 11,
+                    paddingHorizontal: 14,
+                    borderRadius: 999,
+                    backgroundColor: inWatchlist
+                      ? ALTSTREAM_COLORS.accents.emeraldSoft
+                      : ALTSTREAM_GLASS.surfaceElevated,
+                    borderWidth: 1,
+                    borderColor: inWatchlist
+                      ? ALTSTREAM_COLORS.accents.emerald
+                      : ALTSTREAM_BORDERS.subtleSlate,
+                  }}>
+                  <MaterialCommunityIcons
+                    name={inWatchlist ? 'check-circle' : 'plus-circle-outline'}
+                    size={18}
+                    color={
+                      inWatchlist
+                        ? ALTSTREAM_COLORS.accents.emeraldDeep
+                        : ALTSTREAM_COLORS.text.primary
+                    }
+                  />
+                  <AppText
+                    role="labelLarge"
+                    style={{
+                      color: inWatchlist
+                        ? ALTSTREAM_COLORS.accents.emeraldDeep
+                        : ALTSTREAM_COLORS.text.primary,
+                      fontWeight: '800',
+                    }}>
+                    {inWatchlist ? 'In Watchlist' : 'Watchlist'}
+                  </AppText>
+                </TVFocusable>
+              ) : (
                 <BouncyPressable
-                  onPress={handleOpenTrailer}
+                  onPress={handleToggleWatchlist}
                   hapticPreset="softSelect"
                   containerStyle={{flex: 1}}
                   style={{
@@ -887,66 +1103,35 @@ const DiscoveryDetails = ({route, navigation}: Props) => {
                     paddingVertical: 11,
                     paddingHorizontal: 14,
                     borderRadius: 999,
-                    backgroundColor: ALTSTREAM_COLORS.accents.amberSoft,
+                    backgroundColor: inWatchlist
+                      ? ALTSTREAM_COLORS.accents.emeraldSoft
+                      : ALTSTREAM_GLASS.surfaceElevated,
                     borderWidth: 1,
-                    borderColor: 'rgba(245, 158, 11, 0.4)',
+                    borderColor: inWatchlist
+                      ? ALTSTREAM_COLORS.accents.emerald
+                      : ALTSTREAM_BORDERS.subtleSlate,
                   }}>
                   <MaterialCommunityIcons
-                    name="youtube"
-                    size={19}
-                    color={ALTSTREAM_COLORS.accents.coral}
+                    name={inWatchlist ? 'check-circle' : 'plus-circle-outline'}
+                    size={18}
+                    color={
+                      inWatchlist
+                        ? ALTSTREAM_COLORS.accents.emeraldDeep
+                        : ALTSTREAM_COLORS.text.primary
+                    }
                   />
                   <AppText
                     role="labelLarge"
                     style={{
-                      color: ALTSTREAM_COLORS.accents.amberDeep,
+                      color: inWatchlist
+                        ? ALTSTREAM_COLORS.accents.emeraldDeep
+                        : ALTSTREAM_COLORS.text.primary,
                       fontWeight: '800',
                     }}>
-                    Trailer
+                    {inWatchlist ? 'In Watchlist' : 'Watchlist'}
                   </AppText>
                 </BouncyPressable>
-              ) : null}
-
-              <BouncyPressable
-                onPress={handleToggleWatchlist}
-                hapticPreset="softSelect"
-                containerStyle={{flex: 1}}
-                style={{
-                  flexDirection: 'row',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  gap: 7,
-                  paddingVertical: 11,
-                  paddingHorizontal: 14,
-                  borderRadius: 999,
-                  backgroundColor: inWatchlist
-                    ? ALTSTREAM_COLORS.accents.emeraldSoft
-                    : ALTSTREAM_GLASS.surfaceElevated,
-                  borderWidth: 1,
-                  borderColor: inWatchlist
-                    ? ALTSTREAM_COLORS.accents.emerald
-                    : ALTSTREAM_BORDERS.subtleSlate,
-                }}>
-                <MaterialCommunityIcons
-                  name={inWatchlist ? 'check-circle' : 'plus-circle-outline'}
-                  size={18}
-                  color={
-                    inWatchlist
-                      ? ALTSTREAM_COLORS.accents.emeraldDeep
-                      : ALTSTREAM_COLORS.text.primary
-                  }
-                />
-                <AppText
-                  role="labelLarge"
-                  style={{
-                    color: inWatchlist
-                      ? ALTSTREAM_COLORS.accents.emeraldDeep
-                      : ALTSTREAM_COLORS.text.primary,
-                    fontWeight: '800',
-                  }}>
-                  {inWatchlist ? 'In Watchlist' : 'Watchlist'}
-                </AppText>
-              </BouncyPressable>
+              )}
             </View>
 
             <AppText
@@ -1013,19 +1198,39 @@ const DiscoveryDetails = ({route, navigation}: Props) => {
                     {item.overview}
                   </AppText>
                   {hasLongSynopsis ? (
-                    <BouncyPressable
-                      onPress={() => setSynopsisExpanded(prev => !prev)}
-                      hapticPreset="lightTap"
-                      style={{alignSelf: 'flex-start', paddingVertical: 2}}>
-                      <AppText
-                        role="labelMedium"
-                        style={{
-                          color: ALTSTREAM_COLORS.accents.skyDeep,
-                          fontWeight: '800',
-                        }}>
-                        {synopsisExpanded ? 'Show less' : 'Read more'}
-                      </AppText>
-                    </BouncyPressable>
+                    isTV ? (
+                      <TVFocusable
+                        registerScreenFocus={false}
+                        onPress={() => setSynopsisExpanded(prev => !prev)}
+                        focusBorderColor={focusBorderColor}
+                        borderRadius={999}
+                        accessibilityRole="button"
+                        accessibilityLabel={synopsisExpanded ? 'Show less synopsis' : 'Read more synopsis'}
+                        style={{alignSelf: 'flex-start', paddingHorizontal: 8, paddingVertical: 4}}>
+                        <AppText
+                          role="labelMedium"
+                          style={{
+                            color: ALTSTREAM_COLORS.accents.skyDeep,
+                            fontWeight: '800',
+                          }}>
+                          {synopsisExpanded ? 'Show less' : 'Read more'}
+                        </AppText>
+                      </TVFocusable>
+                    ) : (
+                      <BouncyPressable
+                        onPress={() => setSynopsisExpanded(prev => !prev)}
+                        hapticPreset="lightTap"
+                        style={{alignSelf: 'flex-start', paddingVertical: 2}}>
+                        <AppText
+                          role="labelMedium"
+                          style={{
+                            color: ALTSTREAM_COLORS.accents.skyDeep,
+                            fontWeight: '800',
+                          }}>
+                          {synopsisExpanded ? 'Show less' : 'Read more'}
+                        </AppText>
+                      </BouncyPressable>
+                    )
                   ) : null}
                 </>
               ) : null}
@@ -1080,11 +1285,53 @@ const DiscoveryDetails = ({route, navigation}: Props) => {
               </View>
 
               <ScrollView
+                ref={seasonScrollRef}
                 horizontal
                 showsHorizontalScrollIndicator={false}
                 contentContainerStyle={{gap: 8}}>
-                {item.seasons.map(season => {
+                {item.seasons.map((season, sIdx) => {
                   const active = selectedSeason === season.seasonNumber;
+                  if (isTV) {
+                    return (
+                      <TVFocusable
+                        key={season.seasonNumber}
+                        registerScreenFocus={false}
+                        onPress={() => setSelectedSeason(season.seasonNumber)}
+                        onFocus={() => {
+                          seasonScrollRef.current?.scrollTo({
+                            x: Math.max(0, sIdx * 124 - 140),
+                            animated: true,
+                          });
+                        }}
+                        focusBorderColor={focusBorderColor}
+                        borderRadius={999}
+                        accessibilityRole="button"
+                        accessibilityLabel={`Select ${season.name}`}
+                        style={{
+                          paddingHorizontal: 14,
+                          paddingVertical: 8,
+                          borderRadius: 999,
+                          backgroundColor: active
+                            ? ALTSTREAM_COLORS.accents.skySoft
+                            : 'rgba(248, 250, 252, 0.9)',
+                          borderWidth: 1,
+                          borderColor: active
+                            ? ALTSTREAM_COLORS.accents.sky
+                            : ALTSTREAM_BORDERS.subtleSlate,
+                        }}>
+                        <AppText
+                          role="labelMedium"
+                          style={{
+                            color: active
+                              ? ALTSTREAM_COLORS.accents.skyDeep
+                              : ALTSTREAM_COLORS.text.secondary,
+                            fontWeight: active ? '800' : '600',
+                          }}>
+                          {season.name} ({season.episodeCount})
+                        </AppText>
+                      </TVFocusable>
+                    );
+                  }
                   return (
                     <BouncyPressable
                       key={season.seasonNumber}
@@ -1125,28 +1372,8 @@ const DiscoveryDetails = ({route, navigation}: Props) => {
                     const epKey = `${ep.seasonNumber}:${ep.episodeNumber}`;
                     const isInstantResolving =
                       instantPlayState?.episodeKey === epKey;
-                    return (
-                      <BouncyPressable
-                        key={epKey}
-                        onPress={() => handlePlayEpisode(ep)}
-                        hapticPreset="lightTap"
-                        pressScale={0.985}
-                        accessibilityRole="button"
-                        accessibilityLabel={`Play S${ep.seasonNumber} E${ep.episodeNumber} ${ep.name}`}
-                        style={{
-                          flexDirection: 'row',
-                          gap: 12,
-                          padding: 10,
-                          borderRadius: 18,
-                          backgroundColor: isInstantResolving
-                            ? ALTSTREAM_COLORS.accents.skySoft
-                            : 'rgba(248, 250, 252, 0.92)',
-                          borderWidth: 1,
-                          borderColor: isInstantResolving
-                            ? ALTSTREAM_COLORS.accents.sky
-                            : ALTSTREAM_BORDERS.subtleSlate,
-                          alignItems: 'center',
-                        }}>
+                    const episodeInnerContent = (
+                      <>
                         {/* 16:9 Landscape Thumbnail + Play Overlay */}
                         <View
                           style={{
@@ -1256,6 +1483,101 @@ const DiscoveryDetails = ({route, navigation}: Props) => {
                             </AppText>
                           ) : null}
                         </View>
+                      </>
+                    );
+
+                    if (isTV) {
+                      return (
+                        <View
+                          key={epKey}
+                          style={{
+                            flexDirection: 'row',
+                            gap: 10,
+                            alignItems: 'center',
+                          }}>
+                          <TVFocusable
+                            registerScreenFocus={false}
+                            onPress={() => handlePlayEpisode(ep)}
+                            focusBorderColor={focusBorderColor}
+                            borderRadius={18}
+                            accessibilityRole="button"
+                            accessibilityLabel={`Play S${ep.seasonNumber} E${ep.episodeNumber} ${ep.name}`}
+                            style={{
+                              flex: 1,
+                              flexDirection: 'row',
+                              gap: 12,
+                              padding: 10,
+                              borderRadius: 18,
+                              backgroundColor: isInstantResolving
+                                ? ALTSTREAM_COLORS.accents.skySoft
+                                : 'rgba(248, 250, 252, 0.92)',
+                              borderWidth: 1,
+                              borderColor: isInstantResolving
+                                ? ALTSTREAM_COLORS.accents.sky
+                                : ALTSTREAM_BORDERS.subtleSlate,
+                              alignItems: 'center',
+                            }}>
+                            {episodeInnerContent}
+                          </TVFocusable>
+                          <TVFocusable
+                            registerScreenFocus={false}
+                            onPress={() => handleFindEpisodeStreams(ep)}
+                            focusBorderColor={focusBorderColor}
+                            borderRadius={999}
+                            accessibilityRole="button"
+                            accessibilityLabel={`Open sources for S${ep.seasonNumber} E${ep.episodeNumber}`}
+                            style={{
+                              flexDirection: 'row',
+                              alignItems: 'center',
+                              gap: 4,
+                              paddingHorizontal: 12,
+                              paddingVertical: 10,
+                              borderRadius: 999,
+                              backgroundColor: ALTSTREAM_GLASS.surfaceElevated,
+                              borderWidth: 1,
+                              borderColor: ALTSTREAM_BORDERS.sky,
+                            }}>
+                            <MaterialCommunityIcons
+                              name="tune-variant"
+                              size={14}
+                              color={ALTSTREAM_COLORS.accents.skyDeep}
+                            />
+                            <AppText
+                              role="labelSmall"
+                              style={{
+                                color: ALTSTREAM_COLORS.accents.skyDeep,
+                                fontWeight: '800',
+                              }}>
+                              Sources
+                            </AppText>
+                          </TVFocusable>
+                        </View>
+                      );
+                    }
+
+                    return (
+                      <BouncyPressable
+                        key={epKey}
+                        onPress={() => handlePlayEpisode(ep)}
+                        hapticPreset="lightTap"
+                        pressScale={0.985}
+                        accessibilityRole="button"
+                        accessibilityLabel={`Play S${ep.seasonNumber} E${ep.episodeNumber} ${ep.name}`}
+                        style={{
+                          flexDirection: 'row',
+                          gap: 12,
+                          padding: 10,
+                          borderRadius: 18,
+                          backgroundColor: isInstantResolving
+                            ? ALTSTREAM_COLORS.accents.skySoft
+                            : 'rgba(248, 250, 252, 0.92)',
+                          borderWidth: 1,
+                          borderColor: isInstantResolving
+                            ? ALTSTREAM_COLORS.accents.sky
+                            : ALTSTREAM_BORDERS.subtleSlate,
+                          alignItems: 'center',
+                        }}>
+                        {episodeInnerContent}
 
                         {/* Frosted-Glass Sources Pill */}
                         <BouncyPressable
@@ -1318,72 +1640,112 @@ const DiscoveryDetails = ({route, navigation}: Props) => {
                 Cast & Crew
               </AppText>
               <ScrollView
+                ref={castScrollRef}
                 horizontal
                 showsHorizontalScrollIndicator={false}
                 contentContainerStyle={{gap: 10}}>
-                {item.cast.map(member => (
-                  <View
-                    key={member.id}
-                    style={{
-                      width: 96,
-                      padding: 8,
-                      borderRadius: 18,
-                      backgroundColor: ALTSTREAM_GLASS.surfaceElevated,
-                      borderWidth: 1,
-                      borderColor: ALTSTREAM_BORDERS.hairlineWhite,
-                      alignItems: 'center',
-                      gap: 6,
-                      ...ALTSTREAM_SHADOWS.soft,
-                    }}>
-                    <View
-                      style={{
-                        width: 64,
-                        height: 64,
-                        borderRadius: 32,
-                        overflow: 'hidden',
-                        backgroundColor: '#E2E8F0',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        borderWidth: 2,
-                        borderColor: ALTSTREAM_BORDERS.sky,
-                      }}>
-                      {member.profileUrl ? (
-                        <Image
-                          source={{uri: member.profileUrl}}
-                          resizeMode="cover"
-                          style={{width: '100%', height: '100%'}}
-                        />
-                      ) : (
-                        <MaterialCommunityIcons
-                          name="account"
-                          size={28}
-                          color={ALTSTREAM_COLORS.text.muted}
-                        />
-                      )}
-                    </View>
-                    <AppText
-                      role="labelSmall"
-                      numberOfLines={2}
-                      style={{
-                        color: ALTSTREAM_COLORS.text.primary,
-                        fontWeight: '800',
-                        textAlign: 'center',
-                      }}>
-                      {member.name}
-                    </AppText>
-                    {member.character ? (
+                {item.cast.map((member, cIdx) => {
+                  const castCardContent = (
+                    <>
+                      <View
+                        style={{
+                          width: 64,
+                          height: 64,
+                          borderRadius: 32,
+                          overflow: 'hidden',
+                          backgroundColor: '#E2E8F0',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          borderWidth: 2,
+                          borderColor: ALTSTREAM_BORDERS.sky,
+                        }}>
+                        {member.profileUrl ? (
+                          <Image
+                            source={{uri: member.profileUrl}}
+                            resizeMode="cover"
+                            style={{width: '100%', height: '100%'}}
+                          />
+                        ) : (
+                          <MaterialCommunityIcons
+                            name="account"
+                            size={28}
+                            color={ALTSTREAM_COLORS.text.muted}
+                          />
+                        )}
+                      </View>
                       <AppText
                         role="labelSmall"
-                        numberOfLines={1}
+                        numberOfLines={2}
                         style={{
-                          color: ALTSTREAM_COLORS.text.muted,
+                          color: ALTSTREAM_COLORS.text.primary,
+                          fontWeight: '800',
                           textAlign: 'center',
                         }}>
-                        {member.character}
+                        {member.name}
                       </AppText>
-                    ) : null}
-                  </View>
-                ))}
+                      {member.character ? (
+                        <AppText
+                          role="labelSmall"
+                          numberOfLines={1}
+                          style={{
+                            color: ALTSTREAM_COLORS.text.muted,
+                            textAlign: 'center',
+                          }}>
+                          {member.character}
+                        </AppText>
+                      ) : null}
+                    </>
+                  );
+
+                  if (isTV) {
+                    return (
+                      <TVFocusable
+                        key={member.id}
+                        registerScreenFocus={false}
+                        onPress={() => {}}
+                        onFocus={() => {
+                          castScrollRef.current?.scrollTo({
+                            x: Math.max(0, cIdx * 106 - 140),
+                            animated: true,
+                          });
+                        }}
+                        focusBorderColor={focusBorderColor}
+                        borderRadius={18}
+                        accessibilityRole="button"
+                        accessibilityLabel={member.character ? `${member.name} as ${member.character}` : member.name}
+                        style={{
+                          width: 96,
+                          padding: 8,
+                          borderRadius: 18,
+                          backgroundColor: ALTSTREAM_GLASS.surfaceElevated,
+                          borderWidth: 1,
+                          borderColor: ALTSTREAM_BORDERS.hairlineWhite,
+                          alignItems: 'center',
+                          gap: 6,
+                        }}>
+                        {castCardContent}
+                      </TVFocusable>
+                    );
+                  }
+
+                  return (
+                    <View
+                      key={member.id}
+                      style={{
+                        width: 96,
+                        padding: 8,
+                        borderRadius: 18,
+                        backgroundColor: ALTSTREAM_GLASS.surfaceElevated,
+                        borderWidth: 1,
+                        borderColor: ALTSTREAM_BORDERS.hairlineWhite,
+                        alignItems: 'center',
+                        gap: 6,
+                        ...ALTSTREAM_SHADOWS.soft,
+                      }}>
+                      {castCardContent}
+                    </View>
+                  );
+                })}
               </ScrollView>
             </View>
           ) : null}
@@ -1400,48 +1762,98 @@ const DiscoveryDetails = ({route, navigation}: Props) => {
                 More Like This
               </AppText>
               <ScrollView
+                ref={similarScrollRef}
                 horizontal
                 showsHorizontalScrollIndicator={false}
                 contentContainerStyle={{gap: 12}}>
-                {item.similar.map(sim => (
-                  <BouncyPressable
-                    key={sim.id}
-                    onPress={() => handleOpenSimilar(sim)}
-                    hapticPreset="lightTap"
-                    style={{
-                      width: 116,
-                      gap: 6,
-                    }}>
-                    <View
+                {item.similar.map((sim, simIdx) =>
+                  isTV ? (
+                    <TVFocusable
+                      key={sim.id}
+                      registerScreenFocus={false}
+                      onPress={() => handleOpenSimilar(sim)}
+                      onFocus={() => {
+                        similarScrollRef.current?.scrollTo({
+                          x: Math.max(0, simIdx * 128 - 140),
+                          animated: true,
+                        });
+                      }}
+                      focusBorderColor={focusBorderColor}
+                      borderRadius={18}
+                      accessibilityRole="button"
+                      accessibilityLabel={`Open ${sim.title}`}
                       style={{
                         width: 116,
-                        height: 168,
-                        borderRadius: 18,
-                        overflow: 'hidden',
-                        backgroundColor: '#E2E8F0',
-                        borderWidth: 1,
-                        borderColor: ALTSTREAM_BORDERS.hairlineWhite,
-                        ...ALTSTREAM_SHADOWS.soft,
+                        gap: 6,
                       }}>
-                      {sim.poster ? (
-                        <Image
-                          source={{uri: sim.poster}}
-                          resizeMode="cover"
-                          style={{width: '100%', height: '100%'}}
-                        />
-                      ) : null}
-                    </View>
-                    <AppText
-                      role="labelMedium"
-                      numberOfLines={2}
+                      <View
+                        style={{
+                          width: 116,
+                          height: 168,
+                          borderRadius: 18,
+                          overflow: 'hidden',
+                          backgroundColor: '#E2E8F0',
+                          borderWidth: 1,
+                          borderColor: ALTSTREAM_BORDERS.hairlineWhite,
+                        }}>
+                        {sim.poster ? (
+                          <Image
+                            source={{uri: sim.poster}}
+                            resizeMode="cover"
+                            style={{width: '100%', height: '100%'}}
+                          />
+                        ) : null}
+                      </View>
+                      <AppText
+                        role="labelMedium"
+                        numberOfLines={2}
+                        style={{
+                          color: ALTSTREAM_COLORS.text.primary,
+                          fontWeight: '700',
+                        }}>
+                        {sim.title}
+                      </AppText>
+                    </TVFocusable>
+                  ) : (
+                    <BouncyPressable
+                      key={sim.id}
+                      onPress={() => handleOpenSimilar(sim)}
+                      hapticPreset="lightTap"
                       style={{
-                        color: ALTSTREAM_COLORS.text.primary,
-                        fontWeight: '700',
+                        width: 116,
+                        gap: 6,
                       }}>
-                      {sim.title}
-                    </AppText>
-                  </BouncyPressable>
-                ))}
+                      <View
+                        style={{
+                          width: 116,
+                          height: 168,
+                          borderRadius: 18,
+                          overflow: 'hidden',
+                          backgroundColor: '#E2E8F0',
+                          borderWidth: 1,
+                          borderColor: ALTSTREAM_BORDERS.hairlineWhite,
+                          ...ALTSTREAM_SHADOWS.soft,
+                        }}>
+                        {sim.poster ? (
+                          <Image
+                            source={{uri: sim.poster}}
+                            resizeMode="cover"
+                            style={{width: '100%', height: '100%'}}
+                          />
+                        ) : null}
+                      </View>
+                      <AppText
+                        role="labelMedium"
+                        numberOfLines={2}
+                        style={{
+                          color: ALTSTREAM_COLORS.text.primary,
+                          fontWeight: '700',
+                        }}>
+                        {sim.title}
+                      </AppText>
+                    </BouncyPressable>
+                  ),
+                )}
               </ScrollView>
             </View>
           ) : null}
@@ -1506,28 +1918,56 @@ const DiscoveryDetails = ({route, navigation}: Props) => {
                 Connecting straight to player
               </AppText>
             </View>
-            <BouncyPressable
-              onPress={handleCancelInstantPlay}
-              hapticPreset="lightTap"
-              accessibilityRole="button"
-              accessibilityLabel="Cancel instant play"
-              style={{
-                paddingHorizontal: 12,
-                paddingVertical: 7,
-                borderRadius: 999,
-                backgroundColor: ALTSTREAM_COLORS.accents.coralSoft,
-                borderWidth: 1,
-                borderColor: ALTSTREAM_BORDERS.coral,
-              }}>
-              <AppText
-                role="labelSmall"
+            {isTV ? (
+              <TVFocusable
+                registerScreenFocus={false}
+                hasTVPreferredFocus={true}
+                onPress={handleCancelInstantPlay}
+                focusBorderColor={focusBorderColor}
+                borderRadius={999}
+                accessibilityRole="button"
+                accessibilityLabel="Cancel instant play"
                 style={{
-                  color: ALTSTREAM_COLORS.accents.coralDeep,
-                  fontWeight: '800',
+                  paddingHorizontal: 12,
+                  paddingVertical: 7,
+                  borderRadius: 999,
+                  backgroundColor: ALTSTREAM_COLORS.accents.coralSoft,
+                  borderWidth: 1,
+                  borderColor: ALTSTREAM_BORDERS.coral,
                 }}>
-                Cancel
-              </AppText>
-            </BouncyPressable>
+                <AppText
+                  role="labelSmall"
+                  style={{
+                    color: ALTSTREAM_COLORS.accents.coralDeep,
+                    fontWeight: '800',
+                  }}>
+                  Cancel
+                </AppText>
+              </TVFocusable>
+            ) : (
+              <BouncyPressable
+                onPress={handleCancelInstantPlay}
+                hapticPreset="lightTap"
+                accessibilityRole="button"
+                accessibilityLabel="Cancel instant play"
+                style={{
+                  paddingHorizontal: 12,
+                  paddingVertical: 7,
+                  borderRadius: 999,
+                  backgroundColor: ALTSTREAM_COLORS.accents.coralSoft,
+                  borderWidth: 1,
+                  borderColor: ALTSTREAM_BORDERS.coral,
+                }}>
+                <AppText
+                  role="labelSmall"
+                  style={{
+                    color: ALTSTREAM_COLORS.accents.coralDeep,
+                    fontWeight: '800',
+                  }}>
+                  Cancel
+                </AppText>
+              </BouncyPressable>
+            )}
           </GlassSurface>
         </View>
       ) : null}
@@ -1544,7 +1984,7 @@ const DiscoveryDetails = ({route, navigation}: Props) => {
         onPlayStream={handlePlayResolved}
         onOpenProviderInfo={handleSelectMatch}
       />
-    </View>
+    </TVFocusGuide>
   );
 };
 

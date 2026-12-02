@@ -4,6 +4,16 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      target_abi:
+        description: 'Target Android ABI'
+        required: true
+        type: choice
+        default: 'arm64-v8a'
+        options:
+          - arm64-v8a
+          - armeabi-v7a
+          - universal
 
 concurrency:
   group: build-altstream-${{ github.ref }}
@@ -20,7 +30,6 @@ jobs:
       CI: '1'
       APP_VARIANT: standalone
       EXPO_NO_TELEMETRY: '1'
-      REACT_NATIVE_ARCHITECTURES: arm64-v8a
       TMDB_API_KEY: ${{ secrets.TMDB_API_KEY }}
       PROXY_API_URL: ${{ secrets.PROXY_API_URL }}
     steps:
@@ -59,8 +68,50 @@ jobs:
             sleep 10
           done
 
+      - name: Resolve build target
+        id: target
+        shell: bash
+        run: |
+          set -euo pipefail
+          TARGET="${{ inputs.target_abi || 'arm64-v8a' }}"
+          case "$TARGET" in
+            arm64-v8a)
+              RN_ARCHS="arm64-v8a"
+              ABI_CHECK_ARGS="arm64-v8a"
+              NEEDS_ARMV7="false"
+              ARTIFACT_NAME="AltStream-APK-arm64-v8a"
+              ;;
+            armeabi-v7a)
+              RN_ARCHS="armeabi-v7a"
+              ABI_CHECK_ARGS="armeabi-v7a"
+              NEEDS_ARMV7="true"
+              ARTIFACT_NAME="AltStream-APK-firetv-armv7"
+              ;;
+            universal)
+              RN_ARCHS="arm64-v8a,armeabi-v7a"
+              ABI_CHECK_ARGS="arm64-v8a armeabi-v7a"
+              NEEDS_ARMV7="true"
+              ARTIFACT_NAME="AltStream-APK-universal"
+              ;;
+            *)
+              echo "Unsupported target_abi: $TARGET" >&2
+              exit 1
+              ;;
+          esac
+          {
+            echo "rn_archs=$RN_ARCHS"
+            echo "abi_check_args=$ABI_CHECK_ARGS"
+            echo "needs_armv7=$NEEDS_ARMV7"
+            echo "artifact_name=$ARTIFACT_NAME"
+          } >> "$GITHUB_OUTPUT"
+          echo "REACT_NATIVE_ARCHITECTURES=$RN_ARCHS" >> "$GITHUB_ENV"
+
       - name: Install dependencies
         run: npm ci
+
+      - name: Restore ARMv7 FFmpegKit libraries
+        if: steps.target.outputs.needs_armv7 == 'true'
+        uses: ./.github/actions/ffmpeg-armv7
 
       - name: Prepare signing keystore
         shell: bash
@@ -99,7 +150,7 @@ jobs:
           ./gradlew :app:assembleRelease --build-cache --no-daemon --max-workers=1 --no-parallel --console=plain --stacktrace \
             '-Dorg.gradle.jvmargs=-Xmx4096m -XX:MaxMetaspaceSize=768m -XX:+UseSerialGC' \
             -Pkotlin.compiler.execution.strategy=in-process \
-            -PreactNativeArchitectures=arm64-v8a
+            -PreactNativeArchitectures=${{ steps.target.outputs.rn_archs }}
 
       - name: Verify and stage APK
         shell: bash
@@ -114,7 +165,7 @@ jobs:
             exit 1
           fi
           APK_FILE="${APKS[0]}"
-          python3 scripts/check-ffmpeg-abis.py "$APK_FILE" --abis arm64-v8a
+          python3 scripts/check-ffmpeg-abis.py "$APK_FILE" --abis ${{ steps.target.outputs.abi_check_args }}
 
           APKSIGNER=$(find "$ANDROID_HOME/build-tools" -name apksigner 2>/dev/null | sort -V | tail -n 1 || true)
           if [ -n "$APKSIGNER" ]; then
@@ -128,6 +179,6 @@ jobs:
       - name: Upload AltStream APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: AltStream-APK
+          name: ${{ steps.target.outputs.artifact_name }}
           path: ${{ runner.temp }}/altstream-apk/*.apk
           if-no-files-found: error

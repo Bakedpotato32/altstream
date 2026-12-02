@@ -1,11 +1,13 @@
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import {useFocusEffect, useNavigation} from '@react-navigation/native';
-import React, {useCallback, useMemo, useState} from 'react';
+import React, {useCallback, useMemo, useRef, useState} from 'react';
 import {
   ActivityIndicator,
   ScrollView,
   TextInput,
   View,
+  type StyleProp,
+  type ViewStyle,
 } from 'react-native';
 import LinearGradient from 'react-native-linear-gradient';
 import {useFloatingTabBarInset} from '../../components/navigation/FloatingTabBarInsetContext';
@@ -71,11 +73,64 @@ const MODE_OPTIONS: {
   },
 ];
 
+const SettingsPressable = ({
+  children,
+  onPress,
+  disabled,
+  style,
+  borderRadius = 16,
+  focusBorderColor,
+  accessibilityRole,
+  accessibilityState,
+  accessibilityLabel,
+}: {
+  children: React.ReactNode;
+  onPress: () => void;
+  disabled?: boolean;
+  style?: StyleProp<ViewStyle>;
+  borderRadius?: number;
+  focusBorderColor?: string;
+  accessibilityRole?: any;
+  accessibilityState?: any;
+  accessibilityLabel?: string;
+}) => {
+  if (isTV) {
+    return (
+      <TVFocusable
+        registerScreenFocus={false}
+        onPress={onPress}
+        disabled={disabled}
+        borderRadius={borderRadius}
+        focusBorderColor={focusBorderColor}
+        accessibilityRole={accessibilityRole}
+        accessibilityState={accessibilityState}
+        accessibilityLabel={accessibilityLabel}
+        style={style}>
+        {children}
+      </TVFocusable>
+    );
+  }
+  return (
+    <BouncyPressable
+      onPress={onPress}
+      disabled={disabled}
+      hapticPreset="softSelect"
+      accessibilityRole={accessibilityRole}
+      accessibilityState={accessibilityState}
+      accessibilityLabel={accessibilityLabel}
+      style={style}>
+      {children}
+    </BouncyPressable>
+  );
+};
+
 const DiscoverySettings = () => {
   const navigation = useNavigation();
   const floatingTabBarInset = useFloatingTabBarInset();
   const focusBorderColor = useTVFocusBorderColor();
   const installedProviders = useVisibleInstalledProviders();
+  const tmdbInputRef = useRef<TextInput>(null);
+  const aioInputRef = useRef<TextInput>(null);
 
   const mode = useDiscoveryStore(state => state.mode);
   const tmdbApiKey = useDiscoveryStore(state => state.tmdbApiKey);
@@ -306,7 +361,7 @@ const DiscoverySettings = () => {
             {MODE_OPTIONS.map(option => {
               const selected = mode === option.key;
               return (
-                <BouncyPressable
+                <SettingsPressable
                   key={option.key}
                   onPress={() => {
                     commitTmdb();
@@ -314,7 +369,8 @@ const DiscoverySettings = () => {
                     setMode(option.key);
                     setTestResult(null);
                   }}
-                  hapticPreset="softSelect"
+                  borderRadius={18}
+                  focusBorderColor={focusBorderColor}
                   accessibilityRole="radio"
                   accessibilityState={{selected}}
                   style={{
@@ -373,7 +429,7 @@ const DiscoverySettings = () => {
                     size={22}
                     color={selected ? option.accent : ALTSTREAM_COLORS.text.muted}
                   />
-                </BouncyPressable>
+                </SettingsPressable>
               );
             })}
           </GlassSurface>
@@ -405,9 +461,12 @@ const DiscoverySettings = () => {
                   TMDB API Key / v4 Read Access Token
                 </AppText>
                 {tmdbDraft.length > 0 ? (
-                  <BouncyPressable
+                  <SettingsPressable
                     onPress={() => commitTmdb('')}
-                    hapticPreset="lightTap"
+                    borderRadius={999}
+                    focusBorderColor={focusBorderColor}
+                    accessibilityRole="button"
+                    accessibilityLabel="Clear TMDB API key"
                     style={{
                       paddingHorizontal: 10,
                       paddingVertical: 4,
@@ -422,52 +481,118 @@ const DiscoverySettings = () => {
                       }}>
                       Clear
                     </AppText>
-                  </BouncyPressable>
+                  </SettingsPressable>
                 ) : null}
               </View>
               <View
                 style={{
                   flexDirection: 'row',
                   alignItems: 'center',
-                  backgroundColor: 'rgba(248, 250, 252, 0.92)',
-                  borderRadius: 16,
-                  borderWidth: 1,
-                  borderColor: ALTSTREAM_BORDERS.sky,
-                  paddingHorizontal: 12,
+                  gap: 8,
                 }}>
-                <MaterialCommunityIcons
-                  name="key-variant"
-                  size={18}
-                  color={ALTSTREAM_COLORS.accents.skyDeep}
-                />
-                <TextInput
-                  value={tmdbDraft}
-                  onChangeText={setTmdbDraft}
-                  onBlur={() => commitTmdb()}
-                  onSubmitEditing={() => commitTmdb()}
-                  placeholder="Enter v3 API Key or Bearer Read Token"
-                  placeholderTextColor={ALTSTREAM_COLORS.text.muted}
-                  secureTextEntry={!showTmdbKey}
-                  autoCapitalize="none"
-                  autoCorrect={false}
-                  style={{
-                    flex: 1,
-                    color: ALTSTREAM_COLORS.text.primary,
-                    fontSize: 13,
-                    paddingHorizontal: 10,
-                    paddingVertical: 12,
-                  }}
-                />
-                <BouncyPressable
+                {isTV ? (
+                  <TVFocusable
+                    registerScreenFocus={false}
+                    onPress={() => tmdbInputRef.current?.focus()}
+                    borderRadius={16}
+                    focusBorderColor={focusBorderColor}
+                    accessibilityRole="button"
+                    accessibilityLabel="Edit TMDB API Key"
+                    style={{
+                      flex: 1,
+                      flexDirection: 'row',
+                      alignItems: 'center',
+                      backgroundColor: 'rgba(248, 250, 252, 0.92)',
+                      borderRadius: 16,
+                      borderWidth: 1,
+                      borderColor: ALTSTREAM_BORDERS.sky,
+                      paddingHorizontal: 12,
+                    }}>
+                    <MaterialCommunityIcons
+                      name="key-variant"
+                      size={18}
+                      color={ALTSTREAM_COLORS.accents.skyDeep}
+                    />
+                    <TextInput
+                      ref={tmdbInputRef}
+                      value={tmdbDraft}
+                      onChangeText={setTmdbDraft}
+                      onBlur={() => commitTmdb()}
+                      onSubmitEditing={() => commitTmdb()}
+                      placeholder="Enter v3 API Key or Bearer Read Token"
+                      placeholderTextColor={ALTSTREAM_COLORS.text.muted}
+                      secureTextEntry={!showTmdbKey}
+                      autoCapitalize="none"
+                      autoCorrect={false}
+                      style={{
+                        flex: 1,
+                        color: ALTSTREAM_COLORS.text.primary,
+                        fontSize: 13,
+                        paddingHorizontal: 10,
+                        paddingVertical: 12,
+                      }}
+                    />
+                  </TVFocusable>
+                ) : (
+                  <View
+                    style={{
+                      flex: 1,
+                      flexDirection: 'row',
+                      alignItems: 'center',
+                      backgroundColor: 'rgba(248, 250, 252, 0.92)',
+                      borderRadius: 16,
+                      borderWidth: 1,
+                      borderColor: ALTSTREAM_BORDERS.sky,
+                      paddingHorizontal: 12,
+                    }}>
+                    <MaterialCommunityIcons
+                      name="key-variant"
+                      size={18}
+                      color={ALTSTREAM_COLORS.accents.skyDeep}
+                    />
+                    <TextInput
+                      ref={tmdbInputRef}
+                      value={tmdbDraft}
+                      onChangeText={setTmdbDraft}
+                      onBlur={() => commitTmdb()}
+                      onSubmitEditing={() => commitTmdb()}
+                      placeholder="Enter v3 API Key or Bearer Read Token"
+                      placeholderTextColor={ALTSTREAM_COLORS.text.muted}
+                      secureTextEntry={!showTmdbKey}
+                      autoCapitalize="none"
+                      autoCorrect={false}
+                      style={{
+                        flex: 1,
+                        color: ALTSTREAM_COLORS.text.primary,
+                        fontSize: 13,
+                        paddingHorizontal: 10,
+                        paddingVertical: 12,
+                      }}
+                    />
+                  </View>
+                )}
+                <SettingsPressable
                   onPress={() => setShowTmdbKey(prev => !prev)}
-                  hapticPreset="lightTap"
-                  style={{padding: 6}}>
+                  borderRadius={16}
+                  focusBorderColor={focusBorderColor}
+                  accessibilityRole="button"
+                  accessibilityLabel={showTmdbKey ? 'Hide TMDB key' : 'Show TMDB key'}
+                  style={{
+                    width: 44,
+                    height: 44,
+                    borderRadius: 16,
+                    backgroundColor: 'rgba(248, 250, 252, 0.92)',
+                    borderWidth: 1,
+                    borderColor: ALTSTREAM_BORDERS.sky,
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                  }}>
                   <MaterialCommunityIcons
                     name={showTmdbKey ? 'eye-off-outline' : 'eye-outline'}
                     size={19}
                     color={ALTSTREAM_COLORS.text.secondary}
                   />
-                </BouncyPressable>
+                </SettingsPressable>
               </View>
             </View>
 
@@ -485,9 +610,12 @@ const DiscoverySettings = () => {
                   AIOMetadata Manifest URL
                 </AppText>
                 {aioDraft.length > 0 ? (
-                  <BouncyPressable
+                  <SettingsPressable
                     onPress={() => commitAio('')}
-                    hapticPreset="lightTap"
+                    borderRadius={999}
+                    focusBorderColor={focusBorderColor}
+                    accessibilityRole="button"
+                    accessibilityLabel="Clear AIOMetadata manifest URL"
                     style={{
                       paddingHorizontal: 10,
                       paddingVertical: 4,
@@ -502,51 +630,97 @@ const DiscoverySettings = () => {
                       }}>
                       Clear
                     </AppText>
-                  </BouncyPressable>
+                  </SettingsPressable>
                 ) : null}
               </View>
-              <View
-                style={{
-                  flexDirection: 'row',
-                  alignItems: 'center',
-                  backgroundColor: 'rgba(248, 250, 252, 0.92)',
-                  borderRadius: 16,
-                  borderWidth: 1,
-                  borderColor: ALTSTREAM_BORDERS.emerald,
-                  paddingHorizontal: 12,
-                }}>
-                <MaterialCommunityIcons
-                  name="link-variant"
-                  size={18}
-                  color={ALTSTREAM_COLORS.accents.emeraldDeep}
-                />
-                <TextInput
-                  value={aioDraft}
-                  onChangeText={setAioDraft}
-                  onBlur={() => commitAio()}
-                  onSubmitEditing={() => commitAio()}
-                  placeholder="https://.../stremio/.../manifest.json"
-                  placeholderTextColor={ALTSTREAM_COLORS.text.muted}
-                  autoCapitalize="none"
-                  autoCorrect={false}
-                  keyboardType="url"
+              {isTV ? (
+                <TVFocusable
+                  registerScreenFocus={false}
+                  onPress={() => aioInputRef.current?.focus()}
+                  borderRadius={16}
+                  focusBorderColor={focusBorderColor}
+                  accessibilityRole="button"
+                  accessibilityLabel="Edit AIOMetadata Manifest URL"
                   style={{
-                    flex: 1,
-                    color: ALTSTREAM_COLORS.text.primary,
-                    fontSize: 13,
-                    paddingHorizontal: 10,
-                    paddingVertical: 12,
-                  }}
-                />
-              </View>
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    backgroundColor: 'rgba(248, 250, 252, 0.92)',
+                    borderRadius: 16,
+                    borderWidth: 1,
+                    borderColor: ALTSTREAM_BORDERS.emerald,
+                    paddingHorizontal: 12,
+                  }}>
+                  <MaterialCommunityIcons
+                    name="link-variant"
+                    size={18}
+                    color={ALTSTREAM_COLORS.accents.emeraldDeep}
+                  />
+                  <TextInput
+                    ref={aioInputRef}
+                    value={aioDraft}
+                    onChangeText={setAioDraft}
+                    onBlur={() => commitAio()}
+                    onSubmitEditing={() => commitAio()}
+                    placeholder="https://.../stremio/.../manifest.json"
+                    placeholderTextColor={ALTSTREAM_COLORS.text.muted}
+                    autoCapitalize="none"
+                    autoCorrect={false}
+                    keyboardType="url"
+                    style={{
+                      flex: 1,
+                      color: ALTSTREAM_COLORS.text.primary,
+                      fontSize: 13,
+                      paddingHorizontal: 10,
+                      paddingVertical: 12,
+                    }}
+                  />
+                </TVFocusable>
+              ) : (
+                <View
+                  style={{
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    backgroundColor: 'rgba(248, 250, 252, 0.92)',
+                    borderRadius: 16,
+                    borderWidth: 1,
+                    borderColor: ALTSTREAM_BORDERS.emerald,
+                    paddingHorizontal: 12,
+                  }}>
+                  <MaterialCommunityIcons
+                    name="link-variant"
+                    size={18}
+                    color={ALTSTREAM_COLORS.accents.emeraldDeep}
+                  />
+                  <TextInput
+                    ref={aioInputRef}
+                    value={aioDraft}
+                    onChangeText={setAioDraft}
+                    onBlur={() => commitAio()}
+                    onSubmitEditing={() => commitAio()}
+                    placeholder="https://.../stremio/.../manifest.json"
+                    placeholderTextColor={ALTSTREAM_COLORS.text.muted}
+                    autoCapitalize="none"
+                    autoCorrect={false}
+                    keyboardType="url"
+                    style={{
+                      flex: 1,
+                      color: ALTSTREAM_COLORS.text.primary,
+                      fontSize: 13,
+                      paddingHorizontal: 10,
+                      paddingVertical: 12,
+                    }}
+                  />
+                </View>
+              )}
             </View>
 
             {/* Test Connection Button & Status Pill */}
             <View style={{gap: 10}}>
-              <BouncyPressable
+              <SettingsPressable
                 onPress={handleTestConnection}
                 disabled={testing}
-                hapticPreset="lightTap"
+                borderRadius={999}
+                focusBorderColor={focusBorderColor}
                 accessibilityRole="button"
                 accessibilityLabel="Test Connection"
                 style={{
@@ -583,7 +757,7 @@ const DiscoverySettings = () => {
                     {testing ? 'Testing Connection...' : 'Test Connection'}
                   </AppText>
                 </LinearGradient>
-              </BouncyPressable>
+              </SettingsPressable>
 
               {testResult ? (
                 <View
@@ -707,9 +881,10 @@ const DiscoverySettings = () => {
                         ? 'rgba(245, 158, 11, 0.42)'
                         : ALTSTREAM_BORDERS.subtleSlate,
                     }}>
-                    <BouncyPressable
+                    <SettingsPressable
                       onPress={() => togglePriorityProvider(key)}
-                      hapticPreset="softSelect"
+                      borderRadius={18}
+                      focusBorderColor={focusBorderColor}
                       accessibilityRole="button"
                       accessibilityLabel={
                         isPriority
@@ -737,7 +912,7 @@ const DiscoverySettings = () => {
                             : ALTSTREAM_COLORS.text.muted
                         }
                       />
-                    </BouncyPressable>
+                    </SettingsPressable>
                     <View style={{flex: 1}}>
                       <AppText
                         role="titleSmall"
@@ -759,10 +934,13 @@ const DiscoverySettings = () => {
                     </View>
                     {isPriority && priorityProviderKeys.length > 1 ? (
                       <View style={{flexDirection: 'row', gap: 4}}>
-                        <BouncyPressable
+                        <SettingsPressable
                           onPress={() => movePriorityProvider(key, 'up')}
                           disabled={priorityIdx === 0}
-                          hapticPreset="lightTap"
+                          borderRadius={15}
+                          focusBorderColor={focusBorderColor}
+                          accessibilityRole="button"
+                          accessibilityLabel={`Move ${provider.display_name} up`}
                           style={{
                             width: 30,
                             height: 30,
@@ -777,11 +955,14 @@ const DiscoverySettings = () => {
                             size={18}
                             color={ALTSTREAM_COLORS.text.primary}
                           />
-                        </BouncyPressable>
-                        <BouncyPressable
+                        </SettingsPressable>
+                        <SettingsPressable
                           onPress={() => movePriorityProvider(key, 'down')}
                           disabled={priorityIdx === priorityProviderKeys.length - 1}
-                          hapticPreset="lightTap"
+                          borderRadius={15}
+                          focusBorderColor={focusBorderColor}
+                          accessibilityRole="button"
+                          accessibilityLabel={`Move ${provider.display_name} down`}
                           style={{
                             width: 30,
                             height: 30,
@@ -799,7 +980,7 @@ const DiscoverySettings = () => {
                             size={18}
                             color={ALTSTREAM_COLORS.text.primary}
                           />
-                        </BouncyPressable>
+                        </SettingsPressable>
                       </View>
                     ) : null}
                   </View>
