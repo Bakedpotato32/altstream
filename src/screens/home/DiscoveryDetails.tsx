@@ -1,8 +1,14 @@
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import type {NativeStackScreenProps} from '@react-navigation/native-stack';
 import {StatusBar} from 'expo-status-bar';
-import React, {useCallback, useEffect, useState} from 'react';
-import {Image, ScrollView, View} from 'react-native';
+import React, {useCallback, useEffect, useMemo, useState} from 'react';
+import {
+  ActivityIndicator,
+  Image,
+  Linking,
+  ScrollView,
+  View,
+} from 'react-native';
 import LinearGradient from 'react-native-linear-gradient';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
 import type {HomeStackParamList} from '../../App';
@@ -21,7 +27,9 @@ import {
 } from '../../components/ui';
 import AppText from '../../components/ui/Text';
 import {
+  fetchDiscoverySeasonEpisodes,
   getDiscoveryItemDetails,
+  type DiscoveryEpisode,
   type DiscoveryItem,
   type MatchedProviderPost,
 } from '../../lib/discovery';
@@ -62,19 +70,69 @@ const DiscoveryDetails = ({route, navigation}: Props) => {
 
   const [item, setItem] = useState<DiscoveryItem>(route.params.item);
   const [sheetVisible, setSheetVisible] = useState(false);
+  const [selectedSeason, setSelectedSeason] = useState<number | null>(null);
+  const [seasonEpisodesMap, setSeasonEpisodesMap] = useState<
+    Record<number, DiscoveryEpisode[]>
+  >({});
+  const [episodesLoading, setEpisodesLoading] = useState(false);
 
   useEffect(() => {
     setItem(route.params.item);
+    setSelectedSeason(null);
+    setSeasonEpisodesMap({});
     const controller = new AbortController();
     getDiscoveryItemDetails(route.params.item, controller.signal)
       .then(enriched => {
         if (!controller.signal.aborted) {
           setItem(enriched);
+          if (enriched.aioVideosBySeason) {
+            setSeasonEpisodesMap(enriched.aioVideosBySeason);
+          }
+          if (enriched.seasons && enriched.seasons.length > 0) {
+            const firstRegular =
+              enriched.seasons.find(s => s.seasonNumber > 0) ??
+              enriched.seasons[0];
+            setSelectedSeason(firstRegular.seasonNumber);
+          }
         }
       })
       .catch(() => {});
     return () => controller.abort();
   }, [route.params.item]);
+
+  // Fetch season episodes lazily & cache in state when selectedSeason changes
+  useEffect(() => {
+    if (selectedSeason === null || item.mediaType === 'movie') return;
+    const existing = seasonEpisodesMap[selectedSeason];
+    const hasRichAio =
+      existing && existing.length > 0 && existing.every(ep => ep.stillUrl);
+    if (hasRichAio) return;
+
+    let cancelled = false;
+    const controller = new AbortController();
+    setEpisodesLoading(!existing || existing.length === 0);
+
+    fetchDiscoverySeasonEpisodes(item, selectedSeason, controller.signal)
+      .then(episodes => {
+        if (!cancelled && episodes.length > 0) {
+          setSeasonEpisodesMap(prev => ({
+            ...prev,
+            [selectedSeason]: episodes,
+          }));
+        }
+      })
+      .catch(() => {})
+      .then(() => {
+        if (!cancelled) {
+          setEpisodesLoading(false);
+        }
+      });
+
+    return () => {
+      cancelled = true;
+      controller.abort();
+    };
+  }, [item, seasonEpisodesMap, selectedSeason]);
 
   const handleSelectMatch = useCallback(
     (match: MatchedProviderPost) => {
@@ -87,6 +145,24 @@ const DiscoveryDetails = ({route, navigation}: Props) => {
     },
     [item.poster, navigation],
   );
+
+  const handleOpenTrailer = useCallback(() => {
+    const primaryTrailer = item.trailers?.[0];
+    if (!primaryTrailer?.url) return;
+    Linking.openURL(primaryTrailer.url).catch(() => {});
+  }, [item.trailers]);
+
+  const handleOpenSimilar = useCallback(
+    (sim: DiscoveryItem) => {
+      navigation.push('DiscoveryDetails', {item: sim});
+    },
+    [navigation],
+  );
+
+  const activeEpisodes = useMemo(() => {
+    if (selectedSeason === null) return [];
+    return seasonEpisodesMap[selectedSeason] ?? [];
+  }, [seasonEpisodesMap, selectedSeason]);
 
   const typeBadgeColor =
     item.mediaType === 'anime'
@@ -137,7 +213,7 @@ const DiscoveryDetails = ({route, navigation}: Props) => {
             style={{position: 'absolute', inset: 0}}
           />
 
-          {/* Floating Back Button */}
+          {/* Floating Back Button & Source Pill */}
           <View
             style={{
               position: 'absolute',
@@ -240,8 +316,8 @@ const DiscoveryDetails = ({route, navigation}: Props) => {
               ) : null}
             </View>
 
-            {/* Title + Rating + Year */}
-            <View style={{flex: 1, gap: 8, paddingBottom: 4}}>
+            {/* Title + Tagline + Meta Badges */}
+            <View style={{flex: 1, gap: 7, paddingBottom: 4}}>
               <AppText
                 role="headlineSmallEmphasized"
                 numberOfLines={3}
@@ -251,7 +327,18 @@ const DiscoveryDetails = ({route, navigation}: Props) => {
                 }}>
                 {item.title}
               </AppText>
-              {item.originalTitle ? (
+              {item.tagline ? (
+                <AppText
+                  role="labelMedium"
+                  numberOfLines={2}
+                  style={{
+                    color: ALTSTREAM_COLORS.accents.skyDeep,
+                    fontStyle: 'italic',
+                    fontWeight: '600',
+                  }}>
+                  "{item.tagline}"
+                </AppText>
+              ) : item.originalTitle ? (
                 <AppText
                   role="labelMedium"
                   numberOfLines={1}
@@ -314,6 +401,27 @@ const DiscoveryDetails = ({route, navigation}: Props) => {
                   </AppText>
                 </View>
 
+                {item.certification ? (
+                  <View
+                    style={{
+                      backgroundColor: ALTSTREAM_COLORS.accents.coralSoft,
+                      borderWidth: 1,
+                      borderColor: 'rgba(244, 63, 94, 0.3)',
+                      borderRadius: 999,
+                      paddingHorizontal: 8,
+                      paddingVertical: 4,
+                    }}>
+                    <AppText
+                      role="labelSmall"
+                      style={{
+                        color: ALTSTREAM_COLORS.accents.coralDeep,
+                        fontWeight: '800',
+                      }}>
+                      {item.certification}
+                    </AppText>
+                  </View>
+                ) : null}
+
                 {item.year ? (
                   <View
                     style={{
@@ -373,8 +481,8 @@ const DiscoveryDetails = ({route, navigation}: Props) => {
             </View>
           ) : null}
 
-          {/* Primary CTA: Find Streams Across Sources */}
-          <View style={{gap: 8}}>
+          {/* Primary Actions Row */}
+          <View style={{gap: 10}}>
             {isTV ? (
               <TVFocusable
                 accessibilityRole="button"
@@ -448,6 +556,41 @@ const DiscoveryDetails = ({route, navigation}: Props) => {
                 </LinearGradient>
               </BouncyPressable>
             )}
+
+            {item.trailers && item.trailers.length > 0 ? (
+              <BouncyPressable
+                onPress={handleOpenTrailer}
+                hapticPreset="softSelect"
+                accessibilityRole="button"
+                accessibilityLabel="Watch Trailer on YouTube"
+                style={{
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  gap: 8,
+                  paddingVertical: 11,
+                  paddingHorizontal: 18,
+                  borderRadius: 999,
+                  backgroundColor: ALTSTREAM_COLORS.accents.amberSoft,
+                  borderWidth: 1,
+                  borderColor: 'rgba(245, 158, 11, 0.4)',
+                }}>
+                <MaterialCommunityIcons
+                  name="youtube"
+                  size={20}
+                  color={ALTSTREAM_COLORS.accents.coral}
+                />
+                <AppText
+                  role="labelLarge"
+                  style={{
+                    color: ALTSTREAM_COLORS.accents.amberDeep,
+                    fontWeight: '800',
+                  }}>
+                  Watch {item.trailers[0].name || 'Trailer'}
+                </AppText>
+              </BouncyPressable>
+            ) : null}
+
             <AppText
               role="labelSmall"
               style={{
@@ -460,91 +603,428 @@ const DiscoveryDetails = ({route, navigation}: Props) => {
             </AppText>
           </View>
 
-          {/* Synopsis */}
-          {item.overview ? (
+          {/* Overview & Director */}
+          {item.overview || item.director ? (
             <GlassSurface
               tone="elevated"
               radius={22}
               shadowTone="soft"
-              contentStyle={{padding: 16, gap: 6}}>
-              <AppText
-                role="titleSmall"
+              contentStyle={{padding: 16, gap: 8}}>
+              <View
                 style={{
-                  color: ALTSTREAM_COLORS.text.primary,
-                  fontWeight: '800',
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
                 }}>
-                Overview
-              </AppText>
-              <AppText
-                role="bodyMedium"
-                style={{
-                  color: ALTSTREAM_COLORS.text.secondary,
-                  lineHeight: 21,
-                }}>
-                {item.overview}
-              </AppText>
+                <AppText
+                  role="titleSmall"
+                  style={{
+                    color: ALTSTREAM_COLORS.text.primary,
+                    fontWeight: '800',
+                  }}>
+                  Overview
+                </AppText>
+                {item.status ? (
+                  <View
+                    style={{
+                      paddingHorizontal: 9,
+                      paddingVertical: 3,
+                      borderRadius: 999,
+                      backgroundColor: ALTSTREAM_COLORS.accents.emeraldSoft,
+                    }}>
+                    <AppText
+                      role="labelSmall"
+                      style={{
+                        color: ALTSTREAM_COLORS.accents.emeraldDeep,
+                        fontWeight: '700',
+                      }}>
+                      {item.status}
+                    </AppText>
+                  </View>
+                ) : null}
+              </View>
+              {item.overview ? (
+                <AppText
+                  role="bodyMedium"
+                  style={{
+                    color: ALTSTREAM_COLORS.text.secondary,
+                    lineHeight: 21,
+                  }}>
+                  {item.overview}
+                </AppText>
+              ) : null}
+              {item.director ? (
+                <AppText
+                  role="labelMedium"
+                  style={{color: ALTSTREAM_COLORS.text.secondary, marginTop: 2}}>
+                  {item.mediaType === 'movie' ? 'Directed by ' : 'Created by '}
+                  <AppText
+                    role="labelMedium"
+                    style={{
+                      color: ALTSTREAM_COLORS.text.primary,
+                      fontWeight: '800',
+                    }}>
+                    {item.director}
+                  </AppText>
+                </AppText>
+              ) : null}
             </GlassSurface>
           ) : null}
 
-          {/* Seasons Summary (Series / Anime) */}
+          {/* Seasons & Rich Episodes Browser (Series / Anime) */}
           {item.seasons && item.seasons.length > 0 ? (
             <GlassSurface
               tone="elevated"
               radius={22}
               shadowTone="soft"
-              contentStyle={{padding: 16, gap: 10}}>
+              contentStyle={{padding: 16, gap: 12}}>
+              <View
+                style={{
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                }}>
+                <AppText
+                  role="titleSmall"
+                  style={{
+                    color: ALTSTREAM_COLORS.text.primary,
+                    fontWeight: '800',
+                  }}>
+                  Episodes
+                </AppText>
+                <AppText
+                  role="labelSmall"
+                  style={{
+                    color: ALTSTREAM_COLORS.accents.emeraldDeep,
+                    fontWeight: '700',
+                  }}>
+                  {item.seasons.length} Season
+                  {item.seasons.length === 1 ? '' : 's'}
+                </AppText>
+              </View>
+
+              {/* Season Switcher Pills */}
+              <ScrollView
+                horizontal
+                showsHorizontalScrollIndicator={false}
+                contentContainerStyle={{gap: 8}}>
+                {item.seasons.map(season => {
+                  const active = selectedSeason === season.seasonNumber;
+                  return (
+                    <BouncyPressable
+                      key={season.seasonNumber}
+                      onPress={() => setSelectedSeason(season.seasonNumber)}
+                      hapticPreset="softSelect"
+                      style={{
+                        paddingHorizontal: 14,
+                        paddingVertical: 8,
+                        borderRadius: 999,
+                        backgroundColor: active
+                          ? ALTSTREAM_COLORS.accents.skySoft
+                          : 'rgba(248, 250, 252, 0.9)',
+                        borderWidth: 1,
+                        borderColor: active
+                          ? ALTSTREAM_COLORS.accents.sky
+                          : ALTSTREAM_BORDERS.subtleSlate,
+                      }}>
+                      <AppText
+                        role="labelMedium"
+                        style={{
+                          color: active
+                            ? ALTSTREAM_COLORS.accents.skyDeep
+                            : ALTSTREAM_COLORS.text.secondary,
+                          fontWeight: active ? '800' : '600',
+                        }}>
+                        {season.name} ({season.episodeCount})
+                      </AppText>
+                    </BouncyPressable>
+                  );
+                })}
+              </ScrollView>
+
+              {/* Episode Cards List */}
+              {episodesLoading ? (
+                <View style={{paddingVertical: 20, alignItems: 'center', gap: 6}}>
+                  <ActivityIndicator
+                    size="small"
+                    color={ALTSTREAM_COLORS.accents.sky}
+                  />
+                  <AppText
+                    role="labelSmall"
+                    style={{color: ALTSTREAM_COLORS.text.muted}}>
+                    Loading season episodes...
+                  </AppText>
+                </View>
+              ) : activeEpisodes.length > 0 ? (
+                <View style={{gap: 10}}>
+                  {activeEpisodes.map(ep => (
+                    <BouncyPressable
+                      key={`${ep.seasonNumber}:${ep.episodeNumber}`}
+                      onPress={() => setSheetVisible(true)}
+                      hapticPreset="lightTap"
+                      style={{
+                        flexDirection: 'row',
+                        gap: 12,
+                        padding: 10,
+                        borderRadius: 16,
+                        backgroundColor: 'rgba(248, 250, 252, 0.9)',
+                        borderWidth: 1,
+                        borderColor: ALTSTREAM_BORDERS.subtleSlate,
+                      }}>
+                      {/* Landscape Still Thumbnail */}
+                      <View
+                        style={{
+                          width: 118,
+                          height: 68,
+                          borderRadius: 12,
+                          overflow: 'hidden',
+                          backgroundColor: '#E2E8F0',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                        }}>
+                        {ep.stillUrl ? (
+                          <Image
+                            source={{uri: ep.stillUrl}}
+                            resizeMode="cover"
+                            style={{width: '100%', height: '100%'}}
+                          />
+                        ) : (
+                          <MaterialCommunityIcons
+                            name="filmstrip"
+                            size={24}
+                            color={ALTSTREAM_COLORS.text.muted}
+                          />
+                        )}
+                        <View
+                          style={{
+                            position: 'absolute',
+                            top: 5,
+                            left: 5,
+                            paddingHorizontal: 6,
+                            paddingVertical: 2,
+                            borderRadius: 999,
+                            backgroundColor: 'rgba(15, 23, 42, 0.78)',
+                          }}>
+                          <AppText
+                            role="labelSmall"
+                            style={{color: '#FFFFFF', fontWeight: '800'}}>
+                            E{String(ep.episodeNumber).padStart(2, '0')}
+                          </AppText>
+                        </View>
+                      </View>
+
+                      <View style={{flex: 1, gap: 4}}>
+                        <AppText
+                          role="labelLarge"
+                          numberOfLines={2}
+                          style={{
+                            color: ALTSTREAM_COLORS.text.primary,
+                            fontWeight: '800',
+                          }}>
+                          {ep.name}
+                        </AppText>
+
+                        {ep.airDate || ep.runtime || ep.rating ? (
+                          <View
+                            style={{
+                              flexDirection: 'row',
+                              flexWrap: 'wrap',
+                              alignItems: 'center',
+                              gap: 6,
+                            }}>
+                            {ep.runtime ? (
+                              <AppText
+                                role="labelSmall"
+                                style={{
+                                  color: ALTSTREAM_COLORS.accents.skyDeep,
+                                  fontWeight: '700',
+                                }}>
+                                {ep.runtime}
+                              </AppText>
+                            ) : null}
+                            {ep.rating ? (
+                              <AppText
+                                role="labelSmall"
+                                style={{
+                                  color: ALTSTREAM_COLORS.accents.amberDeep,
+                                  fontWeight: '700',
+                                }}>
+                                ★ {ep.rating}
+                              </AppText>
+                            ) : null}
+                            {ep.airDate ? (
+                              <AppText
+                                role="labelSmall"
+                                style={{color: ALTSTREAM_COLORS.text.muted}}>
+                                {ep.airDate}
+                              </AppText>
+                            ) : null}
+                          </View>
+                        ) : null}
+
+                        {ep.overview ? (
+                          <AppText
+                            role="bodySmall"
+                            numberOfLines={3}
+                            style={{
+                              color: ALTSTREAM_COLORS.text.secondary,
+                              lineHeight: 16,
+                            }}>
+                            {ep.overview}
+                          </AppText>
+                        ) : null}
+                      </View>
+                    </BouncyPressable>
+                  ))}
+                </View>
+              ) : (
+                <AppText
+                  role="bodySmall"
+                  style={{color: ALTSTREAM_COLORS.text.muted}}>
+                  Episode details are not listed for this season yet.
+                </AppText>
+              )}
+            </GlassSurface>
+          ) : null}
+
+          {/* Cast Rail */}
+          {item.cast && item.cast.length > 0 ? (
+            <View style={{gap: 10}}>
               <AppText
                 role="titleSmall"
                 style={{
                   color: ALTSTREAM_COLORS.text.primary,
                   fontWeight: '800',
                 }}>
-                Seasons ({item.seasons.length})
+                Top Cast
               </AppText>
-              <View style={{gap: 8}}>
-                {item.seasons.map(season => (
+              <ScrollView
+                horizontal
+                showsHorizontalScrollIndicator={false}
+                contentContainerStyle={{gap: 10}}>
+                {item.cast.map(member => (
                   <View
-                    key={season.seasonNumber}
+                    key={member.id}
                     style={{
-                      flexDirection: 'row',
-                      alignItems: 'center',
-                      justifyContent: 'space-between',
-                      paddingHorizontal: 12,
-                      paddingVertical: 10,
-                      borderRadius: 14,
-                      backgroundColor: 'rgba(248, 250, 252, 0.88)',
+                      width: 96,
+                      padding: 8,
+                      borderRadius: 18,
+                      backgroundColor: ALTSTREAM_GLASS.surfaceElevated,
                       borderWidth: 1,
-                      borderColor: ALTSTREAM_BORDERS.subtleSlate,
+                      borderColor: ALTSTREAM_BORDERS.hairlineWhite,
+                      alignItems: 'center',
+                      gap: 6,
+                      ...ALTSTREAM_SHADOWS.soft,
                     }}>
+                    <View
+                      style={{
+                        width: 64,
+                        height: 64,
+                        borderRadius: 32,
+                        overflow: 'hidden',
+                        backgroundColor: '#E2E8F0',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        borderWidth: 1.5,
+                        borderColor: ALTSTREAM_BORDERS.sky,
+                      }}>
+                      {member.profileUrl ? (
+                        <Image
+                          source={{uri: member.profileUrl}}
+                          resizeMode="cover"
+                          style={{width: '100%', height: '100%'}}
+                        />
+                      ) : (
+                        <MaterialCommunityIcons
+                          name="account"
+                          size={28}
+                          color={ALTSTREAM_COLORS.text.muted}
+                        />
+                      )}
+                    </View>
                     <AppText
-                      role="bodyMedium"
+                      role="labelSmall"
+                      numberOfLines={2}
+                      style={{
+                        color: ALTSTREAM_COLORS.text.primary,
+                        fontWeight: '800',
+                        textAlign: 'center',
+                      }}>
+                      {member.name}
+                    </AppText>
+                    {member.character ? (
+                      <AppText
+                        role="labelSmall"
+                        numberOfLines={1}
+                        style={{
+                          color: ALTSTREAM_COLORS.text.muted,
+                          textAlign: 'center',
+                        }}>
+                        {member.character}
+                      </AppText>
+                    ) : null}
+                  </View>
+                ))}
+              </ScrollView>
+            </View>
+          ) : null}
+
+          {/* Similar / Recommended Titles */}
+          {item.similar && item.similar.length > 0 ? (
+            <View style={{gap: 10}}>
+              <AppText
+                role="titleSmall"
+                style={{
+                  color: ALTSTREAM_COLORS.text.primary,
+                  fontWeight: '800',
+                }}>
+                More Like This
+              </AppText>
+              <ScrollView
+                horizontal
+                showsHorizontalScrollIndicator={false}
+                contentContainerStyle={{gap: 12}}>
+                {item.similar.map(sim => (
+                  <BouncyPressable
+                    key={sim.id}
+                    onPress={() => handleOpenSimilar(sim)}
+                    hapticPreset="lightTap"
+                    style={{
+                      width: 116,
+                      gap: 6,
+                    }}>
+                    <View
+                      style={{
+                        width: 116,
+                        height: 168,
+                        borderRadius: 18,
+                        overflow: 'hidden',
+                        backgroundColor: '#E2E8F0',
+                        borderWidth: 1,
+                        borderColor: ALTSTREAM_BORDERS.hairlineWhite,
+                        ...ALTSTREAM_SHADOWS.soft,
+                      }}>
+                      {sim.poster ? (
+                        <Image
+                          source={{uri: sim.poster}}
+                          resizeMode="cover"
+                          style={{width: '100%', height: '100%'}}
+                        />
+                      ) : null}
+                    </View>
+                    <AppText
+                      role="labelMedium"
+                      numberOfLines={2}
                       style={{
                         color: ALTSTREAM_COLORS.text.primary,
                         fontWeight: '700',
                       }}>
-                      {season.name}
+                      {sim.title}
                     </AppText>
-                    <View
-                      style={{
-                        paddingHorizontal: 10,
-                        paddingVertical: 4,
-                        borderRadius: 999,
-                        backgroundColor: ALTSTREAM_COLORS.accents.emeraldSoft,
-                      }}>
-                      <AppText
-                        role="labelSmall"
-                        style={{
-                          color: ALTSTREAM_COLORS.accents.emeraldDeep,
-                          fontWeight: '700',
-                        }}>
-                        {season.episodeCount} ep
-                        {season.episodeCount === 1 ? '' : 's'}
-                      </AppText>
-                    </View>
-                  </View>
+                  </BouncyPressable>
                 ))}
-              </View>
-            </GlassSurface>
+              </ScrollView>
+            </View>
           ) : null}
         </View>
       </ScrollView>

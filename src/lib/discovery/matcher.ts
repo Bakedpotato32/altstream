@@ -1,8 +1,15 @@
 import type {Post} from '../providers/types';
-import type {DiscoveryItem, MatchQuality} from './types';
+import type {DiscoveryItem, MatchQuality, MatchedProviderPost} from './types';
 
 const NOISE_TAG_REGEX =
-  /\((?:19|20)\d{2}\)|\[[^\]]*]|\b(?:4k|uhd|hdr|1080p|720p|480p|bluray|web[- ]?dl|webrip|dual audio|hindi|english|subbed|dubbed|season\s*\d+|s\d+)\b/gi;
+  /\((?:19|20)\d{2}\)|\[[^\]]*]|\b(?:4k|2160p|uhd|hdr10\+?|hdr|dv|dolby\s*vision|1080p|720p|480p|360p|hevc|x265|x264|h264|h265|bluray|bdrip|brrip|web[- ]?dl|webrip|hdrip|hdcam|camrip|cam|dual\s*audio|multi\s*audio|hindi|english|tamil|telugu|malayalam|kannada|subbed|dubbed|esub|esubs|complete|season\s*\d+|s\d{1,2}(?:e\d{1,3})?)\b/gi;
+
+export const MATCH_QUALITY_TIER: Record<MatchQuality, number> = {
+  year: 4,
+  exact: 3,
+  good: 2,
+  partial: 1,
+};
 
 export function extractYear(text?: string): string | undefined {
   if (!text) return undefined;
@@ -17,6 +24,14 @@ export function normalizeTitle(input?: string): string {
     .replace(/[\u0300-\u036f]/g, '')
     .replace(NOISE_TAG_REGEX, ' ')
     .replace(/['’`]/g, '')
+    .replace(/&/g, ' and ')
+    .replace(/\bpart\s+one\b/gi, 'part 1')
+    .replace(/\bpart\s+two\b/gi, 'part 2')
+    .replace(/\bpart\s+three\b/gi, 'part 3')
+    .replace(/\bpart\s+four\b/gi, 'part 4')
+    .replace(/\biii\b/gi, '3')
+    .replace(/\bii\b/gi, '2')
+    .replace(/\biv\b/gi, '4')
     .replace(/[^a-zA-Z0-9\u3040-\u30ff\u4e00-\u9faf]+/g, ' ')
     .trim()
     .toLowerCase();
@@ -42,15 +57,30 @@ export function buildSearchQueries(item: DiscoveryItem): string[] {
   return candidates.slice(0, 4);
 }
 
-function tokenOverlapScore(a: string, b: string): number {
-  const tokensA = a.split(' ').filter(Boolean);
-  const tokensB = new Set(b.split(' ').filter(Boolean));
-  if (tokensA.length === 0 || tokensB.size === 0) return 0;
-  let hits = 0;
-  for (const token of tokensA) {
-    if (tokensB.has(token)) hits += 1;
+function getTokenMetrics(a: string, b: string): {
+  jaccard: number;
+  dice: number;
+  maxTokenCount: number;
+  sharedCount: number;
+} {
+  const setA = new Set(a.split(' ').filter(Boolean));
+  const setB = new Set(b.split(' ').filter(Boolean));
+  if (setA.size === 0 || setB.size === 0) {
+    return {jaccard: 0, dice: 0, maxTokenCount: 0, sharedCount: 0};
   }
-  return hits / Math.max(tokensA.length, tokensB.size);
+  let shared = 0;
+  for (const token of setA) {
+    if (setB.has(token)) shared += 1;
+  }
+  const union = setA.size + setB.size - shared;
+  const jaccard = union > 0 ? shared / union : 0;
+  const dice = (2 * shared) / (setA.size + setB.size);
+  return {
+    jaccard,
+    dice,
+    maxTokenCount: Math.max(setA.size, setB.size),
+    sharedCount: shared,
+  };
 }
 
 export function scoreProviderMatch(
@@ -70,26 +100,38 @@ export function scoreProviderMatch(
 
   let bestTitleScore = 0;
   let isExactTitle = false;
+  let isStrongTokenMatch = false;
 
   for (const target of titleCandidates) {
     if (postNormalized === target) {
       bestTitleScore = 100;
       isExactTitle = true;
+      isStrongTokenMatch = true;
       break;
     }
-    if (postNormalized.startsWith(target + ' ') || target.startsWith(postNormalized + ' ')) {
-      bestTitleScore = Math.max(bestTitleScore, 84);
-    } else if (postNormalized.includes(target) || target.includes(postNormalized)) {
-      bestTitleScore = Math.max(bestTitleScore, 74);
-    } else {
-      const overlap = tokenOverlapScore(target, postNormalized);
-      if (overlap >= 0.6) {
-        bestTitleScore = Math.max(bestTitleScore, Math.round(overlap * 70));
+
+    const {jaccard, dice} = getTokenMetrics(target, postNormalized);
+    // Prevent naive single-word substring contamination (e.g., "Soul" vs "The Hunchback Soul of Paris")
+    if (dice >= 0.85 && jaccard >= 0.74) {
+      const candidateScore = Math.round(78 + dice * 16);
+      if (candidateScore > bestTitleScore) {
+        bestTitleScore = candidateScore;
+        isStrongTokenMatch = true;
+      }
+    } else if (dice >= 0.74 && jaccard >= 0.6) {
+      const candidateScore = Math.round(64 + dice * 18);
+      if (candidateScore > bestTitleScore) {
+        bestTitleScore = candidateScore;
+        isStrongTokenMatch = true;
+      }
+    } else if (dice >= 0.58 && jaccard >= 0.42) {
+      const candidateScore = Math.round(36 + dice * 35);
+      if (candidateScore > bestTitleScore) {
+        bestTitleScore = candidateScore;
       }
     }
   }
 
-  // Fallback partial match if user manually typed custom query or provider shortened title
   if (bestTitleScore === 0) {
     return null;
   }
@@ -97,31 +139,64 @@ export function scoreProviderMatch(
   const itemYear = extractYear(item.year);
   const postYear =
     extractYear(post.title) || extractYear(post.tag) || extractYear(post.cornerTag);
+
   let yearBonus = 0;
-  let yearMatched = false;
+  let yearState: 'none' | 'exact' | 'close' | 'off' | 'mismatch' = 'none';
 
   if (itemYear && postYear) {
-    if (itemYear === postYear) {
-      yearBonus = 22;
-      yearMatched = true;
-    } else if (Math.abs(Number(itemYear) - Number(postYear)) <= 1) {
-      yearBonus = 8;
-    } else {
+    const diff = Math.abs(Number(itemYear) - Number(postYear));
+    if (diff === 0) {
+      yearBonus = 25;
+      yearState = 'exact';
+    } else if (diff === 1) {
+      yearBonus = 10;
+      yearState = 'close';
+    } else if (diff === 2) {
       yearBonus = -18;
+      yearState = 'off';
+    } else {
+      yearBonus = -55;
+      yearState = 'mismatch';
     }
   }
 
   const score = bestTitleScore + yearBonus;
-  if (score < 38) return null;
+  // Disqualify heavily year-mismatched partial titles outright
+  if (yearState === 'mismatch' && !isExactTitle) {
+    return null;
+  }
+  if (score < 38) {
+    return null;
+  }
 
-  const matchQuality: MatchQuality =
-    isExactTitle && yearMatched
-      ? 'year'
-      : isExactTitle
-        ? 'exact'
-        : bestTitleScore >= 72
-          ? 'good'
-          : 'partial';
+  let matchQuality: MatchQuality;
+  if (yearState === 'mismatch' || yearState === 'off') {
+    // Year conflicts (>= 2 yrs) can never hold Exact Title or Strong Match
+    matchQuality = 'partial';
+  } else if (isExactTitle && yearState === 'exact') {
+    matchQuality = 'year';
+  } else if (isExactTitle) {
+    matchQuality = 'exact';
+  } else if (isStrongTokenMatch && bestTitleScore >= 74) {
+    matchQuality = 'good';
+  } else {
+    matchQuality = 'partial';
+  }
 
   return {score, matchQuality};
+}
+
+export function sortMatchedProviderPosts(
+  matches: MatchedProviderPost[],
+  priorityRank: Map<string, number>,
+): MatchedProviderPost[] {
+  return [...matches].sort((a, b) => {
+    const tierDiff =
+      MATCH_QUALITY_TIER[b.matchQuality] - MATCH_QUALITY_TIER[a.matchQuality];
+    if (tierDiff !== 0) return tierDiff;
+    if (b.score !== a.score) return b.score - a.score;
+    const rankA = priorityRank.get(a.providerKey) ?? 9999;
+    const rankB = priorityRank.get(b.providerKey) ?? 9999;
+    return rankA - rankB;
+  });
 }

@@ -24,6 +24,7 @@ import {
   buildSearchQueries,
   normalizeTitle,
   scoreProviderMatch,
+  sortMatchedProviderPosts,
   type DiscoveryItem,
   type MatchedProviderPost,
 } from '../../lib/discovery';
@@ -76,7 +77,7 @@ const QUALITY_BADGES: Record<
     text: ALTSTREAM_COLORS.accents.skyDeep,
   },
   partial: {
-    label: 'Match',
+    label: 'Possible Match',
     bg: ALTSTREAM_COLORS.accents.amberSoft,
     border: 'rgba(245, 158, 11, 0.35)',
     text: ALTSTREAM_COLORS.accents.amberDeep,
@@ -110,6 +111,7 @@ export const AvailableSourcesSheet: React.FC<AvailableSourcesSheetProps> = ({
   const [manualQuery, setManualQuery] = useState(item.title);
   const [activeQuery, setActiveQuery] = useState(item.title);
   const [matches, setMatches] = useState<MatchedProviderPost[]>([]);
+  const [showOtherMatches, setShowOtherMatches] = useState(false);
   const [statuses, setStatuses] = useState<ProviderStatusEntry[]>([]);
   const [isSearching, setIsSearching] = useState(false);
   const abortRef = useRef<AbortController | null>(null);
@@ -130,6 +132,7 @@ export const AvailableSourcesSheet: React.FC<AvailableSourcesSheetProps> = ({
       const queries = isManualRun ? [cleanManual] : buildSearchQueries(item);
       setActiveQuery(queries[0] || item.title);
       setMatches([]);
+      setShowOtherMatches(false);
 
       const prioritySet = new Set(priorityProviderKeys);
       setStatuses(
@@ -234,7 +237,7 @@ export const AvailableSourcesSheet: React.FC<AvailableSourcesSheetProps> = ({
                 providerName: provider.display_name,
                 providerIcon: provider.icon,
                 post,
-                score: 48 + (prioritySet.has(pKey) ? 15 : 0),
+                score: 45 + (prioritySet.has(pKey) ? 15 : 0),
                 matchQuality: 'partial',
                 matchedQuery: cleanManual,
               });
@@ -254,16 +257,7 @@ export const AvailableSourcesSheet: React.FC<AvailableSourcesSheetProps> = ({
           );
 
           if (scored.length > 0) {
-            setMatches(prev => {
-              const next = [...prev, ...scored];
-              next.sort((a, b) => {
-                if (b.score !== a.score) return b.score - a.score;
-                const rA = rank.get(a.providerKey) ?? 9999;
-                const rB = rank.get(b.providerKey) ?? 9999;
-                return rA - rB;
-              });
-              return next;
-            });
+            setMatches(prev => sortMatchedProviderPosts([...prev, ...scored], rank));
           }
         },
       })
@@ -571,7 +565,7 @@ export const AvailableSourcesSheet: React.FC<AvailableSourcesSheetProps> = ({
 
           {/* Matched Results */}
           <FlatList
-            data={matches}
+            data={showOtherMatches ? matches : matches.filter(m => m.matchQuality !== 'partial')}
             keyExtractor={m => `${m.providerKey}:${m.post.link}`}
             showsVerticalScrollIndicator={false}
             contentContainerStyle={{
@@ -579,8 +573,39 @@ export const AvailableSourcesSheet: React.FC<AvailableSourcesSheetProps> = ({
               paddingBottom: 28,
               gap: 10,
             }}
+            ListFooterComponent={(() => {
+              const weakCount = matches.filter(m => m.matchQuality === 'partial').length;
+              if (weakCount === 0) return null;
+              return (
+                <BouncyPressable
+                  onPress={() => setShowOtherMatches(prev => !prev)}
+                  hapticPreset="softSelect"
+                  style={{
+                    alignSelf: 'center',
+                    marginTop: 6,
+                    paddingHorizontal: 14,
+                    paddingVertical: 8,
+                    borderRadius: 999,
+                    backgroundColor: ALTSTREAM_COLORS.accents.amberSoft,
+                    borderWidth: 1,
+                    borderColor: 'rgba(245, 158, 11, 0.35)',
+                  }}>
+                  <AppText
+                    role="labelSmall"
+                    style={{
+                      color: ALTSTREAM_COLORS.accents.amberDeep,
+                      fontWeight: '800',
+                    }}>
+                    {showOtherMatches
+                      ? `Hide other matches (${weakCount})`
+                      : `Show other matches (${weakCount})`}
+                  </AppText>
+                </BouncyPressable>
+              );
+            })()}
             ListEmptyComponent={
-              <View style={{alignItems: 'center', paddingVertical: 32, gap: 10}}>
+              <View
+                style={{alignItems: 'center', paddingVertical: 32, gap: 10}}>
                 {isSearching ? (
                   <>
                     <ActivityIndicator
@@ -604,6 +629,15 @@ export const AvailableSourcesSheet: React.FC<AvailableSourcesSheetProps> = ({
                       textAlign: 'center',
                     }}>
                     No installed providers found. Install providers in Settings → Provider Manager.
+                  </AppText>
+                ) : matches.some(m => m.matchQuality === 'partial') && !showOtherMatches ? (
+                  <AppText
+                    role="bodyMedium"
+                    style={{
+                      color: ALTSTREAM_COLORS.text.secondary,
+                      textAlign: 'center',
+                    }}>
+                    No exact or strong matches found. Tap below to inspect weaker candidates.
                   </AppText>
                 ) : (
                   <AppText

@@ -3,11 +3,41 @@ import type {DiscoveryMode} from '../storage/SettingsStorage';
 
 export type DiscoveryMediaType = 'movie' | 'series' | 'anime';
 
+export interface DiscoveryCast {
+  id: string;
+  name: string;
+  character?: string;
+  profileUrl?: string;
+}
+
+export interface DiscoveryTrailer {
+  id: string;
+  name: string;
+  site: string;
+  key: string;
+  type?: string;
+  url?: string;
+}
+
+export interface DiscoveryEpisode {
+  episodeNumber: number;
+  seasonNumber: number;
+  name: string;
+  overview?: string;
+  stillUrl?: string;
+  airDate?: string;
+  runtime?: string;
+  rating?: string;
+}
+
 export interface DiscoverySeason {
   seasonNumber: number;
   name: string;
   episodeCount: number;
   poster?: string;
+  overview?: string;
+  airDate?: string;
+  episodes?: DiscoveryEpisode[];
 }
 
 export interface DiscoveryItem {
@@ -19,6 +49,10 @@ export interface DiscoveryItem {
   alternateTitles?: string[];
   year?: string;
   overview?: string;
+  tagline?: string;
+  certification?: string;
+  status?: string;
+  director?: string;
   poster?: string;
   backdrop?: string;
   logo?: string;
@@ -30,7 +64,13 @@ export interface DiscoveryItem {
   aioType?: string;
   aioId?: string;
   seasons?: DiscoverySeason[];
+  cast?: DiscoveryCast[];
+  trailers?: DiscoveryTrailer[];
+  similar?: DiscoveryItem[];
+  aioVideosBySeason?: Record<number, DiscoveryEpisode[]>;
 }
+
+export type DiscoveryDetail = DiscoveryItem;
 
 export interface DiscoveryCatalogRow {
   id: string;

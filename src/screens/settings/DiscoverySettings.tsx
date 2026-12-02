@@ -140,16 +140,47 @@ const DiscoverySettings = () => {
     clearAllDiscoveryCaches();
 
     const targetMode: Exclude<DiscoveryMode, 'off'> =
-      mode === 'aiometadata' || (mode === 'off' && Boolean(cleanAio) && !cleanTmdb)
-        ? 'aiometadata'
-        : 'tmdb';
+      mode === 'tmdb'
+        ? 'tmdb'
+        : mode === 'aiometadata'
+          ? 'aiometadata'
+          : cleanTmdb && !cleanAio
+            ? 'tmdb'
+            : cleanAio
+              ? 'aiometadata'
+              : 'tmdb';
 
     setTesting(true);
     setTestResult(null);
-    testDiscoveryConnection(
-      targetMode,
-      targetMode === 'tmdb' ? cleanTmdb : cleanAio,
-    )
+
+    if (targetMode === 'aiometadata') {
+      testDiscoveryConnection('aiometadata', cleanAio)
+        .then(async aioRes => {
+          if (!aioRes.ok || !cleanTmdb) {
+            setTestResult(aioRes);
+            return;
+          }
+          const tmdbRes = await testDiscoveryConnection('tmdb', cleanTmdb);
+          setTestResult({
+            ok: aioRes.ok,
+            message: tmdbRes.ok
+              ? `${aioRes.message} Hybrid TMDB fallback verified.`
+              : `${aioRes.message} (Hybrid TMDB note: ${tmdbRes.message})`,
+          });
+        })
+        .catch((err: any) => {
+          setTestResult({
+            ok: false,
+            message: err?.message || 'Connection test failed.',
+          });
+        })
+        .then(() => {
+          setTesting(false);
+        });
+      return;
+    }
+
+    testDiscoveryConnection('tmdb', cleanTmdb)
       .then(result => {
         setTestResult(result);
       })
@@ -278,6 +309,8 @@ const DiscoverySettings = () => {
                 <BouncyPressable
                   key={option.key}
                   onPress={() => {
+                    commitTmdb();
+                    commitAio();
                     setMode(option.key);
                     setTestResult(null);
                   }}
@@ -591,6 +624,15 @@ const DiscoverySettings = () => {
                   </AppText>
                 </View>
               ) : null}
+
+              <AppText
+                role="labelSmall"
+                style={{
+                  color: ALTSTREAM_COLORS.text.muted,
+                  lineHeight: 16,
+                }}>
+                TMDB mode works standalone with an empty manifest URL. Adding both enables automatic TMDB hybrid fallback for missing episode stills, cast, and synopses.
+              </AppText>
             </View>
           </GlassSurface>
         </View>

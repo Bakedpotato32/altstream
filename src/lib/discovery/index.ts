@@ -3,25 +3,34 @@ import {
   clearAioDiscoveryCache,
   getAioDetails,
   getAioHomeCatalogs,
+  getAioSeasonEpisodes,
   searchAioCatalogs,
   testAioConnection,
 } from './aioClient';
 import {
   clearTmdbDiscoveryCache,
+  fetchSeasonEpisodes,
   getTmdbDetails,
   getTmdbHomeCatalogs,
+  resolveEffectiveTmdbKey,
   searchTmdb,
   testTmdbConnection,
 } from './tmdbClient';
 import type {
   DiscoveryCatalogRow,
+  DiscoveryEpisode,
   DiscoveryItem,
   DiscoveryTestResult,
 } from './types';
 
 export * from './types';
 export * from './matcher';
-export {clearAioDiscoveryCache, clearTmdbDiscoveryCache};
+export {
+  clearAioDiscoveryCache,
+  clearTmdbDiscoveryCache,
+  fetchSeasonEpisodes,
+  resolveEffectiveTmdbKey,
+};
 
 export function clearAllDiscoveryCaches(): void {
   clearTmdbDiscoveryCache();
@@ -67,4 +76,17 @@ export async function getDiscoveryItemDetails(
     return getTmdbDetails(item, signal);
   }
   return getAioDetails(item, signal);
+}
+
+export async function fetchDiscoverySeasonEpisodes(
+  item: DiscoveryItem,
+  seasonNumber: number,
+  signal?: AbortSignal,
+): Promise<DiscoveryEpisode[]> {
+  if (item.source === 'tmdb') {
+    const tmdbId = item.tmdbId || Number(item.id.split(':').pop());
+    if (!Number.isFinite(tmdbId) || !tmdbId) return [];
+    return fetchSeasonEpisodes(tmdbId, seasonNumber, signal);
+  }
+  return getAioSeasonEpisodes(item, seasonNumber, signal);
 }

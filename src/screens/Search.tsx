@@ -163,7 +163,10 @@ const Search = () => {
   const [searchResults, setSearchResults] = useState<OMDBResult[]>([]);
   const [discoveryResults, setDiscoveryResults] = useState<DiscoveryItem[]>([]);
   const [discoverySearching, setDiscoverySearching] = useState(false);
+  const [discoveryError, setDiscoveryError] = useState<string | null>(null);
   const discoveryMode = useDiscoveryStore(state => state.mode);
+  const tmdbApiKey = useDiscoveryStore(state => state.tmdbApiKey);
+  const aioManifestUrl = useDiscoveryStore(state => state.aioManifestUrl);
   const homeSourceMode = useDiscoveryStore(state => state.homeSourceMode);
   const setHomeSourceMode = useDiscoveryStore(state => state.setHomeSourceMode);
   const discoveryAvailable = discoveryMode !== 'off';
@@ -254,17 +257,20 @@ const Search = () => {
     if (!isDiscoverySearch) {
       setDiscoveryResults([]);
       setDiscoverySearching(false);
+      setDiscoveryError(null);
       return;
     }
     const clean = searchText.trim();
     if (clean.length < 2) {
       setDiscoveryResults([]);
       setDiscoverySearching(false);
+      setDiscoveryError(null);
       return;
     }
     let cancelled = false;
     const controller = new AbortController();
     setDiscoverySearching(true);
+    setDiscoveryError(null);
     const timer = setTimeout(() => {
       searchDiscoveryCatalog(
         discoveryMode as Exclude<DiscoveryMode, 'off'>,
@@ -276,9 +282,12 @@ const Search = () => {
             setDiscoveryResults(items.slice(0, 30));
           }
         })
-        .catch(() => {
-          if (!cancelled) {
+        .catch((err: any) => {
+          if (!cancelled && !controller.signal.aborted) {
             setDiscoveryResults([]);
+            setDiscoveryError(
+              err?.message || 'Discovery search failed. Check settings.',
+            );
           }
         })
         .then(() => {
@@ -292,7 +301,7 @@ const Search = () => {
       controller.abort();
       clearTimeout(timer);
     };
-  }, [discoveryMode, isDiscoverySearch, searchText]);
+  }, [discoveryMode, isDiscoverySearch, searchText, tmdbApiKey, aioManifestUrl]);
 
   // Debounced OMDB search
   useEffect(() => {
@@ -650,6 +659,35 @@ const Search = () => {
                   keyboardShouldPersistTaps="handled"
                 />
               </TVFocusGuide>
+            ) : discoveryError ? (
+              <View className="flex-1 items-center justify-center px-8">
+                <View
+                  style={{
+                    paddingHorizontal: 18,
+                    paddingVertical: 14,
+                    borderRadius: 20,
+                    backgroundColor: ALTSTREAM_COLORS.accents.coralSoft,
+                    borderWidth: 1,
+                    borderColor: 'rgba(244, 63, 94, 0.35)',
+                    alignItems: 'center',
+                    gap: 8,
+                  }}>
+                  <MaterialCommunityIcons
+                    name="alert-circle-outline"
+                    size={24}
+                    color={ALTSTREAM_COLORS.accents.coralDeep}
+                  />
+                  <AppText
+                    role="bodyMedium"
+                    style={{
+                      color: ALTSTREAM_COLORS.accents.coralDeep,
+                      fontWeight: '700',
+                      textAlign: 'center',
+                    }}>
+                    {discoveryError}
+                  </AppText>
+                </View>
+              </View>
             ) : (
               <View className="flex-1 items-center justify-center px-8">
                 <AppText
