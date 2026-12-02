@@ -286,7 +286,11 @@ const Library = () => {
     if (isSelectionMode) {
       triggerHaptic(HapticFeedbackTypes.effectTick);
       toggleSelected(item.link);
-    } else if (item.provider === 'tmdb' || item.provider === 'aiometadata') {
+    } else if (
+      item.provider === 'auto' ||
+      item.provider === 'tmdb' ||
+      item.provider === 'aiometadata'
+    ) {
       const lowerLink = (item.link || '').toLowerCase();
       const mediaType = lowerLink.includes(':anime:')
         ? 'anime'

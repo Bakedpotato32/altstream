@@ -24,7 +24,7 @@ export {SettingsKeys};
  * Storage keys for settings
  */
 export type VerificationWindowPolicy = 'ask' | 'allow' | 'block';
-export type DiscoveryMode = 'off' | 'tmdb' | 'aiometadata';
+export type DiscoveryMode = 'auto' | 'tmdb' | 'aiometadata' | 'off';
 
 /**
  * Settings storage manager
@@ -1062,7 +1062,9 @@ export class SettingsStorage {
 
   getDiscoveryMode(): DiscoveryMode {
     const raw = mainStorage.getString(SettingsKeys.DISCOVERY_MODE);
-    return raw === 'tmdb' || raw === 'aiometadata' ? raw : 'off';
+    return raw === 'tmdb' || raw === 'aiometadata' || raw === 'off' || raw === 'auto'
+      ? raw
+      : 'auto';
   }
 
   setDiscoveryMode(mode: DiscoveryMode): void {

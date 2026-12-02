@@ -188,11 +188,8 @@ function TitlePreviewOverlay({
         poster: peek.poster || peek.backdrop || '',
         provider:
           peek.provider ||
-          (peek.discoveryItem?.source === 'aiometadata'
-            ? 'aiometadata'
-            : peek.discoveryItem
-              ? 'tmdb'
-              : ''),
+          peek.discoveryItem?.source ||
+          '',
       });
       showPrismToast({
         title: `Saved "${peek.title}" to Watchlist`,

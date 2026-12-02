@@ -217,11 +217,13 @@ const Settings = ({navigation}: Props) => {
   const [belowFoldReady, setBelowFoldReady] = React.useState(isTV);
   const discoveryMode = useDiscoveryStore(state => state.mode);
   const discoveryDescription =
-    discoveryMode === 'tmdb'
-      ? 'Active: TMDB API catalogs & multi-provider matching'
-      : discoveryMode === 'aiometadata'
-        ? 'Active: AIOMetadata manifest & multi-provider matching'
-        : 'Off (Classic Provider) — configure TMDB or AIOMetadata';
+    discoveryMode === 'auto'
+      ? 'Active: Zero-Setup Auto (Movies, Series & Anime)'
+      : discoveryMode === 'tmdb'
+        ? 'Active: TMDB API catalogs & multi-provider matching'
+        : discoveryMode === 'aiometadata'
+          ? 'Active: AIOMetadata manifest & multi-provider matching'
+          : 'Off (Classic Provider) — browse a single provider';
   const followedShowsCount = useFollowedShowsStore(state => state.shows.length);
   const followedUpdateInterval = useFollowedShowsStore(
     state => state.updateInterval,

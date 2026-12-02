@@ -277,6 +277,7 @@ const Search = () => {
 
   // Smart Search Hub loader (Trending / Genre quick-filters when query is empty)
   const hasHubBackend =
+    discoveryMode === 'auto' ||
     discoveryMode === 'aiometadata' ||
     discoveryMode === 'tmdb' ||
     Boolean(resolveEffectiveTmdbKey(tmdbApiKey));
@@ -291,7 +292,13 @@ const Search = () => {
       return;
     }
     const modeToUse: Exclude<DiscoveryMode, 'off'> =
-      discoveryMode === 'aiometadata' ? 'aiometadata' : 'tmdb';
+      discoveryMode === 'auto'
+        ? 'auto'
+        : discoveryMode === 'aiometadata'
+          ? 'aiometadata'
+          : discoveryMode === 'tmdb' || Boolean(resolveEffectiveTmdbKey(tmdbApiKey))
+            ? 'tmdb'
+            : 'auto';
 
     let cancelled = false;
     const controller = new AbortController();
@@ -611,9 +618,11 @@ const Search = () => {
                     fontWeight: '800',
                   }}>
                   {isDiscoverySearch
-                    ? discoveryMode === 'tmdb'
-                      ? 'Discovery · TMDB'
-                      : 'Discovery · AIO'
+                    ? discoveryMode === 'auto'
+                      ? 'Discovery · Auto'
+                      : discoveryMode === 'tmdb'
+                        ? 'Discovery · TMDB'
+                        : 'Discovery · AIO'
                     : 'Classic Search'}
                 </AppText>
               </TVFocusable>
@@ -659,9 +668,11 @@ const Search = () => {
                     fontWeight: '800',
                   }}>
                   {isDiscoverySearch
-                    ? discoveryMode === 'tmdb'
-                      ? 'Discovery · TMDB'
-                      : 'Discovery · AIO'
+                    ? discoveryMode === 'auto'
+                      ? 'Discovery · Auto'
+                      : discoveryMode === 'tmdb'
+                        ? 'Discovery · TMDB'
+                        : 'Discovery · AIO'
                     : 'Classic Search'}
                 </AppText>
               </FluidPressable>

@@ -9,6 +9,15 @@ import {
   testAioConnection,
 } from './aioClient';
 import {
+  clearAutoDiscoveryCache,
+  getAutoDetails,
+  getAutoHomeCatalogs,
+  getAutoQuickCategory,
+  getAutoSeasonEpisodes,
+  searchAutoCatalogs,
+  testAutoConnection,
+} from './autoDiscovery';
+import {
   clearTmdbDiscoveryCache,
   fetchSeasonEpisodes,
   getTmdbDetails,
@@ -32,12 +41,14 @@ export * from './showMemory';
 export * from './headlessResolver';
 export {
   clearAioDiscoveryCache,
+  clearAutoDiscoveryCache,
   clearTmdbDiscoveryCache,
   fetchSeasonEpisodes,
   resolveEffectiveTmdbKey,
 };
 
 export function clearAllDiscoveryCaches(): void {
+  clearAutoDiscoveryCache();
   clearTmdbDiscoveryCache();
   clearAioDiscoveryCache();
 }
@@ -46,6 +57,9 @@ export async function testDiscoveryConnection(
   mode: Exclude<DiscoveryMode, 'off'>,
   valueOverride?: string,
 ): Promise<DiscoveryTestResult> {
+  if (mode === 'auto') {
+    return testAutoConnection();
+  }
   if (mode === 'tmdb') {
     return testTmdbConnection(valueOverride);
   }
@@ -56,6 +70,9 @@ export async function getDiscoveryHomeCatalogs(
   mode: Exclude<DiscoveryMode, 'off'>,
   signal?: AbortSignal,
 ): Promise<DiscoveryCatalogRow[]> {
+  if (mode === 'auto') {
+    return getAutoHomeCatalogs(signal);
+  }
   if (mode === 'tmdb') {
     return getTmdbHomeCatalogs(signal);
   }
@@ -67,6 +84,9 @@ export async function searchDiscoveryCatalog(
   query: string,
   signal?: AbortSignal,
 ): Promise<DiscoveryItem[]> {
+  if (mode === 'auto') {
+    return searchAutoCatalogs(query, signal);
+  }
   if (mode === 'tmdb') {
     return searchTmdb(query, signal);
   }
@@ -77,6 +97,9 @@ export async function getDiscoveryItemDetails(
   item: DiscoveryItem,
   signal?: AbortSignal,
 ): Promise<DiscoveryItem> {
+  if (item.source === 'auto') {
+    return getAutoDetails(item, signal);
+  }
   if (item.source === 'tmdb') {
     return getTmdbDetails(item, signal);
   }
@@ -100,6 +123,9 @@ export async function getDiscoveryQuickCategory(
   category: string,
   signal?: AbortSignal,
 ): Promise<DiscoveryItem[]> {
+  if (mode === 'auto') {
+    return getAutoQuickCategory(category, signal);
+  }
   if (mode === 'tmdb') {
     return getTmdbQuickCategory(category, signal);
   }
@@ -111,6 +137,9 @@ export async function fetchDiscoverySeasonEpisodes(
   seasonNumber: number,
   signal?: AbortSignal,
 ): Promise<DiscoveryEpisode[]> {
+  if (item.source === 'auto') {
+    return getAutoSeasonEpisodes(item, seasonNumber, signal);
+  }
   if (item.source === 'tmdb') {
     const tmdbId = item.tmdbId || Number(item.id.split(':').pop());
     if (!Number.isFinite(tmdbId) || !tmdbId) return [];

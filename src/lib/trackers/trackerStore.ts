@@ -28,15 +28,20 @@ const readAutoScrobble = (): boolean => {
 };
 
 export function trackerEntryToDiscoveryItem(entry: TrackerListEntry): DiscoveryItem {
-  const useTmdb = Boolean(entry.tmdbId) || Boolean(resolveEffectiveTmdbKey());
+  const hasTmdb = Boolean(entry.tmdbId) || Boolean(resolveEffectiveTmdbKey());
   const tmdbType = entry.mediaType === 'movie' ? 'movie' : 'tv';
+  const useAuto = !hasTmdb;
   const id = entry.tmdbId
     ? `tmdb:${tmdbType}:${entry.tmdbId}`
-    : `tracker:${entry.provider}:${entry.key}`;
+    : useAuto && entry.anilistId
+      ? `auto:anime:${entry.anilistId}`
+      : useAuto && entry.imdbId
+        ? `auto:${entry.mediaType === 'movie' ? 'movie' : 'series'}:${entry.imdbId}`
+        : `tracker:${entry.provider}:${entry.key}`;
 
   return {
     id,
-    source: useTmdb ? 'tmdb' : 'aiometadata',
+    source: hasTmdb ? 'tmdb' : 'auto',
     mediaType: entry.mediaType,
     title: entry.title,
     originalTitle: entry.originalTitle,
@@ -49,6 +54,8 @@ export function trackerEntryToDiscoveryItem(entry: TrackerListEntry): DiscoveryI
     tmdbId: entry.tmdbId,
     imdbId: entry.imdbId,
     malId: entry.malId,
+    aioId: entry.anilistId ? String(entry.anilistId) : entry.imdbId,
+    aioType: entry.mediaType,
   };
 }
 

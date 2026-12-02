@@ -13,7 +13,7 @@ import {
 } from '../providers/providerHealth';
 import type {EpisodeLink, Info, Link, Post} from '../providers/types';
 import {extensionManager, providerManager} from '../services';
-import {cacheStorage, settingsStorage} from '../storage';
+import {cacheStorage, extensionStorage, settingsStorage} from '../storage';
 import type {ProviderExtension} from '../storage/extensionStorage';
 import {isExcludedQuality} from '../streamQuality';
 import {isTV} from '../tv';
@@ -784,6 +784,20 @@ export async function resolveDiscoveryInstantPlayback({
   signal?: AbortSignal;
   onStatus?: (message: string) => void;
 }): Promise<InstantPlaybackResult> {
+  let effectiveInstalled = installedProviders;
+  let effectivePriority = priorityProviderKeys;
+  if (effectiveInstalled.length === 0) {
+    onStatus?.('Setting up streaming sources...');
+    try {
+      const {ensureDefaultSourcesInstalled} = await import(
+        '../bootstrapDefaultSources'
+      );
+      await ensureDefaultSourcesInstalled({quiet: true});
+      effectiveInstalled = extensionStorage.getInstalledProviders().filter(p => !p.disabled);
+      effectivePriority = settingsStorage.getDiscoveryPriorityProviders();
+    } catch {}
+  }
+
   const targetLabel =
     seasonNumber !== undefined && episodeNumber !== undefined
       ? `S${seasonNumber} E${episodeNumber}`
@@ -794,7 +808,7 @@ export async function resolveDiscoveryInstantPlayback({
 
   // 1. Check Per-Show Sticky Memory first
   if (memory) {
-    const stickyProvider = installedProviders.find(
+    const stickyProvider = effectiveInstalled.find(
       p => p.value === memory.providerValue,
     );
     if (stickyProvider) {
@@ -858,14 +872,14 @@ export async function resolveDiscoveryInstantPlayback({
 
   // 2. Iterate through top 3 Priority Providers in order (or top 3 installed if none set)
   const providerByKey = new Map(
-    installedProviders.map(p => [providerOrderKey(p), p]),
+    effectiveInstalled.map(p => [providerOrderKey(p), p]),
   );
-  const orderedPriority = priorityProviderKeys
+  const orderedPriority = effectivePriority
     .map(k => providerByKey.get(k))
     .filter((p): p is ProviderExtension => Boolean(p));
 
   const basePool =
-    orderedPriority.length > 0 ? orderedPriority : installedProviders;
+    orderedPriority.length > 0 ? orderedPriority : effectiveInstalled;
   const healthFilteredPool = isSkipOfflineProvidersEnabled()
     ? basePool.filter(p => getCachedProviderHealth(p)?.status !== 'offline')
     : basePool;

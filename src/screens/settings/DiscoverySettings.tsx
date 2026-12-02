@@ -46,13 +46,13 @@ const MODE_OPTIONS: {
   accentText: string;
 }[] = [
   {
-    key: 'off',
-    title: 'Off (Classic Provider)',
-    subtitle: 'Browse catalogs directly from one selected Vega provider.',
-    icon: 'television-classic',
-    accent: ALTSTREAM_COLORS.text.secondary,
-    accentBg: 'rgba(15, 23, 42, 0.08)',
-    accentText: ALTSTREAM_COLORS.text.primary,
+    key: 'auto',
+    title: 'Auto (Zero-Setup • Built-in)',
+    subtitle: 'Instant Movies, TV Series & Anime via Cinemeta, AniList & Jikan. No API keys needed.',
+    icon: 'auto-fix',
+    accent: ALTSTREAM_COLORS.accents.emerald,
+    accentBg: ALTSTREAM_COLORS.accents.emeraldSoft,
+    accentText: ALTSTREAM_COLORS.accents.emeraldDeep,
   },
   {
     key: 'tmdb',
@@ -68,9 +68,18 @@ const MODE_OPTIONS: {
     title: 'AIOMetadata Manifest',
     subtitle: 'Load custom Stremio-compatible manifest catalogs & metadata.',
     icon: 'compass-rose',
-    accent: ALTSTREAM_COLORS.accents.emerald,
-    accentBg: ALTSTREAM_COLORS.accents.emeraldSoft,
-    accentText: ALTSTREAM_COLORS.accents.emeraldDeep,
+    accent: ALTSTREAM_COLORS.accents.cyan,
+    accentBg: ALTSTREAM_COLORS.accents.cyanSoft,
+    accentText: ALTSTREAM_COLORS.accents.cyanDeep,
+  },
+  {
+    key: 'off',
+    title: 'Off (Classic Provider)',
+    subtitle: 'Browse catalogs directly from one selected Vega provider.',
+    icon: 'television-classic',
+    accent: ALTSTREAM_COLORS.text.secondary,
+    accentBg: 'rgba(15, 23, 42, 0.08)',
+    accentText: ALTSTREAM_COLORS.text.primary,
   },
 ];
 
@@ -197,18 +206,37 @@ const DiscoverySettings = () => {
     clearAllDiscoveryCaches();
 
     const targetMode: Exclude<DiscoveryMode, 'off'> =
-      mode === 'tmdb'
-        ? 'tmdb'
-        : mode === 'aiometadata'
-          ? 'aiometadata'
-          : cleanTmdb && !cleanAio
-            ? 'tmdb'
-            : cleanAio
-              ? 'aiometadata'
-              : 'tmdb';
+      mode === 'auto'
+        ? 'auto'
+        : mode === 'tmdb'
+          ? 'tmdb'
+          : mode === 'aiometadata'
+            ? 'aiometadata'
+            : cleanTmdb && !cleanAio
+              ? 'tmdb'
+              : cleanAio
+                ? 'aiometadata'
+                : 'auto';
 
     setTesting(true);
     setTestResult(null);
+
+    if (targetMode === 'auto') {
+      testDiscoveryConnection('auto')
+        .then(result => {
+          setTestResult(result);
+        })
+        .catch((err: any) => {
+          setTestResult({
+            ok: false,
+            message: err?.message || 'Built-in Auto connection test failed.',
+          });
+        })
+        .then(() => {
+          setTesting(false);
+        });
+      return;
+    }
 
     if (targetMode === 'aiometadata') {
       testDiscoveryConnection('aiometadata', cleanAio)

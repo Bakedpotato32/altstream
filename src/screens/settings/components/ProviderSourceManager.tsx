@@ -1,6 +1,6 @@
 import {scheduleWhenIdle} from '../../../lib/performance/idleWork';
 import React, {useEffect, useMemo, useState} from 'react';
-import {View} from 'react-native';
+import {ActivityIndicator, View} from 'react-native';
 import {MaterialCommunityIcons, MaterialIcons} from '@expo/vector-icons';
 import {
   extensionStorage,
@@ -22,7 +22,9 @@ import {TVFocusable} from '../../../components/tv';
 import {isTV} from '../../../lib/tv/constants';
 import {AddSourceModal} from './AddSourceModal';
 import {SourcePickerModal} from './SourcePickerModal';
-import {PrismGlassCard} from '../../../components/ui';
+import {FluidPressable, PrismGlassCard, haptics} from '../../../components/ui';
+import {ensureDefaultSourcesInstalled} from '../../../lib/bootstrapDefaultSources';
+import {ALTSTREAM_COLORS} from '../../../components/ui/altstreamTheme';
 
 const RAW_GITHUB_PREFIX = 'https://raw.githubusercontent.com/';
 const INVALID_SOURCE_MESSAGE =
@@ -52,6 +54,7 @@ const ProviderSourceManager = ({
   const [sourceToRemove, setSourceToRemove] = useState<string>();
   const [prefillValue, setPrefillValue] = useState<string>();
   const [prefillToken, setPrefillToken] = useState<string>();
+  const [restoringDefaults, setRestoringDefaults] = useState(false);
 
   const defaultSource = useMemo(() => {
     return sources.find(item => item.isDefault) || sources[0];
@@ -160,6 +163,21 @@ const ProviderSourceManager = ({
     await onSourceChanged(extensionStorage.getProviderSource());
   };
 
+  const handleRestoreDefaults = async () => {
+    if (restoringDefaults) return;
+    haptics.lightTap();
+    setRestoringDefaults(true);
+    try {
+      await ensureDefaultSourcesInstalled({force: true});
+      const nextSources = extensionStorage.getProviderSources();
+      setSources(nextSources);
+      setShowAddDialog(false);
+      await onSourceChanged(extensionStorage.getProviderSource());
+    } finally {
+      setRestoringDefaults(false);
+    }
+  };
+
   if (!visible) {
     return null;
   }
@@ -241,6 +259,50 @@ const ProviderSourceManager = ({
             <MaterialCommunityIcons name="plus" size={28} color="#059669" />
           </TVFocusable>
         </PrismGlassCard>
+      </View>
+
+      <View className="mt-2.5">
+        <FluidPressable
+          onPress={() => void handleRestoreDefaults()}
+          disabled={restoringDefaults}
+          sheenBorderRadius={16}
+          accessibilityRole="button"
+          accessibilityLabel="Restore Default Sources">
+          <PrismGlassCard accent="emerald" radius={16} elevation="soft">
+            <View
+              style={{
+                flexDirection: 'row',
+                alignItems: 'center',
+                justifyContent: 'center',
+                gap: 8,
+                paddingVertical: 11,
+                paddingHorizontal: 14,
+              }}>
+              {restoringDefaults ? (
+                <ActivityIndicator
+                  size="small"
+                  color={ALTSTREAM_COLORS.accents.emeraldDeep}
+                />
+              ) : (
+                <MaterialCommunityIcons
+                  name="backup-restore"
+                  size={18}
+                  color={ALTSTREAM_COLORS.accents.emeraldDeep}
+                />
+              )}
+              <Text
+                role="labelLarge"
+                style={{
+                  color: ALTSTREAM_COLORS.accents.emeraldDeep,
+                  fontWeight: '800',
+                }}>
+                {restoringDefaults
+                  ? 'Restoring vega-org sources...'
+                  : 'Restore Default Sources (vega-org)'}
+              </Text>
+            </View>
+          </PrismGlassCard>
+        </FluidPressable>
       </View>
 
       <SourcePickerModal

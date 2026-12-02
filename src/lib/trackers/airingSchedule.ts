@@ -114,8 +114,8 @@ async function fetchAniListTodaySchedule(
         : undefined;
 
     const discoveryItem: DiscoveryItem = {
-      id: `anilist:${media.id}`,
-      source: useTmdb ? 'tmdb' : 'aiometadata',
+      id: `auto:anime:${media.id}`,
+      source: useTmdb ? 'tmdb' : 'auto',
       mediaType: 'anime',
       title,
       originalTitle: media.title?.romaji?.trim() || undefined,
@@ -126,6 +126,8 @@ async function fetchAniListTodaySchedule(
       rating,
       genres: Array.isArray(media.genres) ? media.genres.slice(0, 4) : undefined,
       malId: typeof media.idMal === 'number' ? media.idMal : undefined,
+      aioId: String(media.id),
+      aioType: 'anime',
     };
 
     items.push({

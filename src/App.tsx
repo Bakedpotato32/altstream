@@ -65,6 +65,8 @@ import {SettingsKeys} from './lib/storage/settingsKeys';
 import {syncParallelStreaming} from './lib/parallelStreaming';
 import {updateProvidersService} from './lib/services/UpdateProviders';
 import {checkStartupNotice} from './lib/services/startupNotice';
+import {ensureDefaultSourcesInstalled} from './lib/bootstrapDefaultSources';
+import {extensionStorage} from './lib/storage/extensionStorage';
 import useRollingUpdaterStore from './lib/services/rollingUpdater';
 import {
   refreshRemoteDefaults,
@@ -924,6 +926,26 @@ const App = () => {
       unsubscribe();
     };
   }, [hasFirebase]);
+
+  // Initialize default `"vega-org"` provider source & zero-setup streaming on first launch
+  useEffect(() => {
+    const cancelIdleBootstrap = scheduleWhenIdle(() => {
+      void ensureDefaultSourcesInstalled();
+    }, 350);
+    const bootstrapAppStateSub = AppState.addEventListener('change', state => {
+      if (state !== 'active') return;
+      const hasDefaultProviders = extensionStorage
+        .getInstalledProviders()
+        .some(p => p.source?.author?.toLowerCase() === 'vega-org');
+      if (!hasDefaultProviders) {
+        void ensureDefaultSourcesInstalled({quiet: true});
+      }
+    });
+    return () => {
+      cancelIdleBootstrap();
+      bootstrapAppStateSub.remove();
+    };
+  }, []);
 
   // Initialize update service
   useEffect(() => {
