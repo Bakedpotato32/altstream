@@ -133,7 +133,7 @@ jobs:
           chmod +x android/gradlew
           cd android
           ./gradlew ${{ steps.target.outputs.gradle_task }} \
-            --no-daemon --build-cache --parallel --max-workers=3 \
+            --no-daemon --no-build-cache --parallel --max-workers=3 \
             -x lint -x test --console=plain --stacktrace \
             '-Dorg.gradle.jvmargs=-Xmx5120m -XX:MaxMetaspaceSize=1024m -XX:+UseG1GC' \
             -Pkotlin.compiler.execution.strategy=in-process \
