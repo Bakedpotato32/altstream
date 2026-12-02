@@ -7,11 +7,13 @@ import {
   Image,
   Linking,
   ScrollView,
+  Share,
   View,
 } from 'react-native';
 import LinearGradient from 'react-native-linear-gradient';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
 import type {HomeStackParamList} from '../../App';
+import {sanitizeRating} from '../../components/MediaPosterCard';
 import AvailableSourcesSheet from '../../components/discovery/AvailableSourcesSheet';
 import {useFloatingTabBarInset} from '../../components/navigation/FloatingTabBarInsetContext';
 import {TVFocusable} from '../../components/tv';
@@ -24,6 +26,7 @@ import {
   AmbientCanvas,
   BouncyPressable,
   GlassSurface,
+  haptics,
 } from '../../components/ui';
 import AppText from '../../components/ui/Text';
 import {
@@ -36,6 +39,7 @@ import {
 import {useVisibleInstalledProviders} from '../../lib/hooks/useVisibleProviders';
 import {isTV} from '../../lib/tv';
 import {useTVFocusBorderColor} from '../../lib/tv/useTVFocusBorderColor';
+import useWatchListStore from '../../lib/zustand/watchListStore';
 
 type Props = NativeStackScreenProps<HomeStackParamList, 'DiscoveryDetails'>;
 
@@ -70,16 +74,27 @@ const DiscoveryDetails = ({route, navigation}: Props) => {
 
   const [item, setItem] = useState<DiscoveryItem>(route.params.item);
   const [sheetVisible, setSheetVisible] = useState(false);
+  const [episodeHint, setEpisodeHint] = useState<string | undefined>(undefined);
+  const [synopsisExpanded, setSynopsisExpanded] = useState(false);
   const [selectedSeason, setSelectedSeason] = useState<number | null>(null);
   const [seasonEpisodesMap, setSeasonEpisodesMap] = useState<
     Record<number, DiscoveryEpisode[]>
   >({});
   const [episodesLoading, setEpisodesLoading] = useState(false);
 
+  const watchList = useWatchListStore(state => state.watchList);
+  const inWatchlist = useMemo(
+    () => watchList.some(w => w.link === item.id),
+    [item.id, watchList],
+  );
+
   useEffect(() => {
     setItem(route.params.item);
     setSelectedSeason(null);
     setSeasonEpisodesMap({});
+    setSynopsisExpanded(false);
+    setEpisodeHint(undefined);
+
     const controller = new AbortController();
     getDiscoveryItemDetails(route.params.item, controller.signal)
       .then(enriched => {
@@ -100,7 +115,6 @@ const DiscoveryDetails = ({route, navigation}: Props) => {
     return () => controller.abort();
   }, [route.params.item]);
 
-  // Fetch season episodes lazily & cache in state when selectedSeason changes
   useEffect(() => {
     if (selectedSeason === null || item.mediaType === 'movie') return;
     const existing = seasonEpisodesMap[selectedSeason];
@@ -134,6 +148,38 @@ const DiscoveryDetails = ({route, navigation}: Props) => {
     };
   }, [item, seasonEpisodesMap, selectedSeason]);
 
+  const handleToggleWatchlist = useCallback(() => {
+    haptics.softSelect();
+    const {collections, removeItem, setItemCollections} =
+      useWatchListStore.getState();
+    if (inWatchlist) {
+      removeItem(item.id);
+    } else if (collections.length > 0) {
+      setItemCollections(
+        {
+          title: item.title,
+          poster: item.poster || item.backdrop || '',
+          link: item.id,
+          provider: item.source,
+        },
+        [collections[0].id],
+      );
+    }
+  }, [inWatchlist, item.backdrop, item.id, item.poster, item.source, item.title]);
+
+  const handleShare = useCallback(() => {
+    haptics.lightTap();
+    const tmdbLink =
+      item.tmdbId && item.source === 'tmdb'
+        ? `\nhttps://www.themoviedb.org/${item.mediaType === 'movie' ? 'movie' : 'tv'}/${item.tmdbId}`
+        : item.imdbId
+          ? `\nhttps://www.imdb.com/title/${item.imdbId}`
+          : '';
+    Share.share({
+      message: `${item.title}${item.year ? ` (${item.year})` : ''}${tmdbLink}`,
+    }).catch(() => {});
+  }, [item.imdbId, item.mediaType, item.source, item.title, item.tmdbId, item.year]);
+
   const handleSelectMatch = useCallback(
     (match: MatchedProviderPost) => {
       setSheetVisible(false);
@@ -145,6 +191,17 @@ const DiscoveryDetails = ({route, navigation}: Props) => {
     },
     [item.poster, navigation],
   );
+
+  const handleOpenStreamsForTitle = useCallback(() => {
+    setEpisodeHint(undefined);
+    setSheetVisible(true);
+  }, []);
+
+  const handleFindEpisodeStreams = useCallback((ep: DiscoveryEpisode) => {
+    haptics.lightTap();
+    setEpisodeHint(`S${ep.seasonNumber} E${ep.episodeNumber} · ${ep.name}`);
+    setSheetVisible(true);
+  }, []);
 
   const handleOpenTrailer = useCallback(() => {
     const primaryTrailer = item.trailers?.[0];
@@ -164,6 +221,13 @@ const DiscoveryDetails = ({route, navigation}: Props) => {
     return seasonEpisodesMap[selectedSeason] ?? [];
   }, [seasonEpisodesMap, selectedSeason]);
 
+  const validRating = sanitizeRating(item.rating);
+  const yearNum = item.year ? Number(item.year) : NaN;
+  const isUpcoming =
+    !validRating &&
+    Number.isFinite(yearNum) &&
+    yearNum > new Date().getFullYear();
+
   const typeBadgeColor =
     item.mediaType === 'anime'
       ? ALTSTREAM_COLORS.accents.coralSoft
@@ -177,6 +241,8 @@ const DiscoveryDetails = ({route, navigation}: Props) => {
         ? ALTSTREAM_COLORS.accents.emeraldDeep
         : ALTSTREAM_COLORS.accents.skyDeep;
 
+  const hasLongSynopsis = Boolean(item.overview && item.overview.length > 190);
+
   return (
     <View style={{flex: 1, backgroundColor: ALTSTREAM_COLORS.canvas.alabaster}}>
       <StatusBar style="dark" />
@@ -187,12 +253,12 @@ const DiscoveryDetails = ({route, navigation}: Props) => {
         contentContainerStyle={{
           paddingBottom: 48 + floatingTabBarInset,
         }}>
-        {/* Rounded Backdrop Header */}
+        {/* Rounded Full-Bleed Backdrop Header */}
         <View
           style={{
-            height: 310,
-            borderBottomLeftRadius: 28,
-            borderBottomRightRadius: 28,
+            height: 316,
+            borderBottomLeftRadius: 30,
+            borderBottomRightRadius: 30,
             overflow: 'hidden',
             backgroundColor: '#E2E8F0',
           }}>
@@ -205,15 +271,15 @@ const DiscoveryDetails = ({route, navigation}: Props) => {
           ) : null}
           <LinearGradient
             colors={[
-              'rgba(15, 23, 42, 0.16)',
-              'rgba(248, 250, 252, 0.25)',
+              'rgba(15, 23, 42, 0.14)',
+              'rgba(248, 250, 252, 0.24)',
               'rgba(248, 250, 252, 0.96)',
             ]}
-            locations={[0, 0.55, 1]}
+            locations={[0, 0.52, 1]}
             style={{position: 'absolute', inset: 0}}
           />
 
-          {/* Floating Back Button & Source Pill */}
+          {/* Floating Back, Watchlist, and Share Glass Circles */}
           <View
             style={{
               position: 'absolute',
@@ -270,41 +336,77 @@ const DiscoveryDetails = ({route, navigation}: Props) => {
               </BouncyPressable>
             )}
 
-            <View
-              style={{
-                paddingHorizontal: 12,
-                paddingVertical: 6,
-                borderRadius: 999,
-                backgroundColor: ALTSTREAM_GLASS.surfaceElevated,
-                borderWidth: 1,
-                borderColor: ALTSTREAM_BORDERS.innerWhite,
-              }}>
-              <AppText
-                role="labelSmall"
+            <View style={{flexDirection: 'row', alignItems: 'center', gap: 8}}>
+              <BouncyPressable
+                onPress={handleToggleWatchlist}
+                hapticPreset="softSelect"
+                accessibilityRole="button"
+                accessibilityLabel={inWatchlist ? 'Remove from Watchlist' : 'Add to Watchlist'}
                 style={{
-                  color: ALTSTREAM_COLORS.accents.skyDeep,
-                  fontWeight: '800',
-                  textTransform: 'uppercase',
+                  width: 42,
+                  height: 42,
+                  borderRadius: 21,
+                  backgroundColor: inWatchlist
+                    ? ALTSTREAM_COLORS.accents.emeraldSoft
+                    : ALTSTREAM_GLASS.surfaceElevated,
+                  borderWidth: 1,
+                  borderColor: inWatchlist
+                    ? ALTSTREAM_COLORS.accents.emerald
+                    : ALTSTREAM_BORDERS.innerWhite,
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  ...ALTSTREAM_SHADOWS.soft,
                 }}>
-                {item.source === 'tmdb' ? 'TMDB Discovery' : 'AIOMetadata'}
-              </AppText>
+                <MaterialCommunityIcons
+                  name={inWatchlist ? 'bookmark-check' : 'bookmark-plus-outline'}
+                  size={20}
+                  color={
+                    inWatchlist
+                      ? ALTSTREAM_COLORS.accents.emeraldDeep
+                      : ALTSTREAM_COLORS.text.primary
+                  }
+                />
+              </BouncyPressable>
+
+              <BouncyPressable
+                onPress={handleShare}
+                hapticPreset="lightTap"
+                accessibilityRole="button"
+                accessibilityLabel="Share title"
+                style={{
+                  width: 42,
+                  height: 42,
+                  borderRadius: 21,
+                  backgroundColor: ALTSTREAM_GLASS.surfaceElevated,
+                  borderWidth: 1,
+                  borderColor: ALTSTREAM_BORDERS.innerWhite,
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  ...ALTSTREAM_SHADOWS.soft,
+                }}>
+                <MaterialCommunityIcons
+                  name="share-variant-outline"
+                  size={19}
+                  color={ALTSTREAM_COLORS.accents.skyDeep}
+                />
+              </BouncyPressable>
             </View>
           </View>
         </View>
 
         {/* Main Content Block */}
-        <View style={{paddingHorizontal: 18, marginTop: -76, gap: 16}}>
+        <View style={{paddingHorizontal: 18, marginTop: -78, gap: 16}}>
           <View style={{flexDirection: 'row', gap: 16, alignItems: 'flex-end'}}>
             {/* Floating Poster Card */}
             <View
               style={{
-                width: 112,
-                height: 164,
-                borderRadius: 18,
+                width: 114,
+                height: 168,
+                borderRadius: 20,
                 overflow: 'hidden',
                 backgroundColor: '#E2E8F0',
                 borderWidth: 2,
-                borderColor: 'rgba(255, 255, 255, 0.94)',
+                borderColor: 'rgba(255, 255, 255, 0.96)',
                 ...ALTSTREAM_SHADOWS.sky,
               }}>
               {item.poster ? (
@@ -316,7 +418,7 @@ const DiscoveryDetails = ({route, navigation}: Props) => {
               ) : null}
             </View>
 
-            {/* Title + Tagline + Meta Badges */}
+            {/* Title + Tagline + Metadata Pills */}
             <View style={{flex: 1, gap: 7, paddingBottom: 4}}>
               <AppText
                 role="headlineSmallEmphasized"
@@ -354,7 +456,7 @@ const DiscoveryDetails = ({route, navigation}: Props) => {
                   alignItems: 'center',
                   gap: 6,
                 }}>
-                {item.rating ? (
+                {validRating ? (
                   <View
                     style={{
                       flexDirection: 'row',
@@ -378,7 +480,26 @@ const DiscoveryDetails = ({route, navigation}: Props) => {
                         color: ALTSTREAM_COLORS.accents.amberDeep,
                         fontWeight: '800',
                       }}>
-                      {item.rating}
+                      {validRating}
+                    </AppText>
+                  </View>
+                ) : isUpcoming ? (
+                  <View
+                    style={{
+                      backgroundColor: ALTSTREAM_COLORS.accents.coralSoft,
+                      borderColor: 'rgba(244, 63, 94, 0.36)',
+                      borderWidth: 1,
+                      borderRadius: 999,
+                      paddingHorizontal: 9,
+                      paddingVertical: 4,
+                    }}>
+                    <AppText
+                      role="labelSmall"
+                      style={{
+                        color: ALTSTREAM_COLORS.accents.coralDeep,
+                        fontWeight: '800',
+                      }}>
+                      Upcoming
                     </AppText>
                   </View>
                 ) : null}
@@ -446,7 +567,7 @@ const DiscoveryDetails = ({route, navigation}: Props) => {
                 {item.runtime ? (
                   <AppText
                     role="labelSmall"
-                    style={{color: ALTSTREAM_COLORS.text.secondary}}>
+                    style={{color: ALTSTREAM_COLORS.text.secondary, fontWeight: '700'}}>
                     • {item.runtime}
                   </AppText>
                 ) : null}
@@ -481,13 +602,13 @@ const DiscoveryDetails = ({route, navigation}: Props) => {
             </View>
           ) : null}
 
-          {/* Primary Actions Row */}
+          {/* Action Row: Find Streams + Trailer + Watchlist */}
           <View style={{gap: 10}}>
             {isTV ? (
               <TVFocusable
                 accessibilityRole="button"
-                accessibilityLabel="Find Streams Across Sources"
-                onPress={() => setSheetVisible(true)}
+                accessibilityLabel="Find Streams"
+                onPress={handleOpenStreamsForTitle}
                 focusBorderColor={focusBorderColor}
                 borderRadius={999}
                 style={{
@@ -514,15 +635,15 @@ const DiscoveryDetails = ({route, navigation}: Props) => {
                   <AppText
                     role="titleSmall"
                     style={{color: '#FFFFFF', fontWeight: '800'}}>
-                    Find Streams Across Sources
+                    Find Streams
                   </AppText>
                 </LinearGradient>
               </TVFocusable>
             ) : (
               <BouncyPressable
                 accessibilityRole="button"
-                accessibilityLabel="Find Streams Across Sources"
-                onPress={() => setSheetVisible(true)}
+                accessibilityLabel="Find Streams"
+                onPress={handleOpenStreamsForTitle}
                 hapticPreset="lightTap"
                 style={{
                   borderRadius: 999,
@@ -551,45 +672,87 @@ const DiscoveryDetails = ({route, navigation}: Props) => {
                   <AppText
                     role="titleSmall"
                     style={{color: '#FFFFFF', fontWeight: '800'}}>
-                    Find Streams Across Sources
+                    Find Streams
                   </AppText>
                 </LinearGradient>
               </BouncyPressable>
             )}
 
-            {item.trailers && item.trailers.length > 0 ? (
+            <View style={{flexDirection: 'row', gap: 10}}>
+              {item.trailers && item.trailers.length > 0 ? (
+                <BouncyPressable
+                  onPress={handleOpenTrailer}
+                  hapticPreset="softSelect"
+                  containerStyle={{flex: 1}}
+                  style={{
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    gap: 7,
+                    paddingVertical: 11,
+                    paddingHorizontal: 14,
+                    borderRadius: 999,
+                    backgroundColor: ALTSTREAM_COLORS.accents.amberSoft,
+                    borderWidth: 1,
+                    borderColor: 'rgba(245, 158, 11, 0.4)',
+                  }}>
+                  <MaterialCommunityIcons
+                    name="youtube"
+                    size={19}
+                    color={ALTSTREAM_COLORS.accents.coral}
+                  />
+                  <AppText
+                    role="labelLarge"
+                    style={{
+                      color: ALTSTREAM_COLORS.accents.amberDeep,
+                      fontWeight: '800',
+                    }}>
+                    Trailer
+                  </AppText>
+                </BouncyPressable>
+              ) : null}
+
               <BouncyPressable
-                onPress={handleOpenTrailer}
+                onPress={handleToggleWatchlist}
                 hapticPreset="softSelect"
-                accessibilityRole="button"
-                accessibilityLabel="Watch Trailer on YouTube"
+                containerStyle={{flex: 1}}
                 style={{
                   flexDirection: 'row',
                   alignItems: 'center',
                   justifyContent: 'center',
-                  gap: 8,
+                  gap: 7,
                   paddingVertical: 11,
-                  paddingHorizontal: 18,
+                  paddingHorizontal: 14,
                   borderRadius: 999,
-                  backgroundColor: ALTSTREAM_COLORS.accents.amberSoft,
+                  backgroundColor: inWatchlist
+                    ? ALTSTREAM_COLORS.accents.emeraldSoft
+                    : ALTSTREAM_GLASS.surfaceElevated,
                   borderWidth: 1,
-                  borderColor: 'rgba(245, 158, 11, 0.4)',
+                  borderColor: inWatchlist
+                    ? ALTSTREAM_COLORS.accents.emerald
+                    : ALTSTREAM_BORDERS.subtleSlate,
                 }}>
                 <MaterialCommunityIcons
-                  name="youtube"
-                  size={20}
-                  color={ALTSTREAM_COLORS.accents.coral}
+                  name={inWatchlist ? 'check-circle' : 'plus-circle-outline'}
+                  size={18}
+                  color={
+                    inWatchlist
+                      ? ALTSTREAM_COLORS.accents.emeraldDeep
+                      : ALTSTREAM_COLORS.text.primary
+                  }
                 />
                 <AppText
                   role="labelLarge"
                   style={{
-                    color: ALTSTREAM_COLORS.accents.amberDeep,
+                    color: inWatchlist
+                      ? ALTSTREAM_COLORS.accents.emeraldDeep
+                      : ALTSTREAM_COLORS.text.primary,
                     fontWeight: '800',
                   }}>
-                  Watch {item.trailers[0].name || 'Trailer'}
+                  {inWatchlist ? 'In Watchlist' : 'Watchlist'}
                 </AppText>
               </BouncyPressable>
-            ) : null}
+            </View>
 
             <AppText
               role="labelSmall"
@@ -603,7 +766,7 @@ const DiscoveryDetails = ({route, navigation}: Props) => {
             </AppText>
           </View>
 
-          {/* Overview & Director */}
+          {/* Expandable Synopsis Card */}
           {item.overview || item.director ? (
             <GlassSurface
               tone="elevated"
@@ -644,14 +807,32 @@ const DiscoveryDetails = ({route, navigation}: Props) => {
                 ) : null}
               </View>
               {item.overview ? (
-                <AppText
-                  role="bodyMedium"
-                  style={{
-                    color: ALTSTREAM_COLORS.text.secondary,
-                    lineHeight: 21,
-                  }}>
-                  {item.overview}
-                </AppText>
+                <>
+                  <AppText
+                    role="bodyMedium"
+                    numberOfLines={synopsisExpanded ? undefined : 4}
+                    style={{
+                      color: ALTSTREAM_COLORS.text.secondary,
+                      lineHeight: 21,
+                    }}>
+                    {item.overview}
+                  </AppText>
+                  {hasLongSynopsis ? (
+                    <BouncyPressable
+                      onPress={() => setSynopsisExpanded(prev => !prev)}
+                      hapticPreset="lightTap"
+                      style={{alignSelf: 'flex-start', paddingVertical: 2}}>
+                      <AppText
+                        role="labelMedium"
+                        style={{
+                          color: ALTSTREAM_COLORS.accents.skyDeep,
+                          fontWeight: '800',
+                        }}>
+                        {synopsisExpanded ? 'Show less' : 'Read more'}
+                      </AppText>
+                    </BouncyPressable>
+                  ) : null}
+                </>
               ) : null}
               {item.director ? (
                 <AppText
@@ -671,7 +852,7 @@ const DiscoveryDetails = ({route, navigation}: Props) => {
             </GlassSurface>
           ) : null}
 
-          {/* Seasons & Rich Episodes Browser (Series / Anime) */}
+          {/* Seasons & Rich Episodes Section (Series / Anime) */}
           {item.seasons && item.seasons.length > 0 ? (
             <GlassSurface
               tone="elevated"
@@ -703,7 +884,6 @@ const DiscoveryDetails = ({route, navigation}: Props) => {
                 </AppText>
               </View>
 
-              {/* Season Switcher Pills */}
               <ScrollView
                 horizontal
                 showsHorizontalScrollIndicator={false}
@@ -742,7 +922,6 @@ const DiscoveryDetails = ({route, navigation}: Props) => {
                 })}
               </ScrollView>
 
-              {/* Episode Cards List */}
               {episodesLoading ? (
                 <View style={{paddingVertical: 20, alignItems: 'center', gap: 6}}>
                   <ActivityIndicator
@@ -758,24 +937,25 @@ const DiscoveryDetails = ({route, navigation}: Props) => {
               ) : activeEpisodes.length > 0 ? (
                 <View style={{gap: 10}}>
                   {activeEpisodes.map(ep => (
-                    <BouncyPressable
+                    <View
                       key={`${ep.seasonNumber}:${ep.episodeNumber}`}
-                      onPress={() => setSheetVisible(true)}
-                      hapticPreset="lightTap"
                       style={{
                         flexDirection: 'row',
                         gap: 12,
                         padding: 10,
-                        borderRadius: 16,
-                        backgroundColor: 'rgba(248, 250, 252, 0.9)',
+                        borderRadius: 18,
+                        backgroundColor: 'rgba(248, 250, 252, 0.92)',
                         borderWidth: 1,
                         borderColor: ALTSTREAM_BORDERS.subtleSlate,
+                        alignItems: 'center',
                       }}>
-                      {/* Landscape Still Thumbnail */}
-                      <View
+                      {/* 16:9 Landscape Thumbnail + Play Overlay */}
+                      <BouncyPressable
+                        onPress={() => handleFindEpisodeStreams(ep)}
+                        hapticPreset="lightTap"
                         style={{
-                          width: 118,
-                          height: 68,
+                          width: 124,
+                          aspectRatio: 16 / 9,
                           borderRadius: 12,
                           overflow: 'hidden',
                           backgroundColor: '#E2E8F0',
@@ -798,20 +978,22 @@ const DiscoveryDetails = ({route, navigation}: Props) => {
                         <View
                           style={{
                             position: 'absolute',
-                            top: 5,
-                            left: 5,
-                            paddingHorizontal: 6,
-                            paddingVertical: 2,
-                            borderRadius: 999,
-                            backgroundColor: 'rgba(15, 23, 42, 0.78)',
+                            width: 30,
+                            height: 30,
+                            borderRadius: 15,
+                            backgroundColor: 'rgba(15, 23, 42, 0.68)',
+                            borderWidth: 1,
+                            borderColor: 'rgba(255, 255, 255, 0.6)',
+                            alignItems: 'center',
+                            justifyContent: 'center',
                           }}>
-                          <AppText
-                            role="labelSmall"
-                            style={{color: '#FFFFFF', fontWeight: '800'}}>
-                            E{String(ep.episodeNumber).padStart(2, '0')}
-                          </AppText>
+                          <MaterialCommunityIcons
+                            name="play"
+                            size={17}
+                            color="#FFFFFF"
+                          />
                         </View>
-                      </View>
+                      </BouncyPressable>
 
                       <View style={{flex: 1, gap: 4}}>
                         <AppText
@@ -821,10 +1003,10 @@ const DiscoveryDetails = ({route, navigation}: Props) => {
                             color: ALTSTREAM_COLORS.text.primary,
                             fontWeight: '800',
                           }}>
-                          {ep.name}
+                          E{ep.episodeNumber} • {ep.name}
                         </AppText>
 
-                        {ep.airDate || ep.runtime || ep.rating ? (
+                        {ep.runtime || ep.airDate || ep.rating ? (
                           <View
                             style={{
                               flexDirection: 'row',
@@ -842,14 +1024,14 @@ const DiscoveryDetails = ({route, navigation}: Props) => {
                                 {ep.runtime}
                               </AppText>
                             ) : null}
-                            {ep.rating ? (
+                            {sanitizeRating(ep.rating) ? (
                               <AppText
                                 role="labelSmall"
                                 style={{
                                   color: ALTSTREAM_COLORS.accents.amberDeep,
                                   fontWeight: '700',
                                 }}>
-                                ★ {ep.rating}
+                                ★ {sanitizeRating(ep.rating)}
                               </AppText>
                             ) : null}
                             {ep.airDate ? (
@@ -874,7 +1056,30 @@ const DiscoveryDetails = ({route, navigation}: Props) => {
                           </AppText>
                         ) : null}
                       </View>
-                    </BouncyPressable>
+
+                      {/* One-tap Find Streams Circle */}
+                      <BouncyPressable
+                        onPress={() => handleFindEpisodeStreams(ep)}
+                        hapticPreset="lightTap"
+                        accessibilityRole="button"
+                        accessibilityLabel={`Find streams for E${ep.episodeNumber}`}
+                        style={{
+                          width: 36,
+                          height: 36,
+                          borderRadius: 18,
+                          backgroundColor: ALTSTREAM_COLORS.accents.skySoft,
+                          borderWidth: 1,
+                          borderColor: 'rgba(14, 165, 233, 0.35)',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                        }}>
+                        <MaterialCommunityIcons
+                          name="radar"
+                          size={18}
+                          color={ALTSTREAM_COLORS.accents.skyDeep}
+                        />
+                      </BouncyPressable>
+                    </View>
                   ))}
                 </View>
               ) : (
@@ -887,7 +1092,7 @@ const DiscoveryDetails = ({route, navigation}: Props) => {
             </GlassSurface>
           ) : null}
 
-          {/* Cast Rail */}
+          {/* Cast & Crew Rail */}
           {item.cast && item.cast.length > 0 ? (
             <View style={{gap: 10}}>
               <AppText
@@ -896,7 +1101,7 @@ const DiscoveryDetails = ({route, navigation}: Props) => {
                   color: ALTSTREAM_COLORS.text.primary,
                   fontWeight: '800',
                 }}>
-                Top Cast
+                Cast & Crew
               </AppText>
               <ScrollView
                 horizontal
@@ -925,7 +1130,7 @@ const DiscoveryDetails = ({route, navigation}: Props) => {
                         backgroundColor: '#E2E8F0',
                         alignItems: 'center',
                         justifyContent: 'center',
-                        borderWidth: 1.5,
+                        borderWidth: 2,
                         borderColor: ALTSTREAM_BORDERS.sky,
                       }}>
                       {member.profileUrl ? (
@@ -969,7 +1174,7 @@ const DiscoveryDetails = ({route, navigation}: Props) => {
             </View>
           ) : null}
 
-          {/* Similar / Recommended Titles */}
+          {/* More Like This Rail */}
           {item.similar && item.similar.length > 0 ? (
             <View style={{gap: 10}}>
               <AppText
@@ -1032,6 +1237,7 @@ const DiscoveryDetails = ({route, navigation}: Props) => {
       <AvailableSourcesSheet
         visible={sheetVisible}
         item={item}
+        subtitleHint={episodeHint}
         onClose={() => setSheetVisible(false)}
         onSelectMatch={handleSelectMatch}
       />

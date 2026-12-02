@@ -11,6 +11,7 @@ import React, {
 } from 'react';
 import type {Post} from '../lib/providers/types';
 import type {DiscoveryItem} from '../lib/discovery';
+import {formatDiscoveryCornerTag} from './MediaPosterCard';
 import {deduplicatePosts} from '../lib/providers/deduplicatePosts';
 import {NativeStackNavigationProp} from '@react-navigation/native-stack';
 import {useNavigation} from '@react-navigation/native';
@@ -234,7 +235,7 @@ const Slider = ({
       title: d.title,
       link: d.id,
       image: d.poster || d.backdrop || '',
-      cornerTag: d.rating ? '★ ' + d.rating : d.mediaType.toUpperCase(),
+      cornerTag: formatDiscoveryCornerTag(d),
       tag: d.year,
     }));
   }, [discoveryItems, posts]);

@@ -255,6 +255,7 @@ export type WatchListStackParamList = {
   LocalContent: {editId?: string; collectionId?: string} | undefined;
   WatchList: undefined;
   Info: {link: string; provider?: string; poster?: string; refreshToken?: number};
+  DiscoveryDetails: {item: DiscoveryItem};
 };
 
 export type SettingsStackParamList = {
@@ -555,6 +556,7 @@ function WatchListStackScreen() {
       <WatchListStack.Screen name="WatchList" component={Library} />
       <WatchListStack.Screen name="LocalContent" component={LocalContent} />
       <WatchListStack.Screen name="Info" component={Info} />
+      <WatchListStack.Screen name="DiscoveryDetails" component={DiscoveryDetails} />
     </WatchListStack.Navigator>
   );
 }

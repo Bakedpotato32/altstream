@@ -68,6 +68,7 @@ import {
   ALTSTREAM_SHADOWS,
 } from './ui/altstreamTheme';
 import BouncyPressable from './ui/BouncyPressable';
+import {sanitizeRating} from './MediaPosterCard';
 import type {DiscoveryItem} from '../lib/discovery';
 
 interface HeroProps {
@@ -426,7 +427,9 @@ const Hero = memo(
               background: currentDiscovery.backdrop,
               image: currentDiscovery.backdrop || currentDiscovery.poster,
               logo: currentDiscovery.logo,
-              rating: currentDiscovery.rating,
+              rating: sanitizeRating(currentDiscovery.rating),
+              year: currentDiscovery.year,
+              runtime: currentDiscovery.runtime,
               type: currentDiscovery.mediaType,
               genre: currentDiscovery.genres,
             }
@@ -437,7 +440,7 @@ const Hero = memo(
     const showHeroLibraryPref = useNavigationPreferencesStore(
       state => state.showHeroLibraryButton,
     );
-    const showHeroLibraryButton = !isDiscoveryMode && showHeroLibraryPref;
+    const showHeroLibraryButton = showHeroLibraryPref;
     const showHamburgerMenu = useNavigationPreferencesStore(
       state => state.showHamburgerMenu ?? true,
     );
@@ -453,7 +456,8 @@ const Hero = memo(
     );
 
     const toggleLibrary = () => {
-      if (!hero?.link || !provider.value) {
+      const effectiveProvider = currentDiscovery ? currentDiscovery.source : provider.value;
+      if (!hero?.link || !effectiveProvider) {
         return;
       }
       if (settingsStorage.isHapticFeedbackEnabled()) {
@@ -466,7 +470,7 @@ const Hero = memo(
         title: heroData?.title || hero.title,
         poster: heroData?.poster || heroData?.image || hero.image || '',
         link: hero.link,
-        provider: provider.value,
+        provider: effectiveProvider,
       };
       const {collections, removeItem, setItemCollections} =
         useWatchListStore.getState();
@@ -665,7 +669,8 @@ const Hero = memo(
             borderBottomRightRadius: 28,
             borderWidth: isTV ? 0 : 1.5,
             borderColor: isTV ? 'transparent' : 'rgba(255, 255, 255, 0.92)',
-            height: isTV ? HERO_HEIGHT : 392,
+            height: isTV ? HERO_HEIGHT : 412,
+            marginTop: isTV ? 0 : 2,
             marginHorizontal: isTV ? 0 : 16,
             overflow: 'hidden',
             ...(isTV ? {} : ALTSTREAM_SHADOWS.sky),
@@ -842,54 +847,99 @@ const Hero = memo(
                 </AppText>
               </LinearGradient>
 
-              {heroData?.rating ? (
-                <View
-                  style={{
-                    flexDirection: 'row',
-                    alignItems: 'center',
-                    gap: 4,
-                    paddingHorizontal: 10,
-                    paddingVertical: 5,
-                    borderRadius: 999,
-                    backgroundColor: 'rgba(254, 243, 199, 0.94)',
-                    borderWidth: 1,
-                    borderColor: 'rgba(245, 158, 11, 0.45)',
-                  }}>
-                  <MaterialCommunityIcons
-                    name="star"
-                    size={14}
-                    color={ALTSTREAM_COLORS.accents.amberDeep}
-                  />
-                  <AppText
-                    role="labelSmallEmphasized"
-                    style={{
-                      color: ALTSTREAM_COLORS.accents.amberDeep,
-                      fontWeight: '800',
-                    }}>
-                    {heroData.rating}
-                  </AppText>
-                </View>
-              ) : heroData?.type ? (
-                <View
-                  style={{
-                    paddingHorizontal: 10,
-                    paddingVertical: 5,
-                    borderRadius: 999,
-                    backgroundColor: 'rgba(255, 228, 230, 0.94)',
-                    borderWidth: 1,
-                    borderColor: 'rgba(244, 63, 94, 0.4)',
-                  }}>
-                  <AppText
-                    role="labelSmallEmphasized"
-                    style={{
-                      color: ALTSTREAM_COLORS.accents.coralDeep,
-                      fontWeight: '800',
-                      textTransform: 'capitalize',
-                    }}>
-                    {heroData.type}
-                  </AppText>
-                </View>
-              ) : null}
+              {(() => {
+                const validHeroRating = sanitizeRating(heroData?.rating);
+                const heroYearNum = (heroData as any)?.year ? Number((heroData as any).year) : NaN;
+                const isUpcoming =
+                  !validHeroRating &&
+                  Number.isFinite(heroYearNum) &&
+                  heroYearNum > new Date().getFullYear();
+
+                if (validHeroRating) {
+                  return (
+                    <View
+                      style={{
+                        flexDirection: 'row',
+                        alignItems: 'center',
+                        gap: 4,
+                        paddingHorizontal: 10,
+                        paddingVertical: 5,
+                        borderRadius: 999,
+                        backgroundColor: 'rgba(254, 243, 199, 0.94)',
+                        borderWidth: 1,
+                        borderColor: 'rgba(245, 158, 11, 0.45)',
+                      }}>
+                      <MaterialCommunityIcons
+                        name="star"
+                        size={14}
+                        color={ALTSTREAM_COLORS.accents.amberDeep}
+                      />
+                      <AppText
+                        role="labelSmallEmphasized"
+                        style={{
+                          color: ALTSTREAM_COLORS.accents.amberDeep,
+                          fontWeight: '800',
+                        }}>
+                        {validHeroRating}
+                      </AppText>
+                    </View>
+                  );
+                }
+
+                if (isUpcoming || (heroData as any)?.year) {
+                  return (
+                    <View
+                      style={{
+                        paddingHorizontal: 10,
+                        paddingVertical: 5,
+                        borderRadius: 999,
+                        backgroundColor: isUpcoming
+                          ? 'rgba(255, 228, 230, 0.94)'
+                          : 'rgba(255, 255, 255, 0.92)',
+                        borderWidth: 1,
+                        borderColor: isUpcoming
+                          ? 'rgba(244, 63, 94, 0.4)'
+                          : 'rgba(14, 165, 233, 0.35)',
+                      }}>
+                      <AppText
+                        role="labelSmallEmphasized"
+                        style={{
+                          color: isUpcoming
+                            ? ALTSTREAM_COLORS.accents.coralDeep
+                            : ALTSTREAM_COLORS.accents.skyDeep,
+                          fontWeight: '800',
+                        }}>
+                        {isUpcoming ? 'Upcoming' : String((heroData as any).year)}
+                      </AppText>
+                    </View>
+                  );
+                }
+
+                if (heroData?.type) {
+                  return (
+                    <View
+                      style={{
+                        paddingHorizontal: 10,
+                        paddingVertical: 5,
+                        borderRadius: 999,
+                        backgroundColor: 'rgba(255, 228, 230, 0.94)',
+                        borderWidth: 1,
+                        borderColor: 'rgba(244, 63, 94, 0.4)',
+                      }}>
+                      <AppText
+                        role="labelSmallEmphasized"
+                        style={{
+                          color: ALTSTREAM_COLORS.accents.coralDeep,
+                          fontWeight: '800',
+                          textTransform: 'capitalize',
+                        }}>
+                        {heroData.type}
+                      </AppText>
+                    </View>
+                  );
+                }
+                return null;
+              })()}
             </View>
           )}
 
@@ -942,6 +992,20 @@ const Hero = memo(
                   </AppText>
                 ) : null}
 
+                {((heroData as any)?.year || (heroData as any)?.runtime) && !isTV ? (
+                  <AppText
+                    role="labelSmallEmphasized"
+                    style={{
+                      color: 'rgba(226, 232, 240, 0.92)',
+                      fontWeight: '700',
+                      marginTop: 5,
+                    }}>
+                    {[(heroData as any)?.year, (heroData as any)?.runtime]
+                      .filter(Boolean)
+                      .join(' • ')}
+                  </AppText>
+                ) : null}
+
                 {genres.length > 0 ? (
                   <View
                     style={{
@@ -949,7 +1013,7 @@ const Hero = memo(
                       flexWrap: 'wrap',
                       gap: 7,
                       justifyContent: 'center',
-                      marginTop: posterLike ? 6 : 10,
+                      marginTop: posterLike ? 6 : 8,
                     }}>
                     {genres.map((genre: string, idx: number) => (
                       <View
@@ -1062,13 +1126,15 @@ const Hero = memo(
                     accessibilityRole="button"
                     accessibilityLabel={inLibrary ? 'Saved to Library' : 'Add to Library'}
                     style={{
-                      width: 44,
+                      flexDirection: 'row',
                       height: 44,
-                      borderRadius: 22,
+                      paddingHorizontal: 15,
+                      borderRadius: 999,
+                      gap: 5,
                       alignItems: 'center',
                       justifyContent: 'center',
                       backgroundColor: inLibrary
-                        ? 'rgba(209, 250, 229, 0.94)'
+                        ? 'rgba(209, 250, 229, 0.95)'
                         : ALTSTREAM_GLASS.surfaceElevated,
                       borderWidth: 1,
                       borderColor: inLibrary
@@ -1077,13 +1143,23 @@ const Hero = memo(
                     }}>
                     <MaterialCommunityIcons
                       name={inLibrary ? 'check' : 'plus'}
-                      size={22}
+                      size={18}
                       color={
                         inLibrary
                           ? ALTSTREAM_COLORS.accents.emeraldDeep
                           : ALTSTREAM_COLORS.text.primary
                       }
                     />
+                    <AppText
+                      role="labelMedium"
+                      style={{
+                        color: inLibrary
+                          ? ALTSTREAM_COLORS.accents.emeraldDeep
+                          : ALTSTREAM_COLORS.text.primary,
+                        fontWeight: '800',
+                      }}>
+                      {inLibrary ? 'Listed' : 'List'}
+                    </AppText>
                   </BouncyPressable>
                 )
               )}

@@ -623,6 +623,40 @@ export async function findTmdbMatchForItem(
   return found;
 }
 
+const TMDB_GENRE_FILTERS: Record<string, {path: string; params: Record<string, string | number | boolean>; type?: 'movie' | 'tv'}> = {
+  Trending: {path: '/trending/all/day', params: {page: 1}},
+  Action: {path: '/discover/movie', params: {with_genres: 28, sort_by: 'popularity.desc', page: 1}, type: 'movie'},
+  Anime: {path: '/discover/tv', params: {with_genres: 16, with_original_language: 'ja', sort_by: 'popularity.desc', page: 1}, type: 'tv'},
+  'Sci-Fi': {path: '/discover/movie', params: {with_genres: 878, sort_by: 'popularity.desc', page: 1}, type: 'movie'},
+  Thriller: {path: '/discover/movie', params: {with_genres: 53, sort_by: 'popularity.desc', page: 1}, type: 'movie'},
+  Comedy: {path: '/discover/movie', params: {with_genres: 35, sort_by: 'popularity.desc', page: 1}, type: 'movie'},
+  Romance: {path: '/discover/movie', params: {with_genres: 10749, sort_by: 'popularity.desc', page: 1}, type: 'movie'},
+  Horror: {path: '/discover/movie', params: {with_genres: 27, sort_by: 'popularity.desc', page: 1}, type: 'movie'},
+};
+
+export async function getTmdbQuickCategory(
+  category: string,
+  signal?: AbortSignal,
+): Promise<DiscoveryItem[]> {
+  const key = resolveEffectiveTmdbKey();
+  if (!key) return [];
+  const spec = TMDB_GENRE_FILTERS[category] ?? TMDB_GENRE_FILTERS.Trending;
+  const cacheKey = `tmdb:quick:${key.slice(-8)}:${category}`;
+  const cached = searchCache.get(cacheKey);
+  if (cached) return cached;
+
+  const data = await tmdbGet<any>(spec.path, spec.params, signal);
+  const items = (data?.results ?? [])
+    .map((entry: any) => mapTmdbListItem(entry, spec.type))
+    .filter((item: DiscoveryItem | null): item is DiscoveryItem => Boolean(item))
+    .map((item: DiscoveryItem) =>
+      category === 'Anime' ? {...item, mediaType: 'anime' as const} : item,
+    );
+
+  searchCache.set(cacheKey, items, HOME_TTL_MS);
+  return items;
+}
+
 export function clearTmdbDiscoveryCache(): void {
   catalogCache.clear();
   searchCache.clear();

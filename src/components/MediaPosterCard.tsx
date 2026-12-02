@@ -63,6 +63,41 @@ export const getResponsiveCardWidth = (
   return 124;
 };
 
+export function sanitizeRating(raw?: string | number | null): string | undefined {
+  if (raw === null || raw === undefined) return undefined;
+  const cleaned = String(raw).replace(/^★\s*/, '').trim();
+  if (!cleaned) return undefined;
+  const lower = cleaned.toLowerCase();
+  if (lower === 'n/a' || lower === 'na' || lower === 'none' || lower === 'null' || lower === 'undefined') {
+    return undefined;
+  }
+  const num = Number(cleaned);
+  if (Number.isFinite(num)) {
+    return num > 0 ? num.toFixed(1) : undefined;
+  }
+  return cleaned;
+}
+
+export function formatDiscoveryCornerTag(item: {
+  rating?: string;
+  year?: string;
+  mediaType?: string;
+}): string | undefined {
+  const validRating = sanitizeRating(item.rating);
+  if (validRating) {
+    return `★ ${validRating}`;
+  }
+  const yearNum = item.year ? Number(item.year) : NaN;
+  const currentYear = new Date().getFullYear();
+  if (Number.isFinite(yearNum) && yearNum > currentYear) {
+    return 'UPCOMING';
+  }
+  if (item.year?.trim()) {
+    return item.year.trim();
+  }
+  return item.mediaType ? item.mediaType.toUpperCase() : undefined;
+}
+
 interface MediaPosterCardProps {
   title: string;
   poster?: string;
@@ -173,7 +208,21 @@ const MediaPosterCardBase = React.forwardRef<View, MediaPosterCardProps>(
     const activeAspectRatio = parseAspectRatio(aspectRatio, 2 / 3);
     const activeBorderRadius =
       typeof borderRadius === 'number' && borderRadius >= 0 ? borderRadius : 18;
-    const activeTag = cornerTag || tag;
+    const rawActiveTag = cornerTag || tag;
+    const activeTag = React.useMemo(() => {
+      if (!rawActiveTag) return undefined;
+      const trimmed = rawActiveTag.trim();
+      if (!trimmed) return undefined;
+      if (trimmed.startsWith('★')) {
+        const clean = sanitizeRating(trimmed);
+        return clean ? `★ ${clean}` : undefined;
+      }
+      const lower = trimmed.toLowerCase();
+      if (lower === 'n/a' || lower === 'na' || lower === '0.0' || lower === '0') {
+        return undefined;
+      }
+      return trimmed;
+    }, [rawActiveTag]);
     const focusBorderColor = useTVFocusBorderColor();
 
     React.useEffect(() => {
@@ -357,14 +406,24 @@ const MediaPosterCardBase = React.forwardRef<View, MediaPosterCardProps>(
                       ) : (
                         <View
                           style={{
-                            backgroundColor: 'rgba(255, 255, 255, 0.92)',
+                            backgroundColor:
+                              activeTag.toUpperCase() === 'UPCOMING'
+                                ? 'rgba(255, 228, 230, 0.96)'
+                                : activeTag.startsWith('★')
+                                  ? 'rgba(254, 243, 199, 0.96)'
+                                  : 'rgba(255, 255, 255, 0.94)',
                             paddingHorizontal: 7,
                             paddingVertical: 2.5,
                           }}>
                           <AppText
                             role="labelSmallEmphasized"
                             style={{
-                              color: ALTSTREAM_COLORS.accents.skyDeep,
+                              color:
+                                activeTag.toUpperCase() === 'UPCOMING'
+                                  ? ALTSTREAM_COLORS.accents.coralDeep
+                                  : activeTag.startsWith('★')
+                                    ? ALTSTREAM_COLORS.accents.amberDeep
+                                    : ALTSTREAM_COLORS.accents.skyDeep,
                               fontWeight: '800',
                               fontSize: 10,
                               letterSpacing: 0.6,

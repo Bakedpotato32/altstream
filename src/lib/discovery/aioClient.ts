@@ -647,6 +647,45 @@ export async function getAioSeasonEpisodes(
   return baseEpisodes;
 }
 
+export async function getAioQuickCategory(
+  category: string,
+  signal?: AbortSignal,
+): Promise<DiscoveryItem[]> {
+  const rows = await getAioHomeCatalogs(signal);
+  const deduped = new Map<string, DiscoveryItem>();
+  const lowerCat = category.toLowerCase();
+
+  for (const row of rows) {
+    for (const item of row.items) {
+      if (lowerCat === 'trending') {
+        if (!deduped.has(item.id)) deduped.set(item.id, item);
+      } else if (lowerCat === 'anime') {
+        if (item.mediaType === 'anime' && !deduped.has(item.id)) {
+          deduped.set(item.id, item);
+        }
+      } else {
+        const matchesGenre = item.genres?.some(g =>
+          g.toLowerCase().includes(lowerCat),
+        );
+        if (matchesGenre && !deduped.has(item.id)) {
+          deduped.set(item.id, item);
+        }
+      }
+    }
+  }
+
+  if (deduped.size < 6 && lowerCat !== 'trending') {
+    const searched = await searchAioCatalogs(category, signal).catch(
+      () => [] as DiscoveryItem[],
+    );
+    for (const it of searched) {
+      if (!deduped.has(it.id)) deduped.set(it.id, it);
+    }
+  }
+
+  return Array.from(deduped.values()).slice(0, 24);
+}
+
 export function clearAioDiscoveryCache(): void {
   manifestCache.clear();
   catalogCache.clear();

@@ -257,6 +257,22 @@ const Library = () => {
     if (isSelectionMode) {
       triggerHaptic(HapticFeedbackTypes.effectTick);
       toggleSelected(item.link);
+    } else if (item.provider === 'tmdb' || item.provider === 'aiometadata') {
+      const lowerLink = (item.link || '').toLowerCase();
+      const mediaType = lowerLink.includes(':anime:')
+        ? 'anime'
+        : lowerLink.includes(':tv:') || lowerLink.includes(':series:')
+          ? 'series'
+          : 'movie';
+      navigation.navigate('DiscoveryDetails', {
+        item: {
+          id: item.link,
+          source: item.provider,
+          mediaType,
+          title: item.title,
+          poster: item.poster,
+        },
+      });
     } else {
       navigation.navigate('Info', {
         link: item.link,

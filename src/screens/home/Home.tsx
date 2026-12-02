@@ -521,37 +521,50 @@ const Home = ({navigation}: Props) => {
                               style={{
                                 flexDirection: 'row',
                                 alignItems: 'center',
-                                gap: 5,
-                                paddingHorizontal: 10,
+                                gap: 6,
+                                paddingHorizontal: 11,
                                 paddingVertical: 7,
                                 borderRadius: 999,
                                 backgroundColor: isDiscoveryActive
-                                  ? ALTSTREAM_COLORS.accents.emeraldSoft
+                                  ? discoveryMode === 'tmdb'
+                                    ? ALTSTREAM_COLORS.accents.skySoft
+                                    : ALTSTREAM_COLORS.accents.emeraldSoft
                                   : 'rgba(15, 23, 42, 0.06)',
                                 borderWidth: 1,
                                 borderColor: isDiscoveryActive
-                                  ? 'rgba(16, 185, 129, 0.36)'
+                                  ? discoveryMode === 'tmdb'
+                                    ? 'rgba(14, 165, 233, 0.36)'
+                                    : 'rgba(16, 185, 129, 0.36)'
                                   : 'rgba(15, 23, 42, 0.10)',
                               }}>
-                              <MaterialCommunityIcons
-                                name={isDiscoveryActive ? 'compass' : 'television-classic'}
-                                size={14}
-                                color={
-                                  isDiscoveryActive
-                                    ? ALTSTREAM_COLORS.accents.emeraldDeep
-                                    : ALTSTREAM_COLORS.text.secondary
-                                }
+                              <View
+                                style={{
+                                  width: 7,
+                                  height: 7,
+                                  borderRadius: 4,
+                                  backgroundColor: isDiscoveryActive
+                                    ? discoveryMode === 'tmdb'
+                                      ? ALTSTREAM_COLORS.accents.sky
+                                      : ALTSTREAM_COLORS.accents.emerald
+                                    : ALTSTREAM_COLORS.accents.amber,
+                                }}
                               />
                               <AppText
                                 role="labelSmall"
                                 numberOfLines={1}
                                 style={{
                                   color: isDiscoveryActive
-                                    ? ALTSTREAM_COLORS.accents.emeraldDeep
+                                    ? discoveryMode === 'tmdb'
+                                      ? ALTSTREAM_COLORS.accents.skyDeep
+                                      : ALTSTREAM_COLORS.accents.emeraldDeep
                                     : ALTSTREAM_COLORS.text.primary,
                                   fontWeight: '800',
                                 }}>
-                                {isDiscoveryActive ? 'Discovery' : 'Providers'}
+                                {isDiscoveryActive
+                                  ? discoveryMode === 'tmdb'
+                                    ? 'TMDB Discovery'
+                                    : 'AIO Discovery'
+                                  : 'Providers'}
                               </AppText>
                             </BouncyPressable>
                           )}

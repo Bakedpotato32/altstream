@@ -17,6 +17,30 @@ export function extractYear(text?: string): string | undefined {
   return match?.[1];
 }
 
+const STREAM_TAG_RULES: ReadonlyArray<{pattern: RegExp; label: string}> = [
+  {pattern: /\bdual\s*audio\b/i, label: 'Dual Audio'},
+  {pattern: /\bhindi\b/i, label: 'Hindi'},
+  {pattern: /\benglish\b/i, label: 'English'},
+  {pattern: /\btamil\b/i, label: 'Tamil'},
+  {pattern: /\btelugu\b/i, label: 'Telugu'},
+  {pattern: /\bdub(?:bed)?\b/i, label: 'Dub'},
+  {pattern: /\b(?:sub(?:bed)?|esub)\b/i, label: 'Sub'},
+  {pattern: /\b(?:4k|2160p)\b/i, label: '4K'},
+  {pattern: /\b1080p\b/i, label: '1080p'},
+];
+
+export function extractAudioStreamTags(title?: string): string[] {
+  if (!title) return [];
+  const tags: string[] = [];
+  for (const rule of STREAM_TAG_RULES) {
+    if (rule.pattern.test(title) && !tags.includes(rule.label)) {
+      tags.push(rule.label);
+    }
+    if (tags.length >= 3) break;
+  }
+  return tags;
+}
+
 export function normalizeTitle(input?: string): string {
   if (!input) return '';
   return input

@@ -3,6 +3,7 @@ import {
   clearAioDiscoveryCache,
   getAioDetails,
   getAioHomeCatalogs,
+  getAioQuickCategory,
   getAioSeasonEpisodes,
   searchAioCatalogs,
   testAioConnection,
@@ -12,6 +13,7 @@ import {
   fetchSeasonEpisodes,
   getTmdbDetails,
   getTmdbHomeCatalogs,
+  getTmdbQuickCategory,
   resolveEffectiveTmdbKey,
   searchTmdb,
   testTmdbConnection,
@@ -76,6 +78,28 @@ export async function getDiscoveryItemDetails(
     return getTmdbDetails(item, signal);
   }
   return getAioDetails(item, signal);
+}
+
+export const SEARCH_QUICK_GENRES = [
+  'Trending',
+  'Action',
+  'Anime',
+  'Sci-Fi',
+  'Thriller',
+  'Comedy',
+  'Romance',
+  'Horror',
+] as const;
+
+export async function getDiscoveryQuickCategory(
+  mode: Exclude<DiscoveryMode, 'off'>,
+  category: string,
+  signal?: AbortSignal,
+): Promise<DiscoveryItem[]> {
+  if (mode === 'tmdb') {
+    return getTmdbQuickCategory(category, signal);
+  }
+  return getAioQuickCategory(category, signal);
 }
 
 export async function fetchDiscoverySeasonEpisodes(

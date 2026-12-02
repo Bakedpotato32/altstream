@@ -22,6 +22,7 @@ import {
 import AppText from '../ui/Text';
 import {
   buildSearchQueries,
+  extractAudioStreamTags,
   normalizeTitle,
   scoreProviderMatch,
   sortMatchedProviderPosts,
@@ -39,6 +40,7 @@ import useDiscoveryStore from '../../lib/zustand/discoveryStore';
 export interface AvailableSourcesSheetProps {
   visible: boolean;
   item: DiscoveryItem;
+  subtitleHint?: string;
   onClose: () => void;
   onSelectMatch: (match: MatchedProviderPost) => void;
 }
@@ -58,28 +60,28 @@ const QUALITY_BADGES: Record<
   MatchedProviderPost['matchQuality'],
   {label: string; bg: string; border: string; text: string}
 > = {
-  year: {
-    label: 'Exact + Year',
+  exact: {
+    label: 'Exact Match',
     bg: ALTSTREAM_COLORS.accents.emeraldSoft,
-    border: 'rgba(16, 185, 129, 0.35)',
+    border: 'rgba(16, 185, 129, 0.36)',
     text: ALTSTREAM_COLORS.accents.emeraldDeep,
   },
-  exact: {
-    label: 'Exact Title',
-    bg: ALTSTREAM_COLORS.accents.emeraldSoft,
-    border: 'rgba(16, 185, 129, 0.35)',
-    text: ALTSTREAM_COLORS.accents.emeraldDeep,
+  year: {
+    label: 'Year + Title',
+    bg: ALTSTREAM_COLORS.accents.skySoft,
+    border: 'rgba(14, 165, 233, 0.36)',
+    text: ALTSTREAM_COLORS.accents.skyDeep,
   },
   good: {
     label: 'Strong Match',
-    bg: ALTSTREAM_COLORS.accents.skySoft,
-    border: 'rgba(14, 165, 233, 0.35)',
-    text: ALTSTREAM_COLORS.accents.skyDeep,
+    bg: ALTSTREAM_COLORS.accents.cyanSoft,
+    border: 'rgba(6, 182, 212, 0.36)',
+    text: ALTSTREAM_COLORS.accents.cyanDeep,
   },
   partial: {
-    label: 'Possible Match',
+    label: 'Partial',
     bg: ALTSTREAM_COLORS.accents.amberSoft,
-    border: 'rgba(245, 158, 11, 0.35)',
+    border: 'rgba(245, 158, 11, 0.36)',
     text: ALTSTREAM_COLORS.accents.amberDeep,
   },
 };
@@ -87,6 +89,7 @@ const QUALITY_BADGES: Record<
 export const AvailableSourcesSheet: React.FC<AvailableSourcesSheetProps> = ({
   visible,
   item,
+  subtitleHint,
   onClose,
   onSelectMatch,
 }) => {
@@ -110,6 +113,7 @@ export const AvailableSourcesSheet: React.FC<AvailableSourcesSheetProps> = ({
   const [manualOpen, setManualOpen] = useState(false);
   const [manualQuery, setManualQuery] = useState(item.title);
   const [activeQuery, setActiveQuery] = useState(item.title);
+  const [selectedProviderFilter, setSelectedProviderFilter] = useState<string>('all');
   const [matches, setMatches] = useState<MatchedProviderPost[]>([]);
   const [showOtherMatches, setShowOtherMatches] = useState(false);
   const [statuses, setStatuses] = useState<ProviderStatusEntry[]>([]);
@@ -127,12 +131,14 @@ export const AvailableSourcesSheet: React.FC<AvailableSourcesSheetProps> = ({
       const runToken = runTokenRef.current + 1;
       runTokenRef.current = runToken;
 
-      const isManualRun = typeof queryOverride === 'string' && queryOverride.trim().length > 0;
+      const isManualRun =
+        typeof queryOverride === 'string' && queryOverride.trim().length > 0;
       const cleanManual = (queryOverride ?? '').trim();
       const queries = isManualRun ? [cleanManual] : buildSearchQueries(item);
       setActiveQuery(queries[0] || item.title);
       setMatches([]);
       setShowOtherMatches(false);
+      setSelectedProviderFilter('all');
 
       const prioritySet = new Set(priorityProviderKeys);
       setStatuses(
@@ -165,7 +171,6 @@ export const AvailableSourcesSheet: React.FC<AvailableSourcesSheetProps> = ({
           signal,
         });
 
-        // For anime or international titles, try originalTitle/alt fallback if primary has no match
         if (!isManualRun && queries.length > 1) {
           const hasMatch = posts.some(p => scoreProviderMatch(item, p) !== null);
           if (!hasMatch && !signal.aborted) {
@@ -295,6 +300,24 @@ export const AvailableSourcesSheet: React.FC<AvailableSourcesSheetProps> = ({
   const progressPercent =
     totalCount > 0 ? Math.round((completedCount / totalCount) * 100) : 100;
 
+  const providerFiltered = useMemo(
+    () =>
+      selectedProviderFilter === 'all'
+        ? matches
+        : matches.filter(m => m.providerKey === selectedProviderFilter),
+    [matches, selectedProviderFilter],
+  );
+
+  const strongMatches = useMemo(
+    () => providerFiltered.filter(m => m.matchQuality !== 'partial'),
+    [providerFiltered],
+  );
+  const weakMatches = useMemo(
+    () => providerFiltered.filter(m => m.matchQuality === 'partial'),
+    [providerFiltered],
+  );
+  const visibleMatches = showOtherMatches ? providerFiltered : strongMatches;
+
   return (
     <Modal
       visible={visible}
@@ -304,17 +327,17 @@ export const AvailableSourcesSheet: React.FC<AvailableSourcesSheetProps> = ({
       <View
         style={{
           flex: 1,
-          backgroundColor: 'rgba(15, 23, 42, 0.36)',
+          backgroundColor: 'rgba(15, 23, 42, 0.38)',
           justifyContent: 'flex-end',
         }}>
         <Pressable style={{flex: 1}} onPress={onClose} />
         <View
           style={{
-            maxHeight: '84%',
-            minHeight: '52%',
+            maxHeight: '86%',
+            minHeight: '54%',
             borderTopLeftRadius: 28,
             borderTopRightRadius: 28,
-            backgroundColor: 'rgba(248, 250, 252, 0.97)',
+            backgroundColor: 'rgba(248, 250, 252, 0.98)',
             borderWidth: 1,
             borderColor: ALTSTREAM_BORDERS.hairlineWhite,
             borderBottomWidth: 0,
@@ -322,7 +345,11 @@ export const AvailableSourcesSheet: React.FC<AvailableSourcesSheetProps> = ({
             ...ALTSTREAM_SHADOWS.sky,
           }}>
           <LinearGradient
-            colors={['rgba(224, 242, 254, 0.72)', 'rgba(255, 255, 255, 0.96)', 'rgba(236, 253, 245, 0.78)']}
+            colors={[
+              'rgba(224, 242, 254, 0.72)',
+              'rgba(255, 255, 255, 0.96)',
+              'rgba(236, 253, 245, 0.78)',
+            ]}
             start={{x: 0, y: 0}}
             end={{x: 1, y: 1}}
             style={{position: 'absolute', inset: 0}}
@@ -360,13 +387,25 @@ export const AvailableSourcesSheet: React.FC<AvailableSourcesSheetProps> = ({
                   style={{color: ALTSTREAM_COLORS.text.primary, fontWeight: '800'}}>
                   Available Sources
                 </AppText>
+                {subtitleHint ? (
+                  <AppText
+                    role="labelSmall"
+                    numberOfLines={1}
+                    style={{
+                      color: ALTSTREAM_COLORS.accents.skyDeep,
+                      fontWeight: '700',
+                      marginTop: 1,
+                    }}>
+                    For {subtitleHint}
+                  </AppText>
+                ) : null}
                 <AppText
                   role="labelSmall"
                   numberOfLines={1}
                   style={{color: ALTSTREAM_COLORS.text.secondary, marginTop: 2}}>
                   {isSearching
                     ? `Searching ${completedCount}/${totalCount} providers for "${activeQuery}"`
-                    : `${matches.length} source${matches.length === 1 ? '' : 's'} matched across ${totalCount} providers`}
+                    : `${strongMatches.length} strong source${strongMatches.length === 1 ? '' : 's'} matched across ${totalCount} providers`}
                 </AppText>
               </View>
 
@@ -396,12 +435,12 @@ export const AvailableSourcesSheet: React.FC<AvailableSourcesSheetProps> = ({
                   color={ALTSTREAM_COLORS.accents.skyDeep}
                 />
                 <AppText
-                  role="labelMedium"
+                  role="labelSmall"
                   style={{
                     color: ALTSTREAM_COLORS.accents.skyDeep,
                     fontWeight: '700',
                   }}>
-                  Manual Search
+                  Refine
                 </AppText>
               </BouncyPressable>
 
@@ -409,7 +448,7 @@ export const AvailableSourcesSheet: React.FC<AvailableSourcesSheetProps> = ({
                 onPress={onClose}
                 hapticPreset="lightTap"
                 accessibilityRole="button"
-                accessibilityLabel="Close Available Sources"
+                accessibilityLabel="Close sources"
                 style={{
                   width: 34,
                   height: 34,
@@ -428,51 +467,43 @@ export const AvailableSourcesSheet: React.FC<AvailableSourcesSheetProps> = ({
               </BouncyPressable>
             </View>
 
-            {/* Manual Search Input Bar */}
+            {/* Manual Query Input */}
             {manualOpen ? (
               <View
                 style={{
                   flexDirection: 'row',
                   alignItems: 'center',
                   gap: 8,
-                  backgroundColor: ALTSTREAM_GLASS.surfaceElevated,
-                  borderRadius: 18,
+                  backgroundColor: 'rgba(255, 255, 255, 0.94)',
+                  borderRadius: 16,
                   borderWidth: 1,
                   borderColor: ALTSTREAM_BORDERS.sky,
-                  paddingLeft: 12,
-                  paddingRight: 6,
-                  paddingVertical: 5,
+                  paddingHorizontal: 12,
+                  paddingVertical: 4,
                 }}>
                 <TextInput
                   value={manualQuery}
                   onChangeText={setManualQuery}
                   onSubmitEditing={() => startSearch(manualQuery)}
-                  placeholder="Edit search query across providers..."
+                  placeholder="Enter exact provider search query..."
                   placeholderTextColor={ALTSTREAM_COLORS.text.muted}
-                  autoFocus
                   returnKeyType="search"
                   style={{
                     flex: 1,
                     color: ALTSTREAM_COLORS.text.primary,
                     fontSize: 13,
-                    paddingVertical: 6,
+                    paddingVertical: 8,
                   }}
                 />
                 <BouncyPressable
                   onPress={() => startSearch(manualQuery)}
                   hapticPreset="lightTap"
-                  style={{
-                    borderRadius: 999,
-                    overflow: 'hidden',
-                  }}>
+                  style={{borderRadius: 999, overflow: 'hidden'}}>
                   <LinearGradient
                     colors={[...ALTSTREAM_GRADIENTS.ocean.colors]}
                     start={{x: 0, y: 0}}
                     end={{x: 1, y: 0}}
-                    style={{
-                      paddingHorizontal: 14,
-                      paddingVertical: 7,
-                    }}>
+                    style={{paddingHorizontal: 14, paddingVertical: 7}}>
                     <AppText
                       role="labelMedium"
                       style={{color: '#FFFFFF', fontWeight: '800'}}>
@@ -504,23 +535,56 @@ export const AvailableSourcesSheet: React.FC<AvailableSourcesSheetProps> = ({
               />
             </View>
 
-            {/* Live Provider Status Strip */}
+            {/* Interactive Provider Filter & Live Status Strip */}
             {statuses.length > 0 ? (
               <ScrollView
                 horizontal
                 showsHorizontalScrollIndicator={false}
                 contentContainerStyle={{gap: 6}}>
+                <BouncyPressable
+                  onPress={() => setSelectedProviderFilter('all')}
+                  hapticPreset="softSelect"
+                  style={{
+                    paddingHorizontal: 11,
+                    paddingVertical: 5,
+                    borderRadius: 999,
+                    backgroundColor:
+                      selectedProviderFilter === 'all'
+                        ? ALTSTREAM_COLORS.accents.skySoft
+                        : 'rgba(15, 23, 42, 0.06)',
+                    borderWidth: 1,
+                    borderColor:
+                      selectedProviderFilter === 'all'
+                        ? ALTSTREAM_COLORS.accents.sky
+                        : 'transparent',
+                  }}>
+                  <AppText
+                    role="labelSmall"
+                    style={{
+                      color:
+                        selectedProviderFilter === 'all'
+                          ? ALTSTREAM_COLORS.accents.skyDeep
+                          : ALTSTREAM_COLORS.text.secondary,
+                      fontWeight: '800',
+                    }}>
+                    All ({matches.length})
+                  </AppText>
+                </BouncyPressable>
+
                 {statuses.map(st => {
+                  const selected = selectedProviderFilter === st.key;
                   const chipBg =
-                    st.status === 'done'
+                    selected
                       ? ALTSTREAM_COLORS.accents.emeraldSoft
-                      : st.status === 'error'
-                        ? ALTSTREAM_COLORS.accents.coralSoft
-                        : st.status === 'searching'
-                          ? ALTSTREAM_COLORS.accents.skySoft
-                          : 'rgba(15, 23, 42, 0.06)';
+                      : st.status === 'done'
+                        ? 'rgba(16, 185, 129, 0.12)'
+                        : st.status === 'error'
+                          ? ALTSTREAM_COLORS.accents.coralSoft
+                          : st.status === 'searching'
+                            ? ALTSTREAM_COLORS.accents.skySoft
+                            : 'rgba(15, 23, 42, 0.05)';
                   const chipColor =
-                    st.status === 'done'
+                    selected || st.status === 'done'
                       ? ALTSTREAM_COLORS.accents.emeraldDeep
                       : st.status === 'error'
                         ? ALTSTREAM_COLORS.accents.coralDeep
@@ -528,16 +592,27 @@ export const AvailableSourcesSheet: React.FC<AvailableSourcesSheetProps> = ({
                           ? ALTSTREAM_COLORS.accents.skyDeep
                           : ALTSTREAM_COLORS.text.muted;
                   return (
-                    <View
+                    <BouncyPressable
                       key={st.key}
+                      disabled={st.status !== 'done'}
+                      onPress={() =>
+                        setSelectedProviderFilter(prev =>
+                          prev === st.key ? 'all' : st.key,
+                        )
+                      }
+                      hapticPreset="softSelect"
                       style={{
                         flexDirection: 'row',
                         alignItems: 'center',
                         gap: 5,
                         paddingHorizontal: 10,
-                        paddingVertical: 4,
+                        paddingVertical: 5,
                         borderRadius: 999,
                         backgroundColor: chipBg,
+                        borderWidth: 1,
+                        borderColor: selected
+                          ? ALTSTREAM_COLORS.accents.emerald
+                          : 'transparent',
                       }}>
                       {st.priority ? (
                         <MaterialCommunityIcons
@@ -556,7 +631,7 @@ export const AvailableSourcesSheet: React.FC<AvailableSourcesSheetProps> = ({
                         {st.status === 'done' ? ` (${st.count})` : ''}
                         {st.status === 'error' ? ' (timeout)' : ''}
                       </AppText>
-                    </View>
+                    </BouncyPressable>
                   );
                 })}
               </ScrollView>
@@ -565,7 +640,7 @@ export const AvailableSourcesSheet: React.FC<AvailableSourcesSheetProps> = ({
 
           {/* Matched Results */}
           <FlatList
-            data={showOtherMatches ? matches : matches.filter(m => m.matchQuality !== 'partial')}
+            data={visibleMatches}
             keyExtractor={m => `${m.providerKey}:${m.post.link}`}
             showsVerticalScrollIndicator={false}
             contentContainerStyle={{
@@ -573,10 +648,8 @@ export const AvailableSourcesSheet: React.FC<AvailableSourcesSheetProps> = ({
               paddingBottom: 28,
               gap: 10,
             }}
-            ListFooterComponent={(() => {
-              const weakCount = matches.filter(m => m.matchQuality === 'partial').length;
-              if (weakCount === 0) return null;
-              return (
+            ListFooterComponent={
+              weakMatches.length > 0 ? (
                 <BouncyPressable
                   onPress={() => setShowOtherMatches(prev => !prev)}
                   hapticPreset="softSelect"
@@ -597,15 +670,14 @@ export const AvailableSourcesSheet: React.FC<AvailableSourcesSheetProps> = ({
                       fontWeight: '800',
                     }}>
                     {showOtherMatches
-                      ? `Hide other matches (${weakCount})`
-                      : `Show other matches (${weakCount})`}
+                      ? `Hide partial matches (${weakMatches.length})`
+                      : `Show other matches (${weakMatches.length})`}
                   </AppText>
                 </BouncyPressable>
-              );
-            })()}
+              ) : null
+            }
             ListEmptyComponent={
-              <View
-                style={{alignItems: 'center', paddingVertical: 32, gap: 10}}>
+              <View style={{alignItems: 'center', paddingVertical: 32, gap: 10}}>
                 {isSearching ? (
                   <>
                     <ActivityIndicator
@@ -630,14 +702,16 @@ export const AvailableSourcesSheet: React.FC<AvailableSourcesSheetProps> = ({
                     }}>
                     No installed providers found. Install providers in Settings → Provider Manager.
                   </AppText>
-                ) : matches.some(m => m.matchQuality === 'partial') && !showOtherMatches ? (
+                ) : weakMatches.length > 0 && !showOtherMatches ? (
                   <AppText
                     role="bodyMedium"
                     style={{
                       color: ALTSTREAM_COLORS.text.secondary,
                       textAlign: 'center',
                     }}>
-                    No exact or strong matches found. Tap below to inspect weaker candidates.
+                    No exact or strong matches found. Tap below to inspect{' '}
+                    {weakMatches.length} partial match
+                    {weakMatches.length === 1 ? '' : 'es'}.
                   </AppText>
                 ) : (
                   <AppText
@@ -646,13 +720,14 @@ export const AvailableSourcesSheet: React.FC<AvailableSourcesSheetProps> = ({
                       color: ALTSTREAM_COLORS.text.secondary,
                       textAlign: 'center',
                     }}>
-                    No automatic matches found. Tap "Manual Search" above to refine the title.
+                    No automatic matches found. Tap "Refine" above to adjust the search query.
                   </AppText>
                 )}
               </View>
             }
             renderItem={({item: match}) => {
               const badge = QUALITY_BADGES[match.matchQuality];
+              const streamTags = extractAudioStreamTags(match.post.title);
               return (
                 <BouncyPressable
                   onPress={() => onSelectMatch(match)}
@@ -715,7 +790,7 @@ export const AvailableSourcesSheet: React.FC<AvailableSourcesSheetProps> = ({
                         flexDirection: 'row',
                         flexWrap: 'wrap',
                         alignItems: 'center',
-                        gap: 6,
+                        gap: 5,
                       }}>
                       <View
                         style={{
@@ -757,6 +832,36 @@ export const AvailableSourcesSheet: React.FC<AvailableSourcesSheetProps> = ({
                           {badge.label}
                         </AppText>
                       </View>
+
+                      {streamTags.map(tag => (
+                        <View
+                          key={tag}
+                          style={{
+                            paddingHorizontal: 7,
+                            paddingVertical: 2.5,
+                            borderRadius: 999,
+                            backgroundColor:
+                              tag === 'Dual Audio' || tag === 'Hindi'
+                                ? ALTSTREAM_COLORS.accents.emeraldSoft
+                                : tag === '4K' || tag === '1080p'
+                                  ? ALTSTREAM_COLORS.accents.skySoft
+                                  : ALTSTREAM_COLORS.accents.amberSoft,
+                          }}>
+                          <AppText
+                            role="labelSmall"
+                            style={{
+                              color:
+                                tag === 'Dual Audio' || tag === 'Hindi'
+                                  ? ALTSTREAM_COLORS.accents.emeraldDeep
+                                  : tag === '4K' || tag === '1080p'
+                                    ? ALTSTREAM_COLORS.accents.skyDeep
+                                    : ALTSTREAM_COLORS.accents.amberDeep,
+                              fontWeight: '800',
+                            }}>
+                            {tag}
+                          </AppText>
+                        </View>
+                      ))}
                     </View>
                   </View>
 

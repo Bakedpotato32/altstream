@@ -8,6 +8,7 @@ import LinearGradient from 'react-native-linear-gradient';
 import {useM3Colors} from '../../../theme/M3PaletteContext';
 import SkeletonLoader from '../../../components/Skeleton';
 import AppText from '../../../components/ui/Text';
+import {sanitizeRating} from '../../../components/MediaPosterCard';
 import SynopsisText from './SynopsisText';
 import {isTV} from '../../../lib/tv';
 import useTVNavigationStore from '../../../lib/zustand/tvNavigationStore';
@@ -301,7 +302,9 @@ const ContentOverview = ({
         .slice(0, 6),
     [genres, runtime, tags, year],
   );
-  const normalizedRating = rating?.replace(/\s*\/\s*10$/i, '').trim();
+  const normalizedRating = sanitizeRating(
+    rating?.replace(/\s*\/\s*10$/i, '').trim(),
+  );
   const trimmedTrailerUrl = trailerUrl?.trim();
   const showSearchInline =
     Boolean(onSearchTitle) &&
@@ -397,12 +400,12 @@ const ContentOverview = ({
         </View>
       </View>
 
-      <View style={{backgroundColor: 'transparent', paddingHorizontal: 20}}>
+      <View style={{backgroundColor: 'transparent', paddingHorizontal: 20, paddingTop: 14}}>
         <View
           style={{
             alignItems: 'flex-end',
             flexDirection: 'row',
-            gap: 16,
+            gap: 14,
             justifyContent: 'space-between',
           }}>
           <View style={{flex: 1, minWidth: 0}}>

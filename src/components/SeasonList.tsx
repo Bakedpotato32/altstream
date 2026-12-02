@@ -258,12 +258,14 @@ export const EpisodeCardRow: React.FC<EpisodeCardRowProps> = ({
         className="w-full my-1.5"
         style={{opacity: isCompleted || isSticky ? 0.6 : 1}}>
         <View
-          className="min-h-[76px] flex-row w-full items-center px-3 py-2"
+          className="min-h-[78px] flex-row w-full items-center px-3 py-2.5"
           style={{
             backgroundColor: ALTSTREAM_GLASS.surfaceElevated,
             borderRadius: 18,
             borderWidth: 1,
             borderColor: ALTSTREAM_BORDERS.hairlineWhite,
+            borderLeftWidth: 3.5,
+            borderLeftColor: ALTSTREAM_COLORS.accents.sky,
             ...ALTSTREAM_SHADOWS.soft,
           }}>
           <TouchableOpacity
@@ -1898,7 +1900,15 @@ const SeasonListContent: React.FC<SeasonListProps> = ({
           <DropdownField
             options={LinkList}
             value={activeSeason}
-            placeholder="Select Season"
+            placeholder={
+              LinkList.some(l =>
+                /\b(hindi|english|tamil|telugu|dub|sub|audio|dual|japanese|korean|spanish|track)\b/i.test(
+                  l.title || '',
+                ),
+              )
+                ? 'Select Audio / Season'
+                : 'Select Season'
+            }
             getKey={item =>
               item.episodesLink || item.directLinks?.[0]?.link || item.title
             }
@@ -1945,18 +1955,26 @@ const SeasonListContent: React.FC<SeasonListProps> = ({
           />
         )}
 
-        {/* Season Selector */}
+        {/* Season / Audio Selector */}
         <DropdownField
           options={LinkList}
           value={activeSeason}
-          placeholder="Select Season"
+          placeholder={
+            LinkList.some(l =>
+              /\b(hindi|english|tamil|telugu|dub|sub|audio|dual|japanese|korean|spanish|track)\b/i.test(
+                l.title || '',
+              ),
+            )
+              ? 'Select Audio / Season'
+              : 'Select Season'
+          }
           getKey={item =>
             item.episodesLink || item.directLinks?.[0]?.link || item.title
           }
           getLabel={item => item.title || 'Unknown'}
           onChange={handleSeasonChange}
           showFullOptionLabels
-          style={{marginBottom: 8}}
+          style={{marginBottom: 10}}
         />
 
         {/* Search and Sort Controls */}

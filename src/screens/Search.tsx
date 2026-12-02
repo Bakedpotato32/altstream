@@ -1,14 +1,31 @@
-import {View, FlatList, Keyboard, useWindowDimensions, ActivityIndicator} from 'react-native';
+import {
+  View,
+  FlatList,
+  ScrollView,
+  Keyboard,
+  useWindowDimensions,
+  ActivityIndicator,
+} from 'react-native';
 import {StatusBar} from 'expo-status-bar';
 import {
+  ALTSTREAM_BORDERS,
   ALTSTREAM_COLORS,
+  ALTSTREAM_GLASS,
   AmbientCanvas,
   BouncyPressable,
   GlassCard,
   GlassSurface,
 } from '../components/ui';
-import MediaPosterCard from '../components/MediaPosterCard';
-import {searchDiscoveryCatalog, type DiscoveryItem} from '../lib/discovery';
+import MediaPosterCard, {
+  formatDiscoveryCornerTag,
+} from '../components/MediaPosterCard';
+import {
+  getDiscoveryQuickCategory,
+  resolveEffectiveTmdbKey,
+  SEARCH_QUICK_GENRES,
+  searchDiscoveryCatalog,
+  type DiscoveryItem,
+} from '../lib/discovery';
 import type {DiscoveryMode} from '../lib/storage';
 import useDiscoveryStore from '../lib/zustand/discoveryStore';
 import React, {useState, useEffect, useCallback, memo, useRef} from 'react';
@@ -164,6 +181,10 @@ const Search = () => {
   const [discoveryResults, setDiscoveryResults] = useState<DiscoveryItem[]>([]);
   const [discoverySearching, setDiscoverySearching] = useState(false);
   const [discoveryError, setDiscoveryError] = useState<string | null>(null);
+  const [activeQuickGenre, setActiveQuickGenre] = useState<string>('Trending');
+  const [hubItems, setHubItems] = useState<DiscoveryItem[]>([]);
+  const [hubLoading, setHubLoading] = useState(false);
+  const [hubError, setHubError] = useState<string | null>(null);
   const discoveryMode = useDiscoveryStore(state => state.mode);
   const tmdbApiKey = useDiscoveryStore(state => state.tmdbApiKey);
   const aioManifestUrl = useDiscoveryStore(state => state.aioManifestUrl);
@@ -302,6 +323,49 @@ const Search = () => {
       clearTimeout(timer);
     };
   }, [discoveryMode, isDiscoverySearch, searchText, tmdbApiKey, aioManifestUrl]);
+
+  // Smart Search Hub loader (Trending / Genre quick-filters when query is empty)
+  const hasHubBackend =
+    discoveryMode === 'aiometadata' ||
+    discoveryMode === 'tmdb' ||
+    Boolean(resolveEffectiveTmdbKey(tmdbApiKey));
+
+  useEffect(() => {
+    if (searchText.trim().length >= 2 || !hasHubBackend) {
+      setHubLoading(false);
+      return;
+    }
+    const modeToUse: Exclude<DiscoveryMode, 'off'> =
+      discoveryMode === 'aiometadata' ? 'aiometadata' : 'tmdb';
+
+    let cancelled = false;
+    const controller = new AbortController();
+    setHubLoading(true);
+    setHubError(null);
+
+    getDiscoveryQuickCategory(modeToUse, activeQuickGenre, controller.signal)
+      .then(items => {
+        if (!cancelled) {
+          setHubItems(items.slice(0, 24));
+        }
+      })
+      .catch((err: any) => {
+        if (!cancelled && !controller.signal.aborted) {
+          setHubItems([]);
+          setHubError(err?.message || 'Unable to load discovery hub');
+        }
+      })
+      .then(() => {
+        if (!cancelled) {
+          setHubLoading(false);
+        }
+      });
+
+    return () => {
+      cancelled = true;
+      controller.abort();
+    };
+  }, [activeQuickGenre, aioManifestUrl, discoveryMode, hasHubBackend, searchText, tmdbApiKey]);
 
   // Debounced OMDB search
   useEffect(() => {
@@ -461,7 +525,7 @@ const Search = () => {
         title={item.title}
         subtitle={item.year}
         poster={item.poster}
-        cornerTag={item.rating ? `★ ${item.rating}` : item.mediaType.toUpperCase()}
+        cornerTag={formatDiscoveryCornerTag(item)}
         width={isTV ? 160 : gridCardWidth}
         borderRadius={18}
         onPress={() => navigation.navigate('DiscoveryDetails', {item})}
@@ -630,6 +694,60 @@ const Search = () => {
             )}
           </GlassSurface>
         )}
+
+        {/* Quick Genre Filter Pills */}
+        {!isTV && searchText.trim().length < 2 && (
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={{gap: 8, paddingBottom: 10}}>
+            {SEARCH_QUICK_GENRES.map((genre, idx) => {
+              const selected = activeQuickGenre === genre;
+              const palette =
+                idx % 4 === 0
+                  ? {bg: ALTSTREAM_COLORS.accents.skySoft, border: ALTSTREAM_COLORS.accents.sky, text: ALTSTREAM_COLORS.accents.skyDeep}
+                  : idx % 4 === 1
+                    ? {bg: ALTSTREAM_COLORS.accents.coralSoft, border: ALTSTREAM_COLORS.accents.coral, text: ALTSTREAM_COLORS.accents.coralDeep}
+                    : idx % 4 === 2
+                      ? {bg: ALTSTREAM_COLORS.accents.emeraldSoft, border: ALTSTREAM_COLORS.accents.emerald, text: ALTSTREAM_COLORS.accents.emeraldDeep}
+                      : {bg: ALTSTREAM_COLORS.accents.amberSoft, border: ALTSTREAM_COLORS.accents.amber, text: ALTSTREAM_COLORS.accents.amberDeep};
+
+              return (
+                <BouncyPressable
+                  key={genre}
+                  onPress={() => {
+                    if (hasHubBackend) {
+                      setActiveQuickGenre(genre);
+                    } else if (genre !== 'Trending') {
+                      handleSearch(genre);
+                    }
+                  }}
+                  hapticPreset="softSelect"
+                  style={{
+                    paddingHorizontal: 13,
+                    paddingVertical: 7,
+                    borderRadius: 999,
+                    backgroundColor: selected
+                      ? palette.bg
+                      : ALTSTREAM_GLASS.surfaceElevated,
+                    borderWidth: 1,
+                    borderColor: selected
+                      ? palette.border
+                      : ALTSTREAM_BORDERS.subtleSlate,
+                  }}>
+                  <AppText
+                    role="labelMedium"
+                    style={{
+                      color: selected ? palette.text : ALTSTREAM_COLORS.text.secondary,
+                      fontWeight: selected ? '800' : '600',
+                    }}>
+                    {genre}
+                  </AppText>
+                </BouncyPressable>
+              );
+            })}
+          </ScrollView>
+        )}
       </HeaderContainer>
 
       {/* Search Content */}
@@ -748,6 +866,172 @@ const Search = () => {
                 keyboardShouldPersistTaps="handled"
               />
             </TVFocusGuide>
+          ) : !isTV && (hasHubBackend || searchHistory.length > 0) ? (
+            <FlatList
+              key={`hub-${activeQuickGenre}`}
+              data={hubItems}
+              numColumns={3}
+              columnWrapperStyle={{gap: 11, paddingHorizontal: 16, marginBottom: 14}}
+              keyExtractor={item => item.id}
+              renderItem={renderDiscoveryResult}
+              showsVerticalScrollIndicator={false}
+              keyboardShouldPersistTaps="handled"
+              contentContainerStyle={{
+                paddingTop: 4,
+                paddingBottom: 28 + floatingTabBarInset,
+              }}
+              ListHeaderComponent={
+                <View style={{paddingHorizontal: 16, marginBottom: 12, gap: 12}}>
+                  {searchHistory.length > 0 ? (
+                    <View style={{gap: 8}}>
+                      <View
+                        style={{
+                          flexDirection: 'row',
+                          alignItems: 'center',
+                          justifyContent: 'space-between',
+                        }}>
+                        <AppText
+                          role="labelLarge"
+                          style={{
+                            color: ALTSTREAM_COLORS.text.secondary,
+                            fontWeight: '700',
+                          }}>
+                          Recent Searches
+                        </AppText>
+                        <BouncyPressable onPress={clearHistory} hapticPreset="lightTap">
+                          <AppText
+                            role="labelSmall"
+                            style={{
+                              color: ALTSTREAM_COLORS.accents.coralDeep,
+                              fontWeight: '700',
+                            }}>
+                            Clear
+                          </AppText>
+                        </BouncyPressable>
+                      </View>
+                      <ScrollView
+                        horizontal
+                        showsHorizontalScrollIndicator={false}
+                        contentContainerStyle={{gap: 8}}>
+                        {searchHistory.slice(0, 12).map(term => (
+                          <View
+                            key={term}
+                            style={{
+                              flexDirection: 'row',
+                              alignItems: 'center',
+                              gap: 6,
+                              paddingLeft: 12,
+                              paddingRight: 8,
+                              paddingVertical: 6,
+                              borderRadius: 999,
+                              backgroundColor: ALTSTREAM_GLASS.surfaceElevated,
+                              borderWidth: 1,
+                              borderColor: ALTSTREAM_BORDERS.subtleSlate,
+                            }}>
+                            <BouncyPressable
+                              onPress={() => {
+                                setSearchText(term);
+                                if (!isDiscoverySearch) {
+                                  handleSearch(term);
+                                }
+                              }}
+                              hapticPreset="lightTap">
+                              <AppText
+                                role="labelMedium"
+                                style={{
+                                  color: ALTSTREAM_COLORS.text.primary,
+                                  fontWeight: '700',
+                                }}>
+                                {term}
+                              </AppText>
+                            </BouncyPressable>
+                            <BouncyPressable
+                              onPress={() => removeHistoryItem(term)}
+                              hitSlop={6}
+                              hapticPreset="lightTap">
+                              <MaterialCommunityIcons
+                                name="close"
+                                size={14}
+                                color={ALTSTREAM_COLORS.text.muted}
+                              />
+                            </BouncyPressable>
+                          </View>
+                        ))}
+                      </ScrollView>
+                    </View>
+                  ) : null}
+
+                  {hasHubBackend ? (
+                    <View
+                      style={{
+                        flexDirection: 'row',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                      }}>
+                      <View style={{flexDirection: 'row', alignItems: 'center', gap: 7}}>
+                        <View
+                          style={{
+                            width: 4,
+                            height: 16,
+                            borderRadius: 2,
+                            backgroundColor: ALTSTREAM_COLORS.accents.sky,
+                          }}
+                        />
+                        <AppText
+                          role="titleMediumEmphasized"
+                          style={{
+                            color: ALTSTREAM_COLORS.text.primary,
+                            fontWeight: '800',
+                          }}>
+                          {activeQuickGenre === 'Trending'
+                            ? 'Trending Now'
+                            : `Top ${activeQuickGenre}`}
+                        </AppText>
+                      </View>
+                      {hubLoading ? (
+                        <ActivityIndicator
+                          size="small"
+                          color={ALTSTREAM_COLORS.accents.sky}
+                        />
+                      ) : null}
+                    </View>
+                  ) : null}
+                </View>
+              }
+              ListEmptyComponent={
+                hasHubBackend ? (
+                  hubLoading ? (
+                    <View style={{alignItems: 'center', paddingVertical: 40}}>
+                      <ActivityIndicator
+                        size="large"
+                        color={ALTSTREAM_COLORS.accents.sky}
+                      />
+                    </View>
+                  ) : hubError ? (
+                    <View style={{paddingHorizontal: 18, paddingTop: 12}}>
+                      <View
+                        style={{
+                          padding: 14,
+                          borderRadius: 18,
+                          backgroundColor: ALTSTREAM_COLORS.accents.coralSoft,
+                          borderWidth: 1,
+                          borderColor: 'rgba(244, 63, 94, 0.35)',
+                        }}>
+                        <AppText
+                          role="bodySmall"
+                          style={{
+                            color: ALTSTREAM_COLORS.accents.coralDeep,
+                            fontWeight: '700',
+                            textAlign: 'center',
+                          }}>
+                          {hubError}
+                        </AppText>
+                      </View>
+                    </View>
+                  ) : null
+                ) : null
+              }
+            />
           ) : searchHistory.length > 0 ? (
             <View style={{flex: 1}}>
               <SearchHistory
@@ -760,7 +1044,7 @@ const Search = () => {
               />
             </View>
           ) : (
-            // Empty State - Only show when no history and no results
+            // Fallback when neither TMDB/AIO nor search history is configured
             <AnimatedContainer
               entering={FadeInDown.duration(300)}
               className="items-center justify-center flex-1 px-8">
@@ -779,7 +1063,7 @@ const Search = () => {
               <AppText
                 role="bodyMedium"
                 className="mt-1 text-center text-m3-on-surface-variant">
-                Search by title, then browse every provider in one place
+                Search by title, or enable TMDB in Discovery Settings for trending grids
               </AppText>
             </AnimatedContainer>
           )}
