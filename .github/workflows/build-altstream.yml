@@ -1,19 +1,16 @@
 name: Build AltStream APK
 
 on:
-  push:
-    branches:
-      - main
   workflow_dispatch:
     inputs:
       build_mode:
-        description: 'Build mode (release or debug for live Termux previews)'
+        description: 'Build mode (debug for live Termux dev, release for standalone)'
         required: false
-        default: 'release'
+        default: 'debug'
         type: choice
         options:
-          - release
           - debug
+          - release
 
 concurrency:
   group: build-altstream-${{ github.ref }}
@@ -58,16 +55,18 @@ jobs:
 
       - uses: gradle/actions/setup-gradle@v4
 
-      - name: Install and verify Android CMake
+      - name: Install and verify Android CMake & NDK
         shell: bash
         run: |
           set -euo pipefail
           for attempt in 1 2 3; do
-            if sdkmanager --install 'cmake;3.22.1' 'ndk;27.1.12297006' && "$ANDROID_HOME/cmake/3.22.1/bin/cmake" --version && [ -d "$ANDROID_HOME/ndk/27.1.12297006" ]; then
+            if sdkmanager --install 'cmake;3.22.1' 'ndk;27.1.12297006' \
+              && "$ANDROID_HOME/cmake/3.22.1/bin/cmake" --version \
+              && [ -d "$ANDROID_HOME/ndk/27.1.12297006" ]; then
               break
             fi
             if [ "$attempt" -eq 3 ]; then
-              echo 'Android CMake installation failed after three attempts.' >&2
+              echo 'Android CMake/NDK installation failed after three attempts.' >&2
               exit 1
             fi
             sleep 10
@@ -78,7 +77,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          MODE="${{ github.event.inputs.build_mode || 'release' }}"
+          MODE="${{ github.event.inputs.build_mode || 'debug' }}"
           {
             echo "build_mode=$MODE"
             echo "rn_archs=arm64-v8a"
