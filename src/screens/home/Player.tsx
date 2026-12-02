@@ -138,6 +138,10 @@ import {
   openStreamInExternalPlayer,
 } from '../../lib/player/externalHandoff';
 import {
+  maybeAutoScrobbleAtThreshold,
+  parseEpisodeAndSeason,
+} from '../../lib/trackers';
+import {
   loadAndParseSubtitleUri,
   type SubtitleCue,
 } from '../../lib/subtitles/parser';
@@ -1797,6 +1801,48 @@ const Player = ({route}: Props): React.JSX.Element => {
   const isMoviePlaybackRef = useRef(isMoviePlayback);
   isMoviePlaybackRef.current = isMoviePlayback;
 
+  const parsedEpInfo = parseEpisodeAndSeason(
+    activeEpisode?.title,
+    currentDiscoveryPos?.seasonNumber,
+    currentDiscoveryPos?.episodeNumber,
+  );
+  const scrobbleContextRef = useRef({
+    title:
+      discoveryContext?.item.title ||
+      route.params?.primaryTitle ||
+      activeEpisode?.title ||
+      'Title',
+    mediaType: (discoveryContext?.item.mediaType ||
+      (isMoviePlayback
+        ? 'movie'
+        : route.params?.malId
+          ? 'anime'
+          : 'series')) as 'movie' | 'series' | 'anime',
+    seasonNumber: parsedEpInfo.seasonNumber,
+    episodeNumber: parsedEpInfo.episodeNumber,
+    tmdbId: discoveryContext?.item.tmdbId ?? route.params?.tmdbId,
+    imdbId: discoveryContext?.item.imdbId ?? route.params?.imdbId,
+    malId: discoveryContext?.item.malId ?? route.params?.malId,
+  });
+  scrobbleContextRef.current = {
+    title:
+      discoveryContext?.item.title ||
+      route.params?.primaryTitle ||
+      activeEpisode?.title ||
+      'Title',
+    mediaType: (discoveryContext?.item.mediaType ||
+      (isMoviePlayback
+        ? 'movie'
+        : route.params?.malId
+          ? 'anime'
+          : 'series')) as 'movie' | 'series' | 'anime',
+    seasonNumber: parsedEpInfo.seasonNumber,
+    episodeNumber: parsedEpInfo.episodeNumber,
+    tmdbId: discoveryContext?.item.tmdbId ?? route.params?.tmdbId,
+    imdbId: discoveryContext?.item.imdbId ?? route.params?.imdbId,
+    malId: discoveryContext?.item.malId ?? route.params?.malId,
+  };
+
   const hasPreviousEpisode = currentEpisodeIndex > 0;
 
   const prefetchNextEpisode = useNextEpisodePrefetch({
@@ -1891,6 +1937,12 @@ const Player = ({route}: Props): React.JSX.Element => {
       }
 
       const dur = next.duration || videoPositionRef.current.duration || 0;
+      if (dur > 30 && e.currentTime / dur >= 0.85 && !route.params.localContent) {
+        void maybeAutoScrobbleAtThreshold(
+          scrobbleContextRef.current,
+          e.currentTime / dur,
+        );
+      }
       const inOutro = normalizedSkipsRef.current.some(
         s =>
           isEndingSkipType(s.type) &&

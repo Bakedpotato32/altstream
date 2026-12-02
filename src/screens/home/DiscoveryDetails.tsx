@@ -425,7 +425,7 @@ const DiscoveryDetails = ({route, navigation}: Props) => {
   }, [seasonEpisodesMap, selectedSeason]);
 
   useEffect(() => {
-    const intentKey = `${route.params.item.id}:${Boolean(route.params.autoPlay)}:${Boolean(route.params.openTrailer)}`;
+    const intentKey = `${route.params.item.id}:${Boolean(route.params.autoPlay)}:${Boolean(route.params.openTrailer)}:${route.params.targetEpisode ?? ''}`;
     if (handledAutoIntentRef.current === intentKey) return;
     if (route.params.openTrailer && item.trailers && item.trailers.length > 0) {
       handledAutoIntentRef.current = intentKey;
@@ -436,6 +436,19 @@ const DiscoveryDetails = ({route, navigation}: Props) => {
       handledAutoIntentRef.current = intentKey;
       if (item.mediaType === 'movie') {
         setSheetVisible(true);
+      } else if (route.params.targetEpisode) {
+        const matched = activeEpisodes.find(
+          ep => ep.episodeNumber === route.params.targetEpisode,
+        );
+        if (matched) {
+          handlePlayEpisode(matched);
+        } else {
+          handlePlayEpisode({
+            episodeNumber: route.params.targetEpisode,
+            seasonNumber: selectedSeason ?? 1,
+            name: `Episode ${route.params.targetEpisode}`,
+          });
+        }
       } else if (activeEpisodes.length > 0) {
         handlePlayEpisode(activeEpisodes[0]);
       }
@@ -448,6 +461,8 @@ const DiscoveryDetails = ({route, navigation}: Props) => {
     route.params.autoPlay,
     route.params.item.id,
     route.params.openTrailer,
+    route.params.targetEpisode,
+    selectedSeason,
   ]);
 
   const validRating = sanitizeRating(item.rating);

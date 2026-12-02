@@ -141,4 +141,15 @@ export enum SettingsKeys {
 
   // VegaSync
   SYNC_ENABLED = 'syncEnabled',
+
+  // Trackers & Scrobbling (AniList / Simkl)
+  ANILIST_TOKEN = 'anilistToken',
+  ANILIST_USER = 'anilistUser',
+  SIMKL_TOKEN = 'simklToken',
+  SIMKL_CLIENT_ID = 'simklClientId',
+  SIMKL_USER = 'simklUser',
+  TRACKER_AUTO_SCROBBLE = 'trackerAutoScrobble',
+
+  // Rolling GitHub APK auto-updater
+  ROLLING_RELEASE_ACK_KEY = 'rollingReleaseAckKey',
 }

@@ -25,6 +25,9 @@ import {
 } from '../../components/ui';
 import {OneTapBackupCard} from './components/OneTapBackupCard';
 import {CreatorKaranCard} from './components/CreatorKaranCard';
+import {TrackersSyncCard} from './components/TrackersSyncCard';
+import {RollingUpdateBanner} from '../../components/update/RollingUpdateBanner';
+import useRollingUpdaterStore from '../../lib/services/rollingUpdater';
 
 interface ProviderItemProps {
   item: ProviderExtension;
@@ -526,6 +529,8 @@ const Settings = ({navigation}: Props) => {
                   />
                 </SettingsSection>
 
+                <TrackersSyncCard />
+
                 <SettingsSection title="Provider tools">
                   <SettingsRow
                     ref={providerManagerRowRef}
@@ -595,7 +600,21 @@ const Settings = ({navigation}: Props) => {
                       />
                     </SettingsSection>
 
+                    <RollingUpdateBanner compact />
+
                     <SettingsSection title="AltStream">
+                      {!isPlayStore && (
+                        <SettingsRow
+                          title="Check latest build"
+                          description="Checks Bakedpotato32/altstream latest-build release"
+                          icon="cellphone-arrow-down"
+                          onPress={() =>
+                            void useRollingUpdaterStore
+                              .getState()
+                              .checkRollingRelease(true)
+                          }
+                        />
+                      )}
                       <SettingsRow
                         title={isPlayStore ? 'About AltStream' : 'About & updates'}
                         icon="information-outline"

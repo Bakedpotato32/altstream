@@ -55,6 +55,10 @@ import {syncFromSharedFolder} from '../lib/sync/syncService';
 import {showAppDialog} from '../lib/zustand/appDialogStore';
 import useWatchListStore from '../lib/zustand/watchListStore';
 import useLocalContentStore from '../lib/zustand/localContentStore';
+import {
+  trackerEntryToDiscoveryItem,
+  useTrackerStore,
+} from '../lib/trackers';
 import {localLibraryItem} from '../lib/localContent/library';
 import {useM3Colors} from '../theme/M3PaletteContext';
 import {isTV} from '../lib/tv';
@@ -170,6 +174,15 @@ const Library = () => {
     mainStorage.setString(SELECTED_FILTER_KEY, filter);
   }, [filter]);
 
+  const syncedEntries = useTrackerStore(state => state.syncedEntries);
+  const syncedWatchlistItems = useMemo(
+    () =>
+      syncedEntries.map(entry => ({
+        entry,
+        discoveryItem: trackerEntryToDiscoveryItem(entry),
+      })),
+    [syncedEntries],
+  );
   const existingIds = useMemo(
     () => new Set(collections.map(c => c.id)),
     [collections],
@@ -894,6 +907,72 @@ const Library = () => {
               </View>
             )}
             {activeSegment === 'watchlist' ? renderChips() : null}
+            {activeSegment === 'watchlist' && syncedWatchlistItems.length > 0 && !isSelectionMode ? (
+              <View style={{marginBottom: 14}}>
+                <View
+                  style={{
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    marginBottom: 8,
+                    paddingHorizontal: 4,
+                  }}>
+                  <View style={{flexDirection: 'row', alignItems: 'center', gap: 7}}>
+                    <View
+                      style={{
+                        width: 4,
+                        height: 16,
+                        borderRadius: 2,
+                        backgroundColor: ALTSTREAM_COLORS.accents.sky,
+                      }}
+                    />
+                    <AppText
+                      role="titleMediumEmphasized"
+                      style={{color: ALTSTREAM_COLORS.text.primary, fontWeight: '800'}}>
+                      Synced Watchlist
+                    </AppText>
+                  </View>
+                  <AppText
+                    role="labelSmall"
+                    style={{color: ALTSTREAM_COLORS.text.secondary, fontWeight: '600'}}>
+                    {syncedWatchlistItems.length} synced
+                  </AppText>
+                </View>
+                <ScrollView
+                  horizontal
+                  showsHorizontalScrollIndicator={false}
+                  contentContainerStyle={{gap: 10, paddingHorizontal: 2}}>
+                  {syncedWatchlistItems.map(({entry, discoveryItem}) => (
+                    <MediaPosterCard
+                      key={entry.key}
+                      title={entry.title}
+                      poster={entry.poster || entry.backdrop}
+                      cornerTag={
+                        entry.listStatus === 'PLANNING'
+                          ? `${entry.provider === 'anilist' ? 'AL' : 'Simkl'} Plan`
+                          : `E${entry.progress}${entry.totalEpisodes ? `/${entry.totalEpisodes}` : ''}`
+                      }
+                      width={108}
+                      borderRadius={16}
+                      peekPayload={{
+                        title: discoveryItem.title,
+                        poster: discoveryItem.poster,
+                        backdrop: discoveryItem.backdrop || discoveryItem.poster,
+                        year: discoveryItem.year,
+                        rating: discoveryItem.rating,
+                        mediaType: discoveryItem.mediaType,
+                        overview: discoveryItem.overview,
+                        link: discoveryItem.id,
+                        discoveryItem,
+                      }}
+                      onPress={() =>
+                        navigation.navigate('DiscoveryDetails', {item: discoveryItem})
+                      }
+                    />
+                  ))}
+                </ScrollView>
+              </View>
+            ) : null}
           </>
         ) : null}
 

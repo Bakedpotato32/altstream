@@ -43,6 +43,7 @@ import {OMDBResult} from '../types/omdb';
 import {fetchIMDbSuggestions, type IMDbSuggestion} from '../lib/services/imdbSuggestions';
 import {sanitizeSearchQuery} from '../lib/utils/helpers';
 import SearchSuggestions from '../components/search/SearchSuggestions';
+import {AiringScheduleView} from '../components/schedule/AiringScheduleView';
 import SearchHistory from '../components/search/SearchHistory';
 import IconButton from '../components/ui/IconButton';
 import AppText from '../components/ui/Text';
@@ -281,7 +282,11 @@ const Search = () => {
     Boolean(resolveEffectiveTmdbKey(tmdbApiKey));
 
   useEffect(() => {
-    if (searchText.trim().length >= 2 || !hasHubBackend) {
+    if (
+      activeQuickGenre === 'Airing' ||
+      searchText.trim().length >= 2 ||
+      !hasHubBackend
+    ) {
       setHubLoading(false);
       return;
     }
@@ -763,7 +768,7 @@ const Search = () => {
                       : {accent: 'orange' as const, bg: ALTSTREAM_COLORS.accents.amberSoft, border: ALTSTREAM_COLORS.accents.amber, text: ALTSTREAM_COLORS.accents.amberDeep};
 
               const onGenrePress = () => {
-                if (hasHubBackend) {
+                if (genre === 'Airing' || hasHubBackend) {
                   setActiveQuickGenre(genre);
                 } else if (genre !== 'Trending') {
                   handleSearch(genre);
@@ -949,6 +954,16 @@ const Search = () => {
                 keyboardShouldPersistTaps="handled"
               />
             </TVFocusGuide>
+          ) : activeQuickGenre === 'Airing' ? (
+            <AiringScheduleView
+              onSelectEntry={(entry, opts) =>
+                navigation.navigate('DiscoveryDetails', {
+                  item: entry,
+                  autoPlay: opts?.autoPlay,
+                  targetEpisode: opts?.targetEpisode,
+                })
+              }
+            />
           ) : (hasHubBackend || searchHistory.length > 0) ? (
             <FlatList
               ref={hubGridRef}

@@ -4,23 +4,13 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
-    inputs:
-      target_abi:
-        description: 'Target Android ABI'
-        required: true
-        type: choice
-        default: 'arm64-v8a'
-        options:
-          - arm64-v8a
-          - armeabi-v7a
-          - universal
 
 concurrency:
   group: build-altstream-${{ github.ref }}
   cancel-in-progress: true
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   build:
@@ -73,45 +63,15 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          TARGET="${{ inputs.target_abi || 'arm64-v8a' }}"
-          case "$TARGET" in
-            arm64-v8a)
-              RN_ARCHS="arm64-v8a"
-              ABI_CHECK_ARGS="arm64-v8a"
-              NEEDS_ARMV7="false"
-              ARTIFACT_NAME="AltStream-APK-arm64-v8a"
-              ;;
-            armeabi-v7a)
-              RN_ARCHS="armeabi-v7a"
-              ABI_CHECK_ARGS="armeabi-v7a"
-              NEEDS_ARMV7="true"
-              ARTIFACT_NAME="AltStream-APK-firetv-armv7"
-              ;;
-            universal)
-              RN_ARCHS="arm64-v8a,armeabi-v7a"
-              ABI_CHECK_ARGS="arm64-v8a armeabi-v7a"
-              NEEDS_ARMV7="true"
-              ARTIFACT_NAME="AltStream-APK-universal"
-              ;;
-            *)
-              echo "Unsupported target_abi: $TARGET" >&2
-              exit 1
-              ;;
-          esac
           {
-            echo "rn_archs=$RN_ARCHS"
-            echo "abi_check_args=$ABI_CHECK_ARGS"
-            echo "needs_armv7=$NEEDS_ARMV7"
-            echo "artifact_name=$ARTIFACT_NAME"
+            echo "rn_archs=arm64-v8a"
+            echo "abi_check_args=arm64-v8a"
+            echo "artifact_name=AltStream-APK-arm64-v8a"
           } >> "$GITHUB_OUTPUT"
-          echo "REACT_NATIVE_ARCHITECTURES=$RN_ARCHS" >> "$GITHUB_ENV"
+          echo "REACT_NATIVE_ARCHITECTURES=arm64-v8a" >> "$GITHUB_ENV"
 
       - name: Install dependencies
         run: npm ci
-
-      - name: Restore ARMv7 FFmpegKit libraries
-        if: steps.target.outputs.needs_armv7 == 'true'
-        uses: ./.github/actions/ffmpeg-armv7
 
       - name: Prepare signing keystore
         shell: bash
@@ -182,3 +142,38 @@ jobs:
           name: ${{ steps.target.outputs.artifact_name }}
           path: ${{ runner.temp }}/altstream-apk/*.apk
           if-no-files-found: error
+
+      - name: Publish rolling GitHub Release (latest-build)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          APK_FILE=$(find "${{ runner.temp }}/altstream-apk" -maxdepth 1 -type f -name '*.apk' | head -n 1)
+          if [ -z "$APK_FILE" ]; then
+            echo "Signed arm64-v8a APK not found for rolling release." >&2
+            exit 1
+          fi
+          SHORT_SHA="${GITHUB_SHA::7}"
+          BUILD_TIME=$(date -u +"%Y-%m-%d %H:%M UTC")
+          RELEASE_TITLE="AltStream Latest Build (${SHORT_SHA})"
+          RELEASE_NOTES="Rolling arm64-v8a build for commit ${SHORT_SHA} built on ${BUILD_TIME}."
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git tag -f latest-build "$GITHUB_SHA"
+          git push -f origin refs/tags/latest-build
+
+          if gh release view latest-build --repo "${{ github.repository }}" >/dev/null 2>&1; then
+            gh release upload latest-build "$APK_FILE" --clobber --repo "${{ github.repository }}"
+            gh release edit latest-build \
+              --title "$RELEASE_TITLE" \
+              --notes "$RELEASE_NOTES" \
+              --repo "${{ github.repository }}"
+          else
+            gh release create latest-build "$APK_FILE" \
+              --target "$GITHUB_SHA" \
+              --title "$RELEASE_TITLE" \
+              --notes "$RELEASE_NOTES" \
+              --repo "${{ github.repository }}"
+          fi

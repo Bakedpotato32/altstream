@@ -440,7 +440,19 @@ export async function getTmdbDetails(
   signal?: AbortSignal,
 ): Promise<DiscoveryItem> {
   const tmdbType: 'movie' | 'tv' = item.mediaType === 'movie' ? 'movie' : 'tv';
-  const idPart = item.tmdbId || Number(item.id.split(':').pop());
+  let idPart = item.tmdbId || Number(item.id.split(':').pop());
+  if ((!Number.isFinite(idPart) || !idPart) && resolveEffectiveTmdbKey()) {
+    try {
+      const candidates = await searchTmdb(item.title, signal);
+      const preferred =
+        candidates.find(c =>
+          tmdbType === 'movie' ? c.mediaType === 'movie' : c.mediaType !== 'movie',
+        ) ?? candidates[0];
+      if (preferred?.tmdbId) {
+        idPart = preferred.tmdbId;
+      }
+    } catch {}
+  }
   if (!Number.isFinite(idPart) || !idPart) return item;
 
   const cacheKey = `tmdb:detail:${tmdbType}:${idPart}`;

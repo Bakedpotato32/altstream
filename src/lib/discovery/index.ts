@@ -85,6 +85,7 @@ export async function getDiscoveryItemDetails(
 
 export const SEARCH_QUICK_GENRES = [
   'Trending',
+  'Airing',
   'Action',
   'Anime',
   'Sci-Fi',

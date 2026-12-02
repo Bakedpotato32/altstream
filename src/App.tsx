@@ -65,6 +65,7 @@ import {SettingsKeys} from './lib/storage/settingsKeys';
 import {syncParallelStreaming} from './lib/parallelStreaming';
 import {updateProvidersService} from './lib/services/UpdateProviders';
 import {checkStartupNotice} from './lib/services/startupNotice';
+import useRollingUpdaterStore from './lib/services/rollingUpdater';
 import {
   refreshRemoteDefaults,
   shouldRefreshRemoteDefaults,
@@ -195,7 +196,12 @@ const applyRemoteDefaultChanges = (changedKeys: string[]) => {
 export type HomeStackParamList = {
   Home: undefined;
   Info: {link: string; provider?: string; poster?: string; refreshToken?: number};
-  DiscoveryDetails: {item: DiscoveryItem; autoPlay?: boolean; openTrailer?: boolean};
+  DiscoveryDetails: {
+    item: DiscoveryItem;
+    autoPlay?: boolean;
+    openTrailer?: boolean;
+    targetEpisode?: number;
+  };
   ScrollList: {
     filter: string;
     title?: string;
@@ -254,7 +260,12 @@ export type SearchStackParamList = {
     isSearch: boolean;
   };
   Info: {link: string; provider?: string; poster?: string; refreshToken?: number};
-  DiscoveryDetails: {item: DiscoveryItem; autoPlay?: boolean; openTrailer?: boolean};
+  DiscoveryDetails: {
+    item: DiscoveryItem;
+    autoPlay?: boolean;
+    openTrailer?: boolean;
+    targetEpisode?: number;
+  };
   SearchResults: {filter: string; availableProviders?: string[]};
 };
 
@@ -262,7 +273,12 @@ export type WatchListStackParamList = {
   LocalContent: {editId?: string; collectionId?: string} | undefined;
   WatchList: undefined;
   Info: {link: string; provider?: string; poster?: string; refreshToken?: number};
-  DiscoveryDetails: {item: DiscoveryItem; autoPlay?: boolean; openTrailer?: boolean};
+  DiscoveryDetails: {
+    item: DiscoveryItem;
+    autoPlay?: boolean;
+    openTrailer?: boolean;
+    targetEpisode?: number;
+  };
 };
 
 export type SettingsStackParamList = {
@@ -371,6 +387,7 @@ export const openDiscoveryDetailsScreen = (params: {
   item: DiscoveryItem;
   autoPlay?: boolean;
   openTrailer?: boolean;
+  targetEpisode?: number;
 }): void => {
   if (!navigationRef.isReady()) {
     return;
@@ -947,6 +964,7 @@ const App = () => {
     const isPlayStore = Constants.expoConfig?.extra?.isPlayStore;
     if (!isPlayStore && settingsStorage.isAutoCheckUpdateEnabled()) {
       checkForUpdate(() => {}, settingsStorage.isAutoDownloadEnabled(), false);
+      void useRollingUpdaterStore.getState().checkRollingRelease(false);
     }
   }, []);
 

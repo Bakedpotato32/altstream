@@ -20,6 +20,8 @@ import useAppDialogStore, {
 } from '../../lib/zustand/appDialogStore';
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import {AmbientMeshBackground} from '../../components/ui';
+import {RollingUpdateBanner} from '../../components/update/RollingUpdateBanner';
+import useRollingUpdaterStore from '../../lib/services/rollingUpdater';
 import {CreatorKaranCard} from './components/CreatorKaranCard';
 import {useM3Colors} from '../../theme/M3PaletteContext';
 import {TVFocusable, TVFocusGuide} from '../../components/tv';
@@ -460,6 +462,14 @@ const About = ({navigation}: any) => {
                 onPress={() => setChannelChooserOpen(true)}
               />
               <SettingsRow
+                title="Check latest rolling build"
+                description="Fetch arm64-v8a build from latest-build release tag"
+                icon="cellphone-arrow-down"
+                onPress={() =>
+                  void useRollingUpdaterStore.getState().checkRollingRelease(true)
+                }
+              />
+              <SettingsRow
                 title="Check for updates"
                 description="Compare this build with the latest release"
                 icon="update"
@@ -476,6 +486,8 @@ const About = ({navigation}: any) => {
             </>
           )}
         </SettingsSection>
+
+        {!isPlayStore && <RollingUpdateBanner compact style={{marginTop: 4}} />}
 
         {!isTV && (
           <SettingsSection title="Troubleshooting">

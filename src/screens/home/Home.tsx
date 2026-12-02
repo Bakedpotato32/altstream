@@ -1,5 +1,9 @@
 import {useQuery} from '@tanstack/react-query';
 import {getDiscoveryHomeCatalogs, type DiscoveryItem} from '../../lib/discovery';
+import {
+  trackerEntryToDiscoveryItem,
+  useTrackerStore,
+} from '../../lib/trackers';
 import type {DiscoveryMode} from '../../lib/storage';
 import useDiscoveryStore from '../../lib/zustand/discoveryStore';
 import {useStagedHomeRows} from '../../lib/hooks/useStagedHomeRows';
@@ -44,6 +48,7 @@ import {
   clearHeroCache,
 } from '../../lib/hooks/useHomePageData';
 import ProviderDrawer from '../../components/ProviderDrawer';
+import {RollingUpdateBanner} from '../../components/update/RollingUpdateBanner';
 import {NativeStackScreenProps} from '@react-navigation/native-stack';
 import {HomeStackParamList} from '../../App';
 import {Drawer} from 'react-native-drawer-layout';
@@ -108,6 +113,11 @@ const Home = ({navigation}: Props) => {
   const [heroVisible, setHeroVisible] = useState(true);
   const [rowEditorVisible, setRowEditorVisible] = useState(false);
   const rowConfig = useHomeRowsStore(state => state.config);
+  const syncedEntries = useTrackerStore(state => state.syncedEntries);
+  const syncedWatchlistItems = useMemo(
+    () => syncedEntries.map(trackerEntryToDiscoveryItem),
+    [syncedEntries],
+  );
   const showContinueWatching = useNavigationPreferencesStore(
     state => state.showContinueWatching,
   );
@@ -201,7 +211,15 @@ const Home = ({navigation}: Props) => {
 
   useFocusEffect(
     useCallback(() => {
-      return scheduleWhenIdle(() => syncFromSharedFolder());
+      return scheduleWhenIdle(() => {
+        void syncFromSharedFolder();
+        const tracker = useTrackerStore.getState();
+        const hasTracker = Boolean(tracker.anilistToken || tracker.simklToken);
+        const stale = !tracker.lastSyncedAt || Date.now() - tracker.lastSyncedAt > 15 * 60 * 1000;
+        if (hasTracker && stale && !tracker.syncing) {
+          void tracker.refreshSyncedLists().catch(() => {});
+        }
+      });
     }, []),
   );
 
@@ -251,6 +269,18 @@ const Home = ({navigation}: Props) => {
   );
 
   const rawRows = useMemo<HomeRow[]>(() => {
+    const syncedRow: HomeRow | null =
+      syncedWatchlistItems.length > 0
+        ? {
+            key: 'synced-watchlist',
+            isLoading: false,
+            title: 'Synced Watchlist',
+            filter: 'synced-watchlist',
+            posts: EMPTY_POSTS,
+            discoveryItems: syncedWatchlistItems,
+          }
+        : null;
+
     if (isDiscoveryActive) {
       if (discoveryLoading) {
         return ['Trending Now', 'Popular Movies', 'Popular Series'].map(
@@ -263,7 +293,7 @@ const Home = ({navigation}: Props) => {
           }),
         );
       }
-      return discoveryData.map((row, idx) => ({
+      const dRows = discoveryData.map((row, idx) => ({
         key: 'discovery-' + discoveryMode + '-' + row.id,
         isLoading: false,
         title: row.title,
@@ -272,8 +302,9 @@ const Home = ({navigation}: Props) => {
         discoveryItems: row.items,
         ranked: idx === 0,
       }));
+      return syncedRow ? [syncedRow, ...dRows] : dRows;
     }
-    return isLoading
+    const pRows = isLoading
       ? skeletonCatalog.map((item, index) => ({
           key: JSON.stringify([
             provider.source?.author,
@@ -299,6 +330,7 @@ const Home = ({navigation}: Props) => {
           posts: item.Posts,
           error: item.error,
         }));
+    return !isLoading && syncedRow ? [syncedRow, ...pRows] : pRows;
   }, [
     discoveryData,
     discoveryLoading,
@@ -309,6 +341,7 @@ const Home = ({navigation}: Props) => {
     provider.source?.author,
     provider.value,
     skeletonCatalog,
+    syncedWatchlistItems,
   ]);
 
   const rows = useMemo(
@@ -729,6 +762,7 @@ const Home = ({navigation}: Props) => {
                       </PrismGlassCard>
                     </View>
                   )}
+                  {!isTV && <RollingUpdateBanner />}
                   <HeroOptimized
                     isDrawerOpen={isTV ? isDrawerOpen : drawerSceneActive}
                     isVisible={heroVisible}
