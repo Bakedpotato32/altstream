@@ -35,8 +35,11 @@ import {BouncyPressable} from '../ui/BouncyPressable';
 import {haptics} from '../ui/haptics';
 import SearchSubtitles, {type FoundSubtitle} from '../SearchSubtitles';
 import type {SavedSubtitle} from '../../lib/subtitles/savedSubtitles';
+import type {SubtitlePreferences} from '../../lib/subtitles/style';
 import type {SleepTimerOption} from '../../lib/player/sleepTimer';
 import {MpvGlassSlider} from './MpvGlassSlider';
+import {MpvSubtitlePreviewCard} from './MpvSubtitleOverlay';
+import {MpvSubtitleCustomizer} from './MpvSubtitleCustomizer';
 import type {MpvDrawerTab} from './MpvPlayerHud';
 import {getMpvGlassTokens, MPV_PALETTE} from './mpvTheme';
 
@@ -74,6 +77,14 @@ export interface MpvCustomizationDrawerProps {
   onSelectSleepTimer: (opt: SleepTimerOption) => void;
   autoPlayNext: boolean;
   onToggleAutoPlayNext: (enabled: boolean) => void;
+  autoSkipIntro: boolean;
+  onToggleAutoSkipIntro: (enabled: boolean) => void;
+  autoSkipRecap: boolean;
+  onToggleAutoSkipRecap: (enabled: boolean) => void;
+  autoSkipEnding: boolean;
+  onToggleAutoSkipEnding: (enabled: boolean) => void;
+  showSmartSkipPill: boolean;
+  onToggleShowSmartSkipPill: (enabled: boolean) => void;
 
   // Subtitles tab
   textTracks: MpvTrackItem[];
@@ -91,16 +102,9 @@ export interface MpvCustomizationDrawerProps {
   onAddSearchedSubtitle: (track: FoundSubtitle) => void;
   subtitleDelayMs: number;
   onChangeSubtitleDelayMs: (ms: number) => void;
-  subtitleFontSize: number;
-  onChangeSubtitleFontSize: (size: number) => void;
-  subtitleBottomPadding: number;
-  onChangeSubtitleBottomPadding: (pad: number) => void;
-  subtitleTextColor: string;
-  onChangeSubtitleTextColor: (color: string) => void;
-  subtitleBgOpacity: number;
-  onChangeSubtitleBgOpacity: (opacity: number) => void;
-  subtitleEdgeEnabled: boolean;
-  onToggleSubtitleEdge: (enabled: boolean) => void;
+  subtitlePrefs: SubtitlePreferences;
+  onUpdateSubtitlePrefs: (patch: Partial<SubtitlePreferences>) => void;
+  onResetSubtitlePrefs: () => void;
 
   // Audio tab
   audioTracks: MpvTrackItem[];
@@ -144,13 +148,6 @@ const TABS: Array<{
 
 const SPEED_PRESETS = [0.75, 1.0, 1.25, 1.5, 2.0] as const;
 
-const SUBTITLE_COLORS = [
-  {label: 'White', hex: '#FFFFFF'},
-  {label: 'Gold', hex: '#FACC15'},
-  {label: 'Cyan', hex: '#06B6D4'},
-  {label: 'Emerald', hex: '#10B981'},
-] as const;
-
 const SLEEP_OPTIONS: Array<{value: SleepTimerOption; label: string}> = [
   {value: 'off', label: 'Off'},
   {value: 15, label: '15m'},
@@ -187,6 +184,14 @@ export const MpvCustomizationDrawer = ({
   onSelectSleepTimer,
   autoPlayNext,
   onToggleAutoPlayNext,
+  autoSkipIntro,
+  onToggleAutoSkipIntro,
+  autoSkipRecap,
+  onToggleAutoSkipRecap,
+  autoSkipEnding,
+  onToggleAutoSkipEnding,
+  showSmartSkipPill,
+  onToggleShowSmartSkipPill,
   textTracks,
   selectedTextTrackIndex,
   selectedTextTrackTitle,
@@ -202,16 +207,9 @@ export const MpvCustomizationDrawer = ({
   onAddSearchedSubtitle,
   subtitleDelayMs,
   onChangeSubtitleDelayMs,
-  subtitleFontSize,
-  onChangeSubtitleFontSize,
-  subtitleBottomPadding,
-  onChangeSubtitleBottomPadding,
-  subtitleTextColor,
-  onChangeSubtitleTextColor,
-  subtitleBgOpacity,
-  onChangeSubtitleBgOpacity,
-  subtitleEdgeEnabled,
-  onToggleSubtitleEdge,
+  subtitlePrefs,
+  onUpdateSubtitlePrefs,
+  onResetSubtitlePrefs,
   audioTracks,
   selectedAudioTrackIndex,
   onSelectAudioTrack,
@@ -620,12 +618,51 @@ export const MpvCustomizationDrawer = ({
                 tokens={tokens}
                 onValueChange={onToggleAutoPlayNext}
               />
+
+              <SectionTitle
+                label="SMART SKIPPING (ANISKIP & INTRODB)"
+                accent={MPV_PALETTE.amber}
+              />
+              <ToggleRow
+                label="Auto-Skip Opening / Intro"
+                subtitle="Automatically jump past OP & show intros"
+                value={autoSkipIntro}
+                accent={MPV_PALETTE.amber}
+                tokens={tokens}
+                onValueChange={onToggleAutoSkipIntro}
+              />
+              <ToggleRow
+                label="Auto-Skip Recap"
+                subtitle="Automatically jump past episode recaps"
+                value={autoSkipRecap}
+                accent={MPV_PALETTE.cyan}
+                tokens={tokens}
+                onValueChange={onToggleAutoSkipRecap}
+              />
+              <ToggleRow
+                label="Auto-Skip Ending"
+                subtitle="Automatically skip ED & end credits"
+                value={autoSkipEnding}
+                accent={MPV_PALETTE.coral}
+                tokens={tokens}
+                onValueChange={onToggleAutoSkipEnding}
+              />
+              <ToggleRow
+                label="Show Smart Skip Prompt Pill"
+                subtitle="Floating glass skip pill when inside an interval"
+                value={showSmartSkipPill}
+                accent={MPV_PALETTE.emerald}
+                tokens={tokens}
+                onValueChange={onToggleShowSmartSkipPill}
+              />
             </>
           )}
 
           {/* SUBTITLES TAB */}
           {activeTab === 'subtitles' && (
             <>
+              <MpvSubtitlePreviewCard prefs={subtitlePrefs} tokens={tokens} />
+
               <SectionTitle label="SUBTITLE TRACK" accent={MPV_PALETTE.amber} />
               <View style={{gap: 6}}>
                 <TrackSelectRow
@@ -752,148 +789,25 @@ export const MpvCustomizationDrawer = ({
                 />
               </View>
 
-              {/* Subtitle Delay (-5.0s to +5.0s) */}
+              {/* Subtitle Delay (-10.0s to +10.0s, 0.1s steps) */}
               <SyncDelayCard
-                label="Subtitle Sync Delay"
+                label="Subtitle Timing Delay"
                 delayMs={subtitleDelayMs}
+                minSec={-10}
+                maxSec={10}
+                stepMs={500}
                 accent={MPV_PALETTE.amber}
                 tokens={tokens}
                 onChangeDelayMs={onChangeSubtitleDelayMs}
               />
 
-              {/* Subtitle Styling */}
-              <View
-                style={{
-                  borderRadius: 16,
-                  padding: 12,
-                  backgroundColor: tokens.chipBg,
-                  borderWidth: 1,
-                  borderColor: tokens.border,
-                  gap: 10,
-                }}>
-                <View>
-                  <RowHeader
-                    label="Font Size"
-                    value={`${Math.round(subtitleFontSize)} pt`}
-                    accent={MPV_PALETTE.amber}
-                    tokens={tokens}
-                  />
-                  <MpvGlassSlider
-                    value={subtitleFontSize}
-                    min={10}
-                    max={32}
-                    step={1}
-                    accentColor={MPV_PALETTE.amber}
-                    secondaryColor={MPV_PALETTE.coral}
-                    tokens={tokens}
-                    onValueChange={onChangeSubtitleFontSize}
-                  />
-                </View>
-
-                <View>
-                  <RowHeader
-                    label="Bottom Margin"
-                    value={`${Math.round(subtitleBottomPadding)} px`}
-                    accent={MPV_PALETTE.amber}
-                    tokens={tokens}
-                  />
-                  <MpvGlassSlider
-                    value={subtitleBottomPadding}
-                    min={0}
-                    max={80}
-                    step={2}
-                    accentColor={MPV_PALETTE.amber}
-                    secondaryColor={MPV_PALETTE.sky}
-                    tokens={tokens}
-                    onValueChange={onChangeSubtitleBottomPadding}
-                  />
-                </View>
-
-                <View>
-                  <RowHeader
-                    label="Background Glass Opacity"
-                    value={`${Math.round(subtitleBgOpacity * 100)}%`}
-                    accent={MPV_PALETTE.amber}
-                    tokens={tokens}
-                  />
-                  <MpvGlassSlider
-                    value={subtitleBgOpacity}
-                    min={0}
-                    max={1}
-                    step={0.05}
-                    accentColor={MPV_PALETTE.amber}
-                    secondaryColor={MPV_PALETTE.emerald}
-                    tokens={tokens}
-                    onValueChange={onChangeSubtitleBgOpacity}
-                  />
-                </View>
-
-                <View>
-                  <Text
-                    style={{
-                      color: tokens.textPrimary,
-                      fontSize: 12,
-                      fontWeight: '700',
-                      marginBottom: 8,
-                    }}>
-                    Text Color
-                  </Text>
-                  <View style={{flexDirection: 'row', gap: 8}}>
-                    {SUBTITLE_COLORS.map(swatch => {
-                      const active =
-                        subtitleTextColor.toUpperCase() ===
-                        swatch.hex.toUpperCase();
-                      return (
-                        <BouncyPressable
-                          key={swatch.hex}
-                          onPress={() => onChangeSubtitleTextColor(swatch.hex)}
-                          containerStyle={{flex: 1}}
-                          style={{
-                            flexDirection: 'row',
-                            alignItems: 'center',
-                            justifyContent: 'center',
-                            gap: 5,
-                            paddingVertical: 7,
-                            borderRadius: 10,
-                            backgroundColor: active
-                              ? tokens.surfaceStrongBg
-                              : 'transparent',
-                            borderWidth: 1,
-                            borderColor: active ? swatch.hex : tokens.border,
-                          }}>
-                          <View
-                            style={{
-                              width: 11,
-                              height: 11,
-                              borderRadius: 6,
-                              backgroundColor: swatch.hex,
-                              borderWidth: 1,
-                              borderColor: 'rgba(0,0,0,0.25)',
-                            }}
-                          />
-                          <Text
-                            style={{
-                              color: tokens.textPrimary,
-                              fontSize: 11,
-                              fontWeight: '700',
-                            }}>
-                            {swatch.label}
-                          </Text>
-                        </BouncyPressable>
-                      );
-                    })}
-                  </View>
-                </View>
-
-                <ToggleRow
-                  label="Outline & Shadow"
-                  subtitle="Crisp dark stroke around captions"
-                  value={subtitleEdgeEnabled}
-                  accent={MPV_PALETTE.amber}
-                  tokens={tokens}
-                  onValueChange={onToggleSubtitleEdge}
-                />
-              </View>
+              {/* Full mpvKt Subtitle Customization */}
+              <MpvSubtitleCustomizer
+                prefs={subtitlePrefs}
+                tokens={tokens}
+                onUpdatePrefs={onUpdateSubtitlePrefs}
+                onResetToMpvDefault={onResetSubtitlePrefs}
+              />
             </>
           )}
 
@@ -1264,22 +1178,31 @@ const TrackSelectRow = ({
 const SyncDelayCard = ({
   label,
   delayMs,
+  minSec = -5,
+  maxSec = 5,
+  stepMs = 100,
   accent,
   tokens,
   onChangeDelayMs,
 }: {
   label: string;
   delayMs: number;
+  minSec?: number;
+  maxSec?: number;
+  stepMs?: number;
   accent: string;
   tokens: ReturnType<typeof getMpvGlassTokens>;
   onChangeDelayMs: (ms: number) => void;
 }) => {
   const sec = delayMs / 1000;
   const formatted = `${sec > 0 ? '+' : ''}${sec.toFixed(1)}s`;
+  const minMs = minSec * 1000;
+  const maxMs = maxSec * 1000;
+  const stepLabel = `${(stepMs / 1000).toFixed(1)}s`;
 
   const stepBy = (deltaMs: number) => {
     haptics.softSelect();
-    const clamped = Math.max(-5000, Math.min(5000, delayMs + deltaMs));
+    const clamped = Math.max(minMs, Math.min(maxMs, delayMs + deltaMs));
     onChangeDelayMs(Math.round(clamped / 100) * 100);
   };
 
@@ -1295,13 +1218,13 @@ const SyncDelayCard = ({
       <RowHeader label={label} value={formatted} accent={accent} tokens={tokens} />
       <MpvGlassSlider
         value={sec}
-        min={-5}
-        max={5}
+        min={minSec}
+        max={maxSec}
         step={0.1}
         accentColor={accent}
         secondaryColor={MPV_PALETTE.sky}
         tokens={tokens}
-        onValueChange={val => onChangeDelayMs(Math.round(val * 1000))}
+        onValueChange={val => onChangeDelayMs(Math.round(val * 10) * 100)}
       />
       <View
         style={{
@@ -1311,7 +1234,7 @@ const SyncDelayCard = ({
           marginTop: 6,
         }}>
         <BouncyPressable
-          onPress={() => stepBy(-100)}
+          onPress={() => stepBy(-stepMs)}
           containerStyle={{flex: 1}}
           style={{
             paddingVertical: 6,
@@ -1322,7 +1245,7 @@ const SyncDelayCard = ({
             borderColor: tokens.border,
           }}>
           <Text style={{color: tokens.textPrimary, fontSize: 12, fontWeight: '700'}}>
-            -0.1s
+            -{stepLabel}
           </Text>
         </BouncyPressable>
         <BouncyPressable
@@ -1344,7 +1267,7 @@ const SyncDelayCard = ({
           </Text>
         </BouncyPressable>
         <BouncyPressable
-          onPress={() => stepBy(100)}
+          onPress={() => stepBy(stepMs)}
           containerStyle={{flex: 1}}
           style={{
             paddingVertical: 6,
@@ -1355,7 +1278,7 @@ const SyncDelayCard = ({
             borderColor: tokens.border,
           }}>
           <Text style={{color: tokens.textPrimary, fontSize: 12, fontWeight: '700'}}>
-            +0.1s
+            +{stepLabel}
           </Text>
         </BouncyPressable>
       </View>

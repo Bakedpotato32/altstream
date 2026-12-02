@@ -120,6 +120,32 @@ import {
   type MpvDrawerTab,
 } from '../../components/player/MpvPlayerHud';
 import {MpvCustomizationDrawer} from '../../components/player/MpvCustomizationDrawer';
+import {
+  SmartSkipOverlay,
+  type AutoSkipToastState,
+} from '../../components/player/SmartSkipOverlay';
+import {
+  MpvSubtitleOverlay,
+  type SubtitleSyncState,
+} from '../../components/player/MpvSubtitleOverlay';
+import {
+  loadAndParseSubtitleUri,
+  type SubtitleCue,
+} from '../../lib/subtitles/parser';
+import {
+  buildNativeSubtitleStyle,
+  type SubtitlePreferences,
+} from '../../lib/subtitles/style';
+import {
+  getSkippedToastLabel,
+  getTitleMetadataHint,
+  isAutoSkipEnabledForType,
+  mergeNormalizedSkipIntervals,
+  resolveSmartSkipTimes,
+  toProviderSkipInterval,
+  type AutoSkipPreferences,
+  type NormalizedSkipInterval,
+} from '../../lib/player/skipTimes';
 import type {MobileHudRenderProps} from '../../components/media-console/types';
 import useContinueWatchingStore from '../../lib/zustand/continueWatchingStore';
 import useLocalVideoStore from '../../lib/zustand/localVideoStore';
@@ -290,39 +316,6 @@ const formatTVTimelineTime = (time: number): string => {
 
 const BOTTOM_CONTROL_ICON_COLOR = ALTSTREAM_COLORS.text.primary;
 const EditControlsButton = isTV ? TVFocusPressable : BouncyPressable;
-/** "#RGB" / "#RRGGBB" / "#AARRGGBB" to Android "#AARRGGBB" with the given alpha. */
-const withAlpha = (hex: string, opacity: number) => {
-  let rgb = hex.replace('#', '');
-  if (rgb.length === 3)
-    rgb = rgb
-      .split('')
-      .map(c => c + c)
-      .join('');
-  if (rgb.length === 8) rgb = rgb.slice(2);
-  if (!/^[0-9a-f]{6}$/i.test(rgb) || opacity >= 1) return hex;
-  const alpha = Math.round(Math.max(0, opacity) * 255)
-    .toString(16)
-    .padStart(2, '0');
-  return `#${alpha}${rgb}`;
-};
-
-const readSubtitleStyle = () => ({
-  fontSize: settingsStorage.getSubtitleFontSize() ?? 16,
-  opacity: settingsStorage.getSubtitleOpacity() ?? 1,
-  paddingBottom: settingsStorage.getSubtitleBottomPadding() ?? 10,
-  textColor: withAlpha(
-    settingsStorage.getSubtitleTextColor(),
-    settingsStorage.getSubtitleTextOpacity(),
-  ),
-  fontFamily: settingsStorage.getSubtitleFontFamily(),
-  edgeType: settingsStorage.getSubtitleEdgeType(),
-  edgeColor: withAlpha(
-    settingsStorage.getSubtitleEdgeColor(),
-    settingsStorage.getSubtitleTextOpacity(),
-  ),
-  outlineWidth: settingsStorage.getSubtitleOutlineWidth() ?? 2,
-  subtitlesFollowVideo: false,
-});
 
 
 type QualityIconName = '8k' | '4k' | '2k' | 'hd' | 'sd' | 'video-settings';
@@ -798,24 +791,42 @@ const Player = ({route}: Props): React.JSX.Element => {
   const [autoPlayNext, setAutoPlayNext] = useState<boolean>(() =>
     settingsStorage.isAutoPlayNextEpisodeEnabled(),
   );
+  const [autoSkipIntro, setAutoSkipIntro] = useState<boolean>(() =>
+    settingsStorage.isMpvAutoSkipIntroEnabled(),
+  );
+  const [autoSkipRecap, setAutoSkipRecap] = useState<boolean>(() =>
+    settingsStorage.isMpvAutoSkipRecapEnabled(),
+  );
+  const [autoSkipEnding, setAutoSkipEnding] = useState<boolean>(() =>
+    settingsStorage.isMpvAutoSkipEndingEnabled(),
+  );
+  const [showSmartSkipPill, setShowSmartSkipPill] = useState<boolean>(() =>
+    settingsStorage.isMpvShowSmartSkipPillEnabled(),
+  );
   const [seekIntervalSec, setSeekIntervalSec] = useState<number>(() =>
     settingsStorage.getSeekInterval(),
   );
-  const [subFontSize, setSubFontSize] = useState<number>(
-    () => settingsStorage.getSubtitleFontSize() ?? 16,
+  const [subtitlePrefs, setSubtitlePrefs] = useState<SubtitlePreferences>(() =>
+    settingsStorage.getSubtitlePreferences(),
   );
-  const [subBottomPadding, setSubBottomPadding] = useState<number>(
-    () => settingsStorage.getSubtitleBottomPadding() ?? 10,
+  const updateSubtitlePrefs = useCallback(
+    (patch: Partial<SubtitlePreferences>) => {
+      const next = settingsStorage.setSubtitlePreferences(patch);
+      setSubtitlePrefs(next);
+    },
+    [],
   );
-  const [subTextColor, setSubTextColor] = useState<string>(
-    () => settingsStorage.getSubtitleTextColor() || '#FFFFFF',
-  );
-  const [subBgOpacity, setSubBgOpacity] = useState<number>(
-    () => settingsStorage.getSubtitleOpacity() ?? 1,
-  );
-  const [subEdgeEnabled, setSubEdgeEnabled] = useState<boolean>(
-    () => settingsStorage.getSubtitleEdgeType() !== 'none',
-  );
+  const resetSubtitlePrefs = useCallback(() => {
+    const next = settingsStorage.resetSubtitlePreferencesToMpvDefault();
+    setSubtitlePrefs(next);
+  }, []);
+  const subtitleSyncRef = useRef<SubtitleSyncState>({
+    baseTimeSec: 0,
+    capturedAtMs: Date.now(),
+    paused: false,
+    rate: 1,
+  });
+  const [parsedSubtitleCues, setParsedSubtitleCues] = useState<SubtitleCue[]>([]);
   const [mpvDrawerOpen, setMpvDrawerOpen] = useState(false);
   const [mpvDrawerTab, setMpvDrawerTab] = useState<MpvDrawerTab>('video');
 
@@ -1112,12 +1123,45 @@ const Player = ({route}: Props): React.JSX.Element => {
   const playbackTimeRef = useRef(0);
   const playbackRenderKeyRef = useRef('');
   const combinedSkipsRef = useRef<SkipInterval[]>([]);
+  const normalizedSkipsRef = useRef<NormalizedSkipInterval[]>([]);
+  const autoSkippedKeysRef = useRef<Set<string>>(new Set());
+  const autoSkipPrefsRef = useRef<AutoSkipPreferences>({
+    intro: autoSkipIntro,
+    recap: autoSkipRecap,
+    ending: autoSkipEnding,
+  });
+  autoSkipPrefsRef.current = {
+    intro: autoSkipIntro,
+    recap: autoSkipRecap,
+    ending: autoSkipEnding,
+  };
+  const activeEpisodeKeyRef2 = useRef<string | undefined>(activeEpisodeKey);
+  activeEpisodeKeyRef2.current = activeEpisodeKey;
+  const [undoToast, setUndoToast] = useState<AutoSkipToastState | null>(null);
+  const undoToastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [remoteSmartSkips, setRemoteSmartSkips] = useState<
+    NormalizedSkipInterval[]
+  >([]);
   const liveTimelineRef = useRef(false);
   useEffect(() => {
     playbackTimeRef.current = 0;
     playbackRenderKeyRef.current = '';
+    autoSkippedKeysRef.current.clear();
+    if (undoToastTimerRef.current) {
+      clearTimeout(undoToastTimerRef.current);
+      undoToastTimerRef.current = null;
+    }
+    setUndoToast(null);
+    setRemoteSmartSkips([]);
     setCurrentPlaybackTime(0);
   }, [activeEpisodeKey]);
+  useEffect(() => {
+    return () => {
+      if (undoToastTimerRef.current) {
+        clearTimeout(undoToastTimerRef.current);
+      }
+    };
+  }, []);
   const [settingsCloseFocused, setSettingsCloseFocused] = useState(false);
   const timelineRef = useRef<View>(null);
   const [timelineFocusHandle, setTimelineFocusHandle] = useState<number | null>(
@@ -1414,6 +1458,67 @@ const Player = ({route}: Props): React.JSX.Element => {
       checkSleepTimer();
       prefetchNextEpisode(e.currentTime, e.seekableDuration);
       playbackTimeRef.current = e.currentTime;
+      subtitleSyncRef.current = {
+        baseTimeSec: e.currentTime,
+        capturedAtMs: Date.now(),
+        paused: isPaused,
+        rate: playbackRate,
+      };
+
+      if (!Platform.isTV && !isRemoteActiveRef.current) {
+        const matchedSmartSkip = normalizedSkipsRef.current.find(
+          s => e.currentTime >= s.startTime && e.currentTime < s.endTime - 2,
+        );
+        if (
+          matchedSmartSkip &&
+          isAutoSkipEnabledForType(
+            matchedSmartSkip.type,
+            autoSkipPrefsRef.current,
+          )
+        ) {
+          const epId = activeEpisodeKeyRef2.current || 'ep';
+          const skipKey = `${epId}:${matchedSmartSkip.type}:${Math.round(matchedSmartSkip.startTime)}:${Math.round(matchedSmartSkip.endTime)}`;
+          if (!autoSkippedKeysRef.current.has(skipKey)) {
+            autoSkippedKeysRef.current.add(skipKey);
+            const returnToSec = Math.max(0, e.currentTime);
+            const dur = next.duration || videoPositionRef.current.duration || 0;
+            const jumpTarget =
+              dur > 0
+                ? Math.min(Math.max(0, dur - 1), matchedSmartSkip.endTime)
+                : matchedSmartSkip.endTime;
+
+            if (jumpTarget > e.currentTime + 1) {
+              playerRef.current?.seek(jumpTarget);
+              playbackTimeRef.current = jumpTarget;
+              if (settingsStorage.isHapticFeedbackEnabled()) {
+                ReactNativeHapticFeedback.trigger('effectTick', {
+                  enableVibrateFallback: true,
+                  ignoreAndroidSystemSettings: false,
+                });
+              }
+              if (undoToastTimerRef.current) {
+                clearTimeout(undoToastTimerRef.current);
+              }
+              setUndoToast({
+                label: getSkippedToastLabel(matchedSmartSkip.type),
+                returnToSec,
+              });
+              undoToastTimerRef.current = setTimeout(() => {
+                undoToastTimerRef.current = null;
+                setUndoToast(null);
+              }, 2500);
+              playbackRenderKeyRef.current = getPlaybackRenderKey(
+                jumpTarget,
+                combinedSkipsRef.current,
+                videoPositionRef.current.duration,
+              );
+              setCurrentPlaybackTime(jumpTarget);
+              return;
+            }
+          }
+        }
+      }
+
       if (liveTimelineRef.current) {
         setCurrentPlaybackTime(e.currentTime);
         return;
@@ -1545,26 +1650,145 @@ const Player = ({route}: Props): React.JSX.Element => {
     (route.params as any)?.linkList,
   ]);
 
+  // Silently resolve smart skip intervals (AniSkip / IntroDB / TheIntroDB)
+  useEffect(() => {
+    if (playbackWindow.isLive) return;
+    const hint = getTitleMetadataHint([
+      route.params.infoUrl,
+      route.params.primaryTitle,
+    ]);
+    const title = route.params.primaryTitle?.trim();
+    const malId = (route.params as any)?.malId ?? hint?.malId;
+    const imdbId = (route.params as any)?.imdbId ?? hint?.imdbId;
+    const tmdbId = (route.params as any)?.tmdbId ?? hint?.tmdbId;
+    if (!title && !malId && !imdbId && !tmdbId) return;
+
+    const controller = new AbortController();
+    resolveSmartSkipTimes({
+      title,
+      episodeTitle: activeEpisode?.title,
+      seasonTitle: route.params.secondaryTitle,
+      mediaType:
+        (route.params as any)?.mediaType || hint?.mediaType || route.params.type,
+      provider: route.params.providerValue,
+      genres: (route.params as any)?.genres ?? hint?.genres,
+      malId,
+      imdbId,
+      tmdbId,
+      durationSec:
+        playbackWindow.duration > 30 ? playbackWindow.duration : undefined,
+      signal: controller.signal,
+    })
+      .then(intervals => {
+        if (!controller.signal.aborted && intervals.length > 0) {
+          setRemoteSmartSkips(intervals);
+        }
+      })
+      .catch(() => {});
+
+    return () => controller.abort();
+  }, [
+    activeEpisode?.title,
+    activeEpisodeKey,
+    playbackWindow.duration,
+    playbackWindow.isLive,
+    route.params,
+  ]);
+
+  const allSmartSkips: NormalizedSkipInterval[] = useMemo(
+    () => mergeNormalizedSkipIntervals([combinedSkips, remoteSmartSkips]),
+    [combinedSkips, remoteSmartSkips],
+  );
+
+  const allProviderSkips: SkipInterval[] = useMemo(
+    () => allSmartSkips.map(toProviderSkipInterval),
+    [allSmartSkips],
+  );
+
   // New skip intervals change what the current position renders.
   useEffect(() => {
-    combinedSkipsRef.current = combinedSkips;
+    normalizedSkipsRef.current = allSmartSkips;
+    combinedSkipsRef.current = allProviderSkips;
     playbackRenderKeyRef.current = getPlaybackRenderKey(
       playbackTimeRef.current,
-      combinedSkips,
+      allProviderSkips,
       videoPositionRef.current.duration,
     );
     setCurrentPlaybackTime(playbackTimeRef.current);
-  }, [combinedSkips, videoPositionRef]);
+  }, [allProviderSkips, allSmartSkips, videoPositionRef]);
 
   // Currently active skip interval based on playback position
   const activeSkip = useMemo(() => {
-    if (!combinedSkips || combinedSkips.length === 0) return null;
+    if (!allProviderSkips || allProviderSkips.length === 0) return null;
     return (
-      combinedSkips.find(
+      allProviderSkips.find(
         s => currentPlaybackTime >= s.from && currentPlaybackTime < s.to,
       ) || null
     );
-  }, [combinedSkips, currentPlaybackTime]);
+  }, [allProviderSkips, currentPlaybackTime]);
+
+  const activeFloatingSkip: NormalizedSkipInterval | null = useMemo(() => {
+    if (playbackWindow.isLive || !playbackWindow.canSeek) return null;
+    return (
+      allSmartSkips.find(
+        s =>
+          currentPlaybackTime >= s.startTime &&
+          currentPlaybackTime < s.endTime - 1,
+      ) || null
+    );
+  }, [allSmartSkips, currentPlaybackTime, playbackWindow.canSeek, playbackWindow.isLive]);
+
+  const seekSmartPosition = useCallback(
+    (targetSec: number) => {
+      const dur = videoPositionRef.current.duration || playbackWindowRef.current.duration || 0;
+      const clamped = dur > 0 ? Math.min(Math.max(0, dur - 1), Math.max(0, targetSec)) : Math.max(0, targetSec);
+      playerRef.current?.seek(clamped);
+      playbackTimeRef.current = clamped;
+      subtitleSyncRef.current = {
+        ...subtitleSyncRef.current,
+        baseTimeSec: clamped,
+        capturedAtMs: Date.now(),
+      };
+      playbackRenderKeyRef.current = getPlaybackRenderKey(
+        clamped,
+        combinedSkipsRef.current,
+        videoPositionRef.current.duration,
+      );
+      setCurrentPlaybackTime(clamped);
+    },
+    [videoPositionRef],
+  );
+
+  const handleSmartSkipPress = useCallback(
+    (interval: NormalizedSkipInterval) => {
+      if (settingsStorage.isHapticFeedbackEnabled()) {
+        ReactNativeHapticFeedback.trigger('effectTick', {
+          enableVibrateFallback: true,
+          ignoreAndroidSystemSettings: false,
+        });
+      }
+      seekSmartPosition(interval.endTime);
+    },
+    [seekSmartPosition],
+  );
+
+  const handleSmartSkipUndo = useCallback(
+    (returnToSec: number) => {
+      if (undoToastTimerRef.current) {
+        clearTimeout(undoToastTimerRef.current);
+        undoToastTimerRef.current = null;
+      }
+      setUndoToast(null);
+      if (settingsStorage.isHapticFeedbackEnabled()) {
+        ReactNativeHapticFeedback.trigger('effectTick', {
+          enableVibrateFallback: true,
+          ignoreAndroidSystemSettings: false,
+        });
+      }
+      seekSmartPosition(returnToSec);
+    },
+    [seekSmartPosition],
+  );
 
   const handleSkip = useCallback(() => {
     if (!activeSkip) return;
@@ -1690,20 +1914,99 @@ const Player = ({route}: Props): React.JSX.Element => {
 
   // Sync fixes for the current video. Each source can be off by a different
   // amount, so both reset when the stream changes.
-  const [subtitleStyle, setSubtitleStyle] = useState(readSubtitleStyle);
   const [bottomControlHeight, setBottomControlHeight] = useState(44);
-  useFocusEffect(useCallback(() => {
-    const nextStyle = readSubtitleStyle();
-    setSubtitleStyle(previous =>
-      JSON.stringify(previous) === JSON.stringify(nextStyle) ? previous : nextStyle,
-    );
-  }, []));
+  useFocusEffect(
+    useCallback(() => {
+      const next = settingsStorage.getSubtitlePreferences();
+      setSubtitlePrefs(previous =>
+        JSON.stringify(previous) === JSON.stringify(next) ? previous : next,
+      );
+    }, []),
+  );
   const [subtitleDelayMs, setSubtitleDelayMs] = useState(0);
   const [audioDelayMs, setAudioDelayMs] = useState(0);
   useEffect(() => {
     setSubtitleDelayMs(0);
     setAudioDelayMs(0);
   }, [selectedStream.link]);
+
+  // Resolve active external/saved SRT or VTT URI for the custom RN subtitle overlay
+  const activeExternalSubtitleUri = useMemo(() => {
+    if (!selectedTextTrack || selectedTextTrack.type === SelectedTrackType.DISABLED) {
+      return null;
+    }
+    if (selectedTextTrack.type === SelectedTrackType.TITLE && selectedTextTrack.value) {
+      const savedByTitle = savedSubtitles.find(
+        s => savedSubtitleLabel(s.id) === selectedTextTrack.value,
+      );
+      if (savedByTitle?.uri) return savedByTitle.uri;
+      const extByTitle = (externalSubs || []).find(
+        (s: any) => s?.title === selectedTextTrack.value,
+      );
+      if (extByTitle?.uri) return extByTitle.uri;
+    }
+    if (selectedTextTrackIndex >= 0 && selectedTextTrackIndex < 1000) {
+      const track =
+        textTracks.find(t => t.index === selectedTextTrackIndex) ??
+        textTracks[selectedTextTrackIndex];
+      if (track) {
+        const saved = findSavedSubtitle(track, savedSubtitles);
+        if (saved?.uri) return saved.uri;
+        if (typeof track.uri === 'string' && track.uri.trim()) {
+          return track.uri.trim();
+        }
+        const matchedExt = (externalSubs || []).find(
+          (s: any) =>
+            (s?.title && track.title && s.title === track.title) ||
+            (s?.language &&
+              track.language &&
+              s.language.toLowerCase() === track.language.toLowerCase() &&
+              (externalSubs?.length || 0) === 1),
+        );
+        if (matchedExt?.uri) return matchedExt.uri;
+      }
+    }
+    return null;
+  }, [externalSubs, savedSubtitles, selectedTextTrack, selectedTextTrackIndex, textTracks]);
+
+  useEffect(() => {
+    if (!activeExternalSubtitleUri) {
+      setParsedSubtitleCues([]);
+      return;
+    }
+    const controller = new AbortController();
+    loadAndParseSubtitleUri(activeExternalSubtitleUri, controller.signal)
+      .then(cues => {
+        if (!controller.signal.aborted) {
+          setParsedSubtitleCues(cues);
+        }
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) {
+          setParsedSubtitleCues([]);
+        }
+      });
+    return () => controller.abort();
+  }, [activeExternalSubtitleUri]);
+
+  const customSubtitleOverlayActive =
+    !isTV &&
+    !isCasting &&
+    parsedSubtitleCues.length > 0 &&
+    selectedTextTrack?.type !== SelectedTrackType.DISABLED;
+
+  const effectiveSelectedTextTrack = useMemo(
+    () =>
+      customSubtitleOverlayActive
+        ? {type: SelectedTrackType.DISABLED}
+        : selectedTextTrack,
+    [customSubtitleOverlayActive, selectedTextTrack],
+  );
+
+  const subtitleStyle = useMemo(
+    () => buildNativeSubtitleStyle(subtitlePrefs, playerHeight),
+    [subtitlePrefs, playerHeight],
+  );
 
   const [processedStreamUrl, setProcessedStreamUrl] = useState<string>(() =>
     isTorrentStream(selectedStream) ? '' : selectedStream.link,
@@ -2048,6 +2351,13 @@ const Player = ({route}: Props): React.JSX.Element => {
   const handleVideoSeek = useCallback(
     (e: {currentTime: number; seekTime: number}) => {
       const target = e.seekTime ?? e.currentTime;
+      if (Number.isFinite(target)) {
+        subtitleSyncRef.current = {
+          ...subtitleSyncRef.current,
+          baseTimeSec: target,
+          capturedAtMs: Date.now(),
+        };
+      }
       if (isSeekAwayFromEnd(target, videoPositionRef.current.duration)) {
         setAutoNextVisible(false);
       }
@@ -3316,7 +3626,7 @@ const Player = ({route}: Props): React.JSX.Element => {
         },
       },
       onProgress: handleProgressWithTime,
-      skips: combinedSkips,
+      skips: allProviderSkips,
       onLoad: handleVideoLoadCallback,
       videoRef: playerRef,
       rate: playbackRate,
@@ -3349,7 +3659,7 @@ const Player = ({route}: Props): React.JSX.Element => {
       resizeMode: isTV ? resizeMode : mpvComputedResizeMode,
       selectedAudioTrack,
       onAudioTracks: handleAudioTracks,
-      selectedTextTrack,
+      selectedTextTrack: effectiveSelectedTextTrack,
       onTextTracks: handleTextTracks,
       onVideoTracks: handleVideoTracks,
       selectedVideoTrack,
@@ -3384,7 +3694,7 @@ const Player = ({route}: Props): React.JSX.Element => {
       selectedStream.drm,
       activeEpisode?.title,
       handleProgressWithTime,
-      combinedSkips,
+      allProviderSkips,
       handleVideoLoadCallback,
       playbackRate,
       subtitleDelayMs,
@@ -3403,7 +3713,7 @@ const Player = ({route}: Props): React.JSX.Element => {
       hudTimeoutSec,
       selectedAudioTrack,
       handleAudioTracks,
-      selectedTextTrack,
+      effectiveSelectedTextTrack,
       handleTextTracks,
       handleVideoTracks,
       selectedVideoTrack,
@@ -3491,11 +3801,13 @@ const Player = ({route}: Props): React.JSX.Element => {
   const saveControlLayout = useCallback(
     (layout: PlayerControlLayout, hidden: PlayerControlId[], appearance: PlayerControlStyle, ambient?: {enabled: boolean; intensity: number; spread: number; responseMs: number}, subtitle?: SubtitleQuickStyle) => {
       if (subtitle) {
-        settingsStorage.setSubtitleFontSize(subtitle.fontSize);
-        settingsStorage.setSubtitleTextOpacity(subtitle.textOpacity);
-        settingsStorage.setSubtitleOpacity(subtitle.opacity);
-        settingsStorage.setSubtitleBottomPadding(subtitle.paddingBottom);
-        setSubtitleStyle(readSubtitleStyle());
+        const next = settingsStorage.setSubtitlePreferences({
+          fontSize: subtitle.fontSize,
+          textOpacity: subtitle.textOpacity,
+          backgroundOpacity: subtitle.opacity,
+          bottomMarginPct: Math.max(0, Math.min(35, Math.round(subtitle.paddingBottom / 3))),
+        });
+        setSubtitlePrefs(next);
       }
       if (ambient) {
         settingsStorage.setAmbientVideoEnabled(ambient.enabled);
@@ -3698,19 +4010,33 @@ const Player = ({route}: Props): React.JSX.Element => {
     Math.max(0, topControlCount - 1) * 20 * controlStyle.scale + 24 +
     20 + hdrWidth + (playbackWindow.isLive ? liveBadgeWidth || 64 * controlStyle.scale : 0);
 
-  const subtitleControlsVisible = showControls && !isCasting && !isPlayerLocked &&
-    !showSettings && !showEpisodeSidebar && !editingControls;
-  const playbackSubtitleStyle = {
-    ...subtitleStyle,
-    paddingBottom: subtitleControlsVisible
-      ? Math.max(
-          subtitleStyle.paddingBottom,
-          !isTV
+  const subtitleControlsVisible =
+    showControls &&
+    !isCasting &&
+    !isPlayerLocked &&
+    !mpvDrawerOpen &&
+    !showSettings &&
+    !showEpisodeSidebar &&
+    !editingControls;
+  const playbackSubtitleStyle = useMemo(
+    () =>
+      buildNativeSubtitleStyle(
+        subtitlePrefs,
+        playerHeight,
+        subtitleControlsVisible
+          ? !isTV
             ? 118
-            : Math.ceil(10 + bottomControlHeight + 40 * controlStyle.scale),
-        )
-      : subtitleStyle.paddingBottom,
-  };
+            : Math.ceil(10 + bottomControlHeight + 40 * controlStyle.scale)
+          : 0,
+      ),
+    [
+      subtitlePrefs,
+      playerHeight,
+      subtitleControlsVisible,
+      bottomControlHeight,
+      controlStyle.scale,
+    ],
+  );
 
   const handleMpvAspectChange = useCallback((mode: MpvAspectMode) => {
     setMpvAspectMode(mode);
@@ -3807,6 +4133,9 @@ const Player = ({route}: Props): React.JSX.Element => {
 
   const renderMpvMobileHud = useCallback(
     (hud: MobileHudRenderProps) => {
+      subtitleSyncRef.current.paused =
+        hud.paused || hud.buffering || hud.loading;
+      subtitleSyncRef.current.rate = playbackRate;
       const resolvedTitle =
         route.params?.primaryTitle && route.params.primaryTitle.length > 52
           ? route.params.primaryTitle.slice(0, 52) + '...'
@@ -3851,7 +4180,7 @@ const Player = ({route}: Props): React.JSX.Element => {
           hudTheme={hudTheme}
           showClockBattery={showClockBattery}
           showStats={showStats}
-          skips={combinedSkips}
+          skips={allSmartSkips}
           seekThumbnailUri={hud.seekThumbnailUri}
           hasPreviousEpisode={hasPreviousEpisode}
           hasNextEpisode={hasNextEpisode}
@@ -3912,7 +4241,7 @@ const Player = ({route}: Props): React.JSX.Element => {
       hudTheme,
       showClockBattery,
       showStats,
-      combinedSkips,
+      allSmartSkips,
       hasPreviousEpisode,
       hasNextEpisode,
       hasMultipleEpisodes,
@@ -4218,7 +4547,7 @@ const Player = ({route}: Props): React.JSX.Element => {
                 );
               });
           }}
-          skipIntervals={combinedSkips}
+          skipIntervals={allProviderSkips}
           onSkipPress={handleRemoteSkip}
         />
       ) : processedStreamUrl ? (
@@ -4562,6 +4891,47 @@ const Player = ({route}: Props): React.JSX.Element => {
           />
         </NativeAnimated.View>
       )}
+
+      {customSubtitleOverlayActive && !streamLoading && (
+        <MpvSubtitleOverlay
+          cues={parsedSubtitleCues}
+          enabled={true}
+          syncRef={subtitleSyncRef}
+          delayMs={subtitleDelayMs}
+          prefs={subtitlePrefs}
+          hudVisible={subtitleControlsVisible}
+          viewportHeight={playerHeight}
+        />
+      )}
+
+      {!isTV &&
+        !isCasting &&
+        !streamLoading &&
+        !isPlayerLocked &&
+        !autoNextVisible && (
+          <SmartSkipOverlay
+            activeInterval={activeFloatingSkip}
+            showSkipPill={Boolean(
+              showSmartSkipPill &&
+                activeFloatingSkip &&
+                !isAutoSkipEnabledForType(activeFloatingSkip.type, {
+                  intro: autoSkipIntro,
+                  recap: autoSkipRecap,
+                  ending: autoSkipEnding,
+                }),
+            )}
+            undoToast={undoToast}
+            hudVisible={
+              showControls &&
+              !mpvDrawerOpen &&
+              !showSettings &&
+              !showEpisodeSidebar
+            }
+            hudTheme={hudTheme}
+            onSkipPress={handleSmartSkipPress}
+            onUndoPress={handleSmartSkipUndo}
+          />
+        )}
 
       {autoNextVisible && !isCasting && !streamLoading && (
         <View style={{position: 'absolute', bottom: actionBottom, right: 28, zIndex: 70}}>
@@ -4996,6 +5366,26 @@ const Player = ({route}: Props): React.JSX.Element => {
             setAutoPlayNext(val);
             settingsStorage.setAutoPlayNextEpisode(val);
           }}
+          autoSkipIntro={autoSkipIntro}
+          onToggleAutoSkipIntro={val => {
+            setAutoSkipIntro(val);
+            settingsStorage.setMpvAutoSkipIntroEnabled(val);
+          }}
+          autoSkipRecap={autoSkipRecap}
+          onToggleAutoSkipRecap={val => {
+            setAutoSkipRecap(val);
+            settingsStorage.setMpvAutoSkipRecapEnabled(val);
+          }}
+          autoSkipEnding={autoSkipEnding}
+          onToggleAutoSkipEnding={val => {
+            setAutoSkipEnding(val);
+            settingsStorage.setMpvAutoSkipEndingEnabled(val);
+          }}
+          showSmartSkipPill={showSmartSkipPill}
+          onToggleShowSmartSkipPill={val => {
+            setShowSmartSkipPill(val);
+            settingsStorage.setMpvShowSmartSkipPillEnabled(val);
+          }}
           textTracks={textTracks}
           selectedTextTrackIndex={selectedTextTrackIndex}
           selectedTextTrackTitle={
@@ -5029,36 +5419,9 @@ const Player = ({route}: Props): React.JSX.Element => {
           }}
           subtitleDelayMs={subtitleDelayMs}
           onChangeSubtitleDelayMs={setSubtitleDelayMs}
-          subtitleFontSize={subFontSize}
-          onChangeSubtitleFontSize={val => {
-            setSubFontSize(val);
-            settingsStorage.setSubtitleFontSize(val);
-            setSubtitleStyle(readSubtitleStyle());
-          }}
-          subtitleBottomPadding={subBottomPadding}
-          onChangeSubtitleBottomPadding={val => {
-            setSubBottomPadding(val);
-            settingsStorage.setSubtitleBottomPadding(val);
-            setSubtitleStyle(readSubtitleStyle());
-          }}
-          subtitleTextColor={subTextColor}
-          onChangeSubtitleTextColor={color => {
-            setSubTextColor(color);
-            settingsStorage.setSubtitleTextColor(color);
-            setSubtitleStyle(readSubtitleStyle());
-          }}
-          subtitleBgOpacity={subBgOpacity}
-          onChangeSubtitleBgOpacity={val => {
-            setSubBgOpacity(val);
-            settingsStorage.setSubtitleOpacity(val);
-            setSubtitleStyle(readSubtitleStyle());
-          }}
-          subtitleEdgeEnabled={subEdgeEnabled}
-          onToggleSubtitleEdge={enabled => {
-            setSubEdgeEnabled(enabled);
-            settingsStorage.setSubtitleEdgeType(enabled ? 'outline' : 'none');
-            setSubtitleStyle(readSubtitleStyle());
-          }}
+          subtitlePrefs={subtitlePrefs}
+          onUpdateSubtitlePrefs={updateSubtitlePrefs}
+          onResetSubtitlePrefs={resetSubtitlePrefs}
           audioTracks={audioTracks}
           selectedAudioTrackIndex={selectedAudioTrackIndex}
           onSelectAudioTrack={(track, idx, lang) => {

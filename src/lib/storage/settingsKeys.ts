@@ -66,6 +66,10 @@ export enum SettingsKeys {
   MPV_GESTURE_SEEK = 'mpvGestureSeek',
   MPV_GESTURE_HOLD_SPEED = 'mpvGestureHoldSpeed',
   MPV_SHOW_STATS = 'mpvShowStats',
+  MPV_AUTO_SKIP_INTRO = 'mpvAutoSkipIntro',
+  MPV_AUTO_SKIP_RECAP = 'mpvAutoSkipRecap',
+  MPV_AUTO_SKIP_ENDING = 'mpvAutoSkipEnding',
+  MPV_SHOW_SMART_SKIP_PILL = 'mpvShowSmartSkipPill',
 
   // Quality settings
   EXCLUDED_QUALITIES = 'excludedQualities',
@@ -90,6 +94,15 @@ export enum SettingsKeys {
   SUBTITLE_EDGE_TYPE = 'subtitleEdgeType',
   SUBTITLE_EDGE_COLOR = 'subtitleEdgeColor',
   SUBTITLE_OUTLINE_WIDTH = 'subtitleOutlineWidth',
+  SUBTITLE_BOLD = 'subtitleBold',
+  SUBTITLE_ITALIC = 'subtitleItalic',
+  SUBTITLE_SHADOW_BLUR = 'subtitleShadowBlur',
+  SUBTITLE_BOTTOM_MARGIN_PCT = 'subtitleBottomMarginPct',
+  SUBTITLE_ALIGNMENT = 'subtitleAlignment',
+  SUBTITLE_LINE_HEIGHT = 'subtitleLineHeight',
+  SUBTITLE_MAX_WIDTH_PCT = 'subtitleMaxWidthPct',
+  SUBTITLE_BG_COLOR = 'subtitleBgColor',
+  SUBTITLE_BG_RADIUS = 'subtitleBgRadius',
 
   LIST_VIEW_TYPE = 'viewType',
 

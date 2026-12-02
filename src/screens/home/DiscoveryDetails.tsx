@@ -38,6 +38,7 @@ import {
   type MatchedProviderPost,
 } from '../../lib/discovery';
 import {useVisibleInstalledProviders} from '../../lib/hooks/useVisibleProviders';
+import {registerTitleMetadataHint} from '../../lib/player/skipTimes';
 import {isTV} from '../../lib/tv';
 import {useTVFocusBorderColor} from '../../lib/tv/useTVFocusBorderColor';
 import useWatchListStore from '../../lib/zustand/watchListStore';
@@ -186,13 +187,29 @@ const DiscoveryDetails = ({route, navigation}: Props) => {
   const handleSelectMatch = useCallback(
     (match: MatchedProviderPost) => {
       setSheetVisible(false);
+      registerTitleMetadataHint([match.post.link, item.title], {
+        malId: item.malId,
+        tmdbId: item.tmdbId,
+        imdbId: item.imdbId,
+        mediaType: item.mediaType,
+        genres: item.genres,
+      });
       navigation.navigate('Info', {
         link: match.post.link,
         provider: match.providerValue,
         poster: match.post.image || item.poster,
       });
     },
-    [item.poster, navigation],
+    [
+      item.genres,
+      item.imdbId,
+      item.malId,
+      item.mediaType,
+      item.poster,
+      item.title,
+      item.tmdbId,
+      navigation,
+    ],
   );
 
   const handleOpenStreamsForTitle = useCallback(() => {

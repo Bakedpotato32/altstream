@@ -257,6 +257,10 @@ function mapStremioMeta(
     Number(raw?.tmdb_id || raw?.moviedb_id) ||
     (id.startsWith('tmdb:') ? Number(id.split(':').pop()) : undefined);
 
+  const malMatch =
+    Number(raw?.mal_id || raw?.malId || raw?.ids?.mal) ||
+    (id.startsWith('mal:') ? Number(id.split(':').pop()) : undefined);
+
   const {seasons, videosBySeason} = parseAioVideos(raw?.videos ?? []);
 
   const altTitles: string[] = Array.isArray(raw?.aliases)
@@ -297,6 +301,10 @@ function mapStremioMeta(
     runtime: raw?.runtime ? String(raw.runtime).trim() : undefined,
     imdbId,
     tmdbId: tmdbMatch && Number.isFinite(tmdbMatch) ? tmdbMatch : undefined,
+    malId:
+      malMatch && Number.isFinite(malMatch) && malMatch > 0
+        ? malMatch
+        : undefined,
     aioType,
     aioId: id,
     seasons,

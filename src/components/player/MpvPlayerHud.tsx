@@ -18,6 +18,11 @@ import LinearGradient from 'react-native-linear-gradient';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import type {SkipInterval} from '../../lib/providers/types';
+import {
+  getSkipActionLabel,
+  normalizeAnySkipInterval,
+  type NormalizedSkipInterval,
+} from '../../lib/player/skipTimes';
 import type {MpvAspectMode, MpvHudTheme} from '../../lib/storage';
 import {BouncyPressable} from '../ui/BouncyPressable';
 import {haptics} from '../ui/haptics';
@@ -56,7 +61,7 @@ export interface MpvPlayerHudProps {
   showClockBattery: boolean;
   showStats: boolean;
 
-  skips?: SkipInterval[];
+  skips?: Array<NormalizedSkipInterval | SkipInterval>;
   seekThumbnailUri?: string | null;
 
   hasPreviousEpisode: boolean;
@@ -214,22 +219,22 @@ export const MpvPlayerHud = ({
 
   const activeSkipInterval = useMemo(() => {
     if (!skips?.length) return null;
-    return (
-      skips.find(
-        s => currentTime >= s.startTime - 1 && currentTime < s.endTime - 1,
-      ) || null
-    );
+    for (const raw of skips) {
+      const normalized = normalizeAnySkipInterval(raw);
+      if (
+        normalized &&
+        currentTime >= normalized.startTime - 1 &&
+        currentTime < normalized.endTime - 1
+      ) {
+        return normalized;
+      }
+    }
+    return null;
   }, [skips, currentTime]);
 
   const skipButtonLabel = useMemo(() => {
     if (activeSkipInterval) {
-      const typeLabel =
-        activeSkipInterval.type === 'outro'
-          ? 'Skip Outro'
-          : activeSkipInterval.type === 'recap'
-            ? 'Skip Recap'
-            : 'Skip Intro';
-      return typeLabel;
+      return getSkipActionLabel(activeSkipInterval.type);
     }
     return `Skip Intro +${skipIntroSeconds}s`;
   }, [activeSkipInterval, skipIntroSeconds]);

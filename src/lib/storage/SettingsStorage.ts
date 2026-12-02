@@ -4,6 +4,13 @@ import {SettingsKeys} from './settingsKeys';
 import {DEFAULT_SEED, isDisallowedSeed} from '../../theme/seeds';
 import {normalizePlayerControlLayout, PlayerControlLayout, PlayerControlId, PLAYER_CONTROL_IDS} from '../player/controlLayout';
 import {
+  MPV_DEFAULT_SUBTITLE_PREFS,
+  normalizeSubtitleFontId,
+  type SubtitleAlignment,
+  type SubtitleEdgeStyle,
+  type SubtitlePreferences,
+} from '../subtitles/style';
+import {
   DownloadLocationConfig,
   getDownloadLocationDisplayValue,
   parseDownloadLocation,
@@ -711,35 +718,44 @@ export class SettingsStorage {
 
   // Subtitle settings
   getSubtitleFontSize(): number {
-    return mainStorage.getNumber(SettingsKeys.SUBTITLE_FONT_SIZE) ?? 16;
+    const raw =
+      mainStorage.getNumber(SettingsKeys.SUBTITLE_FONT_SIZE) ??
+      MPV_DEFAULT_SUBTITLE_PREFS.fontSize;
+    return Math.round(Math.max(12, Math.min(44, raw)));
   }
 
   setSubtitleFontSize(size: number): void {
-    mainStorage.setNumber(SettingsKeys.SUBTITLE_FONT_SIZE, size);
+    const next = Math.round(Math.max(12, Math.min(44, size)));
+    mainStorage.setNumber(SettingsKeys.SUBTITLE_FONT_SIZE, next);
   }
 
   getSubtitleOpacity(): number {
     const opacityStr = mainStorage.getString(SettingsKeys.SUBTITLE_OPACITY);
-    return opacityStr !== undefined && opacityStr !== ''
-      ? parseFloat(opacityStr)
-      : 1;
+    if (opacityStr !== undefined && opacityStr !== '') {
+      const parsed = parseFloat(opacityStr);
+      if (Number.isFinite(parsed)) {
+        return Math.max(0, Math.min(1, parsed));
+      }
+    }
+    return MPV_DEFAULT_SUBTITLE_PREFS.backgroundOpacity;
   }
 
   setSubtitleOpacity(opacity: number): void {
-    mainStorage.setString(SettingsKeys.SUBTITLE_OPACITY, opacity.toString());
+    const clamped = Math.max(0, Math.min(1, opacity));
+    mainStorage.setString(SettingsKeys.SUBTITLE_OPACITY, clamped.toString());
   }
 
   getSubtitleTextOpacity(): number {
     const value = mainStorage.getNumber(SettingsKeys.SUBTITLE_TEXT_OPACITY);
     return typeof value === 'number' && Number.isFinite(value)
-      ? Math.min(Math.max(value, 0.2), 1)
-      : 1;
+      ? Math.min(Math.max(value, 0.5), 1)
+      : MPV_DEFAULT_SUBTITLE_PREFS.textOpacity;
   }
 
   setSubtitleTextOpacity(opacity: number): void {
     mainStorage.setNumber(
       SettingsKeys.SUBTITLE_TEXT_OPACITY,
-      Math.min(Math.max(opacity, 0.2), 1),
+      Math.min(Math.max(opacity, 0.5), 1),
     );
   }
 
@@ -751,8 +767,24 @@ export class SettingsStorage {
     mainStorage.setNumber(SettingsKeys.SUBTITLE_BOTTOM_PADDING, padding);
   }
 
+  getSubtitleBottomMarginPct(): number {
+    const val =
+      mainStorage.getNumber(SettingsKeys.SUBTITLE_BOTTOM_MARGIN_PCT) ??
+      MPV_DEFAULT_SUBTITLE_PREFS.bottomMarginPct;
+    return Math.round(Math.max(0, Math.min(35, val)));
+  }
+
+  setSubtitleBottomMarginPct(pct: number): void {
+    const clamped = Math.round(Math.max(0, Math.min(35, pct)));
+    mainStorage.setNumber(SettingsKeys.SUBTITLE_BOTTOM_MARGIN_PCT, clamped);
+    mainStorage.setNumber(SettingsKeys.SUBTITLE_BOTTOM_PADDING, clamped * 3);
+  }
+
   getSubtitleTextColor(): string {
-    return mainStorage.getString(SettingsKeys.SUBTITLE_TEXT_COLOR) || '#FFFFFF';
+    return (
+      mainStorage.getString(SettingsKeys.SUBTITLE_TEXT_COLOR) ||
+      MPV_DEFAULT_SUBTITLE_PREFS.textColor
+    );
   }
 
   setSubtitleTextColor(color: string): void {
@@ -769,14 +801,32 @@ export class SettingsStorage {
     mainStorage.setString(SettingsKeys.SUBTITLE_FONT_FAMILY, font);
   }
 
-  getSubtitleEdgeType():
-    | 'outline'
-    | 'dropShadow'
-    | 'raised'
-    | 'depressed'
-    | 'none' {
+  isSubtitleBold(): boolean {
+    return mainStorage.getBool(
+      SettingsKeys.SUBTITLE_BOLD,
+      MPV_DEFAULT_SUBTITLE_PREFS.bold,
+    );
+  }
+
+  setSubtitleBold(bold: boolean): void {
+    mainStorage.setBool(SettingsKeys.SUBTITLE_BOLD, bold);
+  }
+
+  isSubtitleItalic(): boolean {
+    return mainStorage.getBool(
+      SettingsKeys.SUBTITLE_ITALIC,
+      MPV_DEFAULT_SUBTITLE_PREFS.italic,
+    );
+  }
+
+  setSubtitleItalic(italic: boolean): void {
+    mainStorage.setBool(SettingsKeys.SUBTITLE_ITALIC, italic);
+  }
+
+  getSubtitleEdgeType(): SubtitleEdgeStyle {
     const val = mainStorage.getString(SettingsKeys.SUBTITLE_EDGE_TYPE);
     if (
+      val === 'heavyOutline' ||
       val === 'dropShadow' ||
       val === 'raised' ||
       val === 'depressed' ||
@@ -787,14 +837,15 @@ export class SettingsStorage {
     return 'outline';
   }
 
-  setSubtitleEdgeType(
-    edgeType: 'outline' | 'dropShadow' | 'raised' | 'depressed' | 'none',
-  ): void {
+  setSubtitleEdgeType(edgeType: SubtitleEdgeStyle): void {
     mainStorage.setString(SettingsKeys.SUBTITLE_EDGE_TYPE, edgeType);
   }
 
   getSubtitleEdgeColor(): string {
-    return mainStorage.getString(SettingsKeys.SUBTITLE_EDGE_COLOR) || '#000000';
+    return (
+      mainStorage.getString(SettingsKeys.SUBTITLE_EDGE_COLOR) ||
+      MPV_DEFAULT_SUBTITLE_PREFS.edgeColor
+    );
   }
 
   setSubtitleEdgeColor(color: string): void {
@@ -802,11 +853,152 @@ export class SettingsStorage {
   }
 
   getSubtitleOutlineWidth(): number {
-    return mainStorage.getNumber(SettingsKeys.SUBTITLE_OUTLINE_WIDTH) ?? 2;
+    const val =
+      mainStorage.getNumber(SettingsKeys.SUBTITLE_OUTLINE_WIDTH) ??
+      MPV_DEFAULT_SUBTITLE_PREFS.outlineWidth;
+    return Math.max(0, Math.min(5, Number(val.toFixed(1))));
   }
 
   setSubtitleOutlineWidth(width: number): void {
-    mainStorage.setNumber(SettingsKeys.SUBTITLE_OUTLINE_WIDTH, width);
+    const clamped = Math.max(0, Math.min(5, Number(width.toFixed(1))));
+    mainStorage.setNumber(SettingsKeys.SUBTITLE_OUTLINE_WIDTH, clamped);
+  }
+
+  getSubtitleShadowBlur(): number {
+    const val =
+      mainStorage.getNumber(SettingsKeys.SUBTITLE_SHADOW_BLUR) ??
+      MPV_DEFAULT_SUBTITLE_PREFS.shadowBlur;
+    return Math.round(Math.max(0, Math.min(10, val)));
+  }
+
+  setSubtitleShadowBlur(blur: number): void {
+    mainStorage.setNumber(
+      SettingsKeys.SUBTITLE_SHADOW_BLUR,
+      Math.round(Math.max(0, Math.min(10, blur))),
+    );
+  }
+
+  getSubtitleAlignment(): SubtitleAlignment {
+    const raw = mainStorage.getString(SettingsKeys.SUBTITLE_ALIGNMENT);
+    if (raw === 'left' || raw === 'right') return raw;
+    return 'center';
+  }
+
+  setSubtitleAlignment(alignment: SubtitleAlignment): void {
+    mainStorage.setString(SettingsKeys.SUBTITLE_ALIGNMENT, alignment);
+  }
+
+  getSubtitleLineHeight(): number {
+    const val =
+      mainStorage.getNumber(SettingsKeys.SUBTITLE_LINE_HEIGHT) ??
+      MPV_DEFAULT_SUBTITLE_PREFS.lineHeight;
+    return Math.max(1.0, Math.min(1.6, Number(val.toFixed(2))));
+  }
+
+  setSubtitleLineHeight(lineHeight: number): void {
+    const clamped = Math.max(1.0, Math.min(1.6, Number(lineHeight.toFixed(2))));
+    mainStorage.setNumber(SettingsKeys.SUBTITLE_LINE_HEIGHT, clamped);
+  }
+
+  getSubtitleMaxWidthPct(): number {
+    const val =
+      mainStorage.getNumber(SettingsKeys.SUBTITLE_MAX_WIDTH_PCT) ??
+      MPV_DEFAULT_SUBTITLE_PREFS.maxWidthPct;
+    return Math.round(Math.max(60, Math.min(100, val)));
+  }
+
+  setSubtitleMaxWidthPct(pct: number): void {
+    mainStorage.setNumber(
+      SettingsKeys.SUBTITLE_MAX_WIDTH_PCT,
+      Math.round(Math.max(60, Math.min(100, pct))),
+    );
+  }
+
+  getSubtitleBgColor(): string {
+    return (
+      mainStorage.getString(SettingsKeys.SUBTITLE_BG_COLOR) ||
+      MPV_DEFAULT_SUBTITLE_PREFS.backgroundColor
+    );
+  }
+
+  setSubtitleBgColor(color: string): void {
+    mainStorage.setString(SettingsKeys.SUBTITLE_BG_COLOR, color);
+  }
+
+  getSubtitleBgRadius(): number {
+    const val =
+      mainStorage.getNumber(SettingsKeys.SUBTITLE_BG_RADIUS) ??
+      MPV_DEFAULT_SUBTITLE_PREFS.backgroundRadius;
+    return Math.round(Math.max(0, Math.min(16, val)));
+  }
+
+  setSubtitleBgRadius(radius: number): void {
+    mainStorage.setNumber(
+      SettingsKeys.SUBTITLE_BG_RADIUS,
+      Math.round(Math.max(0, Math.min(16, radius))),
+    );
+  }
+
+  getSubtitlePreferences(): SubtitlePreferences {
+    return {
+      fontSize: this.getSubtitleFontSize(),
+      fontFamily: normalizeSubtitleFontId(this.getSubtitleFontFamily()),
+      bold: this.isSubtitleBold(),
+      italic: this.isSubtitleItalic(),
+      textColor: this.getSubtitleTextColor(),
+      textOpacity: this.getSubtitleTextOpacity(),
+      edgeType: this.getSubtitleEdgeType(),
+      outlineWidth: this.getSubtitleOutlineWidth(),
+      edgeColor: this.getSubtitleEdgeColor(),
+      shadowBlur: this.getSubtitleShadowBlur(),
+      bottomMarginPct: this.getSubtitleBottomMarginPct(),
+      alignment: this.getSubtitleAlignment(),
+      lineHeight: this.getSubtitleLineHeight(),
+      maxWidthPct: this.getSubtitleMaxWidthPct(),
+      backgroundColor: this.getSubtitleBgColor(),
+      backgroundOpacity: this.getSubtitleOpacity(),
+      backgroundRadius: this.getSubtitleBgRadius(),
+    };
+  }
+
+  setSubtitlePreferences(
+    patch: Partial<SubtitlePreferences>,
+  ): SubtitlePreferences {
+    if (patch.fontSize !== undefined) this.setSubtitleFontSize(patch.fontSize);
+    if (patch.fontFamily !== undefined)
+      this.setSubtitleFontFamily(patch.fontFamily);
+    if (patch.bold !== undefined) this.setSubtitleBold(patch.bold);
+    if (patch.italic !== undefined) this.setSubtitleItalic(patch.italic);
+    if (patch.textColor !== undefined)
+      this.setSubtitleTextColor(patch.textColor);
+    if (patch.textOpacity !== undefined)
+      this.setSubtitleTextOpacity(patch.textOpacity);
+    if (patch.edgeType !== undefined) this.setSubtitleEdgeType(patch.edgeType);
+    if (patch.outlineWidth !== undefined)
+      this.setSubtitleOutlineWidth(patch.outlineWidth);
+    if (patch.edgeColor !== undefined)
+      this.setSubtitleEdgeColor(patch.edgeColor);
+    if (patch.shadowBlur !== undefined)
+      this.setSubtitleShadowBlur(patch.shadowBlur);
+    if (patch.bottomMarginPct !== undefined)
+      this.setSubtitleBottomMarginPct(patch.bottomMarginPct);
+    if (patch.alignment !== undefined)
+      this.setSubtitleAlignment(patch.alignment);
+    if (patch.lineHeight !== undefined)
+      this.setSubtitleLineHeight(patch.lineHeight);
+    if (patch.maxWidthPct !== undefined)
+      this.setSubtitleMaxWidthPct(patch.maxWidthPct);
+    if (patch.backgroundColor !== undefined)
+      this.setSubtitleBgColor(patch.backgroundColor);
+    if (patch.backgroundOpacity !== undefined)
+      this.setSubtitleOpacity(patch.backgroundOpacity);
+    if (patch.backgroundRadius !== undefined)
+      this.setSubtitleBgRadius(patch.backgroundRadius);
+    return this.getSubtitlePreferences();
+  }
+
+  resetSubtitlePreferencesToMpvDefault(): SubtitlePreferences {
+    return this.setSubtitlePreferences(MPV_DEFAULT_SUBTITLE_PREFS);
   }
 
   getListViewType(): number {
@@ -1061,6 +1253,38 @@ export class SettingsStorage {
 
   setMpvShowStatsEnabled(enabled: boolean): void {
     mainStorage.setBool(SettingsKeys.MPV_SHOW_STATS, enabled);
+  }
+
+  isMpvAutoSkipIntroEnabled(): boolean {
+    return mainStorage.getBool(SettingsKeys.MPV_AUTO_SKIP_INTRO, false);
+  }
+
+  setMpvAutoSkipIntroEnabled(enabled: boolean): void {
+    mainStorage.setBool(SettingsKeys.MPV_AUTO_SKIP_INTRO, enabled);
+  }
+
+  isMpvAutoSkipRecapEnabled(): boolean {
+    return mainStorage.getBool(SettingsKeys.MPV_AUTO_SKIP_RECAP, false);
+  }
+
+  setMpvAutoSkipRecapEnabled(enabled: boolean): void {
+    mainStorage.setBool(SettingsKeys.MPV_AUTO_SKIP_RECAP, enabled);
+  }
+
+  isMpvAutoSkipEndingEnabled(): boolean {
+    return mainStorage.getBool(SettingsKeys.MPV_AUTO_SKIP_ENDING, false);
+  }
+
+  setMpvAutoSkipEndingEnabled(enabled: boolean): void {
+    mainStorage.setBool(SettingsKeys.MPV_AUTO_SKIP_ENDING, enabled);
+  }
+
+  isMpvShowSmartSkipPillEnabled(): boolean {
+    return mainStorage.getBool(SettingsKeys.MPV_SHOW_SMART_SKIP_PILL, true);
+  }
+
+  setMpvShowSmartSkipPillEnabled(enabled: boolean): void {
+    mainStorage.setBool(SettingsKeys.MPV_SHOW_SMART_SKIP_PILL, enabled);
   }
 }
 

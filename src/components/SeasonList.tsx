@@ -123,6 +123,8 @@ interface SeasonListProps {
     refreshToken?: number;
   }>;
   imdbId?: string;
+  tmdbId?: number;
+  genres?: string[];
   synopsis?: string;
   refreshVersion?: number;
   quickDownload?: boolean;
@@ -488,6 +490,8 @@ const SeasonListContent: React.FC<SeasonListProps> = ({
   refreshing,
   routeParams,
   imdbId,
+  tmdbId,
+  genres,
   synopsis,
   refreshVersion,
   quickDownload,
@@ -1190,6 +1194,10 @@ const SeasonListContent: React.FC<SeasonListProps> = ({
         poster: poster,
         providerValue: providerValue,
         infoUrl: routeParams.link,
+        imdbId,
+        tmdbId,
+        genres,
+        mediaType: type,
         alwaysCast: !isTV && (cast || settingsStorage.isAlwaysCastMode()),
       });
     },
@@ -1197,6 +1205,10 @@ const SeasonListContent: React.FC<SeasonListProps> = ({
       routeParams.link,
       poster,
       providerValue,
+      imdbId,
+      tmdbId,
+      genres,
+      type,
       metaTitle,
       handleExternalPlayer,
       navigation,

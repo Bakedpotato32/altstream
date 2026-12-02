@@ -232,6 +232,11 @@ export type RootStackParamList = {
     file?: string;
     providerValue?: string;
     infoUrl?: string;
+    imdbId?: string;
+    tmdbId?: number;
+    malId?: number;
+    genres?: string[];
+    mediaType?: string;
     alwaysCast?: boolean;
     // Plays first, before online servers load (an unfinished download).
     initialStream?: Stream;

@@ -547,6 +547,12 @@ export default function Info({route, navigation}: Props): React.JSX.Element {
                       type={info?.type || 'series'}
                       metaTitle={displayTitle}
                       imdbId={info?.imdbId}
+                      tmdbId={
+                        typeof info?.tmdbId === 'string'
+                          ? Number(info.tmdbId) || undefined
+                          : info?.tmdbId
+                      }
+                      genres={info?.tags}
                       synopsis={synopsis}
                       routeParams={route.params}
                       quickDownload={info?.quickDownload}

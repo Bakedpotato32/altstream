@@ -9,6 +9,10 @@ import Animated, {
 import {Gesture, GestureDetector} from 'react-native-gesture-handler';
 import LinearGradient from 'react-native-linear-gradient';
 import type {SkipInterval} from '../../lib/providers/types';
+import {
+  normalizeAnySkipInterval,
+  type NormalizedSkipInterval,
+} from '../../lib/player/skipTimes';
 import {ALTSTREAM_SPRING} from '../ui/altstreamTheme';
 import {haptics} from '../ui/haptics';
 import {formatMpvTime, MPV_PALETTE, type MpvGlassTokens} from './mpvTheme';
@@ -25,7 +29,7 @@ interface MpvScrubBarProps {
   clearControlTimeout: () => void;
   resetControlTimeout: () => void;
   onInteraction?: () => void;
-  skips?: SkipInterval[];
+  skips?: Array<NormalizedSkipInterval | SkipInterval>;
   seekThumbnailUri?: string | null;
   tokens: MpvGlassTokens;
 }
@@ -297,7 +301,9 @@ export const MpvScrubBar = ({
 
               {/* Skip interval chapter markers */}
               {safeDuration > 0 &&
-                skips?.map((skip, idx) => {
+                skips?.map((rawSkip, idx) => {
+                  const skip = normalizeAnySkipInterval(rawSkip);
+                  if (!skip) return null;
                   const startPct = Math.max(
                     0,
                     Math.min(100, (skip.startTime / safeDuration) * 100),
@@ -308,6 +314,12 @@ export const MpvScrubBar = ({
                   );
                   const widthPct = endPct - startPct;
                   if (widthPct <= 0.2) return null;
+                  const markerColor =
+                    skip.type === 'recap'
+                      ? 'rgba(56, 189, 248, 0.65)'
+                      : skip.type === 'ed' || skip.type === 'outro'
+                        ? 'rgba(244, 63, 94, 0.62)'
+                        : 'rgba(245, 158, 11, 0.62)';
                   return (
                     <View
                       key={`${skip.type}-${idx}`}
@@ -317,7 +329,7 @@ export const MpvScrubBar = ({
                         bottom: 0,
                         left: `${startPct}%` as `${number}%`,
                         width: `${widthPct}%` as `${number}%`,
-                        backgroundColor: 'rgba(245, 158, 11, 0.55)',
+                        backgroundColor: markerColor,
                       }}
                     />
                   );

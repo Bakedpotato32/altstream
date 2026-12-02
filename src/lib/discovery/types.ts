@@ -62,6 +62,7 @@ export interface DiscoveryItem {
   runtime?: string;
   imdbId?: string;
   tmdbId?: number;
+  malId?: number;
   aioType?: string;
   aioId?: string;
   seasons?: DiscoverySeason[];
