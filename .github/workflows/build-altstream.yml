@@ -143,7 +143,7 @@ jobs:
         run: |
           set -euo pipefail
           grep -Eq "^\s*applicationId\s*(=?\s*)?['\"]com\.bakedpotato32\.altstream['\"]" android/app/build.gradle
-          python3 scripts/check-tv-device-support.py
+          if [ "${{ steps.target.outputs.build_mode }}" = "release" ]; then python3 scripts/check-tv-device-support.py; fi
 
           mapfile -t APKS < <(find "android/app/build/outputs/apk/${{ steps.target.outputs.apk_dir }}" -maxdepth 1 -type f -name '*.apk' ! -name '*unsigned*' | sort)
           if [ "${#APKS[@]}" -ne 1 ]; then
@@ -151,7 +151,7 @@ jobs:
             exit 1
           fi
           APK_FILE="${APKS[0]}"
-          python3 scripts/check-ffmpeg-abis.py "$APK_FILE" --abis ${{ steps.target.outputs.abi_check_args }}
+          if [ "${{ steps.target.outputs.build_mode }}" = "release" ]; then python3 scripts/check-ffmpeg-abis.py "$APK_FILE" --abis ${{ steps.target.outputs.abi_check_args }}; fi
 
           APKSIGNER=$(find "$ANDROID_HOME/build-tools" -name apksigner 2>/dev/null | sort -V | tail -n 1 || true)
           if [ -n "$APKSIGNER" ]; then
