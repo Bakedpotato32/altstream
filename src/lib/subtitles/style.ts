@@ -8,6 +8,19 @@ export type SubtitleEdgeStyle =
   | 'depressed';
 export type SubtitleAlignment = 'left' | 'center' | 'right';
 
+export const SUBTITLE_OUTLINE_MIN = 0;
+export const SUBTITLE_OUTLINE_MAX = 2.5;
+export const SUBTITLE_OUTLINE_STEP = 0.25;
+
+export function clampSubtitleOutlineWidth(width: number): number {
+  if (!Number.isFinite(width)) return 1.5;
+  const clamped = Math.max(
+    SUBTITLE_OUTLINE_MIN,
+    Math.min(SUBTITLE_OUTLINE_MAX, width),
+  );
+  return Math.round(clamped * 4) / 4;
+}
+
 export interface SubtitlePreferences {
   fontSize: number;
   fontFamily: SubtitleFontId;
@@ -18,6 +31,7 @@ export interface SubtitlePreferences {
   edgeType: SubtitleEdgeStyle;
   outlineWidth: number;
   edgeColor: string;
+  dropShadow: boolean;
   shadowBlur: number;
   bottomMarginPct: number;
   alignment: SubtitleAlignment;
@@ -72,13 +86,11 @@ export const SUBTITLE_TEXT_COLOR_CHIPS: Array<{
 ];
 
 export const SUBTITLE_EDGE_STYLE_CHIPS: Array<{
-  id: Exclude<SubtitleEdgeStyle, 'depressed'>;
+  id: 'none' | 'outline' | 'raised';
   label: string;
 }> = [
   {id: 'none', label: 'None'},
   {id: 'outline', label: 'Crisp Outline'},
-  {id: 'heavyOutline', label: 'Heavy Outline'},
-  {id: 'dropShadow', label: 'Drop Shadow'},
   {id: 'raised', label: 'Raised'},
 ];
 
@@ -118,9 +130,10 @@ export const MPV_DEFAULT_SUBTITLE_PREFS: SubtitlePreferences = {
   textColor: '#FFFFFF',
   textOpacity: 1,
   edgeType: 'outline',
-  outlineWidth: 2,
+  outlineWidth: 1.5,
   edgeColor: '#000000',
-  shadowBlur: 3,
+  dropShadow: false,
+  shadowBlur: 0,
   bottomMarginPct: 8,
   alignment: 'center',
   lineHeight: 1.25,
@@ -191,13 +204,24 @@ export function buildNativeSubtitleStyle(
     SUBTITLE_FONT_CHIPS.find(f => f.id === prefs.fontFamily) ||
     SUBTITLE_FONT_CHIPS[0];
 
-  const mappedEdgeType: NativeSubtitleStylePayload['edgeType'] =
-    prefs.edgeType === 'heavyOutline' ? 'outline' : prefs.edgeType;
+  const clampedOutline = clampSubtitleOutlineWidth(prefs.outlineWidth);
+  const hasOutline =
+    clampedOutline > 0 &&
+    (prefs.edgeType === 'outline' || prefs.edgeType === 'heavyOutline');
+  const hasDropShadow =
+    !hasOutline && (prefs.dropShadow || prefs.edgeType === 'dropShadow');
 
-  const nativeOutlineWidth =
-    prefs.edgeType === 'heavyOutline'
-      ? Math.min(6, Math.max(2, Math.round(prefs.outlineWidth * 1.5)))
-      : Math.max(0, Math.min(6, Math.round(prefs.outlineWidth)));
+  const mappedEdgeType: NativeSubtitleStylePayload['edgeType'] = hasOutline
+    ? 'outline'
+    : hasDropShadow
+      ? 'dropShadow'
+      : prefs.edgeType === 'heavyOutline'
+        ? 'none'
+        : prefs.edgeType;
+
+  const nativeOutlineWidth = hasOutline
+    ? Math.max(1, Math.min(3, Math.round(clampedOutline)))
+    : 0;
 
   const marginDp = Math.round((prefs.bottomMarginPct / 100) * Math.max(240, viewportHeight));
   const bgOpacity =

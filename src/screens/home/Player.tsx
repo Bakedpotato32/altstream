@@ -132,6 +132,11 @@ import {
   MpvSubtitleOverlay,
   type SubtitleSyncState,
 } from '../../components/player/MpvSubtitleOverlay';
+import {BingeUpNextCard} from '../../components/player/BingeUpNextCard';
+import {
+  copyStreamUrlToClipboard,
+  openStreamInExternalPlayer,
+} from '../../lib/player/externalHandoff';
 import {
   loadAndParseSubtitleUri,
   type SubtitleCue,
@@ -144,6 +149,7 @@ import {
   getSkippedToastLabel,
   getTitleMetadataHint,
   isAutoSkipEnabledForType,
+  isEndingSkipType,
   mergeNormalizedSkipIntervals,
   resolveSmartSkipTimes,
   toProviderSkipInterval,
@@ -205,6 +211,9 @@ import {TVFocusable, TVFocusGuide} from '../../components/tv';
 import AutoNextOverlay from '../../components/AutoNextOverlay';
 import {
   AUTO_NEXT_COUNTDOWN_SECONDS,
+  BINGE_UP_NEXT_COUNTDOWN_SECONDS,
+  BINGE_UP_NEXT_TRIGGER_WINDOW_SECONDS,
+  formatUpNextEpisodeTag,
   isSeekAwayFromEnd,
   shouldAutoPlayNext,
 } from '../../lib/player/autoNext';
@@ -313,7 +322,10 @@ const getPlaybackRenderKey = (
 ) => {
   const skipIndex = skips.findIndex(s => time >= s.from && time < s.to);
   const nearEnd = duration > 0 && time / duration > 0.8;
-  return `${skipIndex}:${nearEnd}`;
+  const inFinal15 =
+    duration > 30 &&
+    duration - time <= BINGE_UP_NEXT_TRIGGER_WINDOW_SECONDS;
+  return `${skipIndex}:${nearEnd}:${inFinal15}`;
 };
 
 const getResumePosition = (position: number, duration: number) => {
@@ -1394,6 +1406,11 @@ const Player = ({route}: Props): React.JSX.Element => {
 
   const [isPaused, setIsPaused] = useState(false);
   const [autoNextVisible, setAutoNextVisible] = useState(false);
+  const autoNextVisibleRef = useRef(false);
+  autoNextVisibleRef.current = autoNextVisible;
+  const autoNextDismissedRef = useRef(false);
+  const autoPlayNextRef = useRef(autoPlayNext);
+  autoPlayNextRef.current = autoPlayNext;
   const showSleepTimer = !hiddenControls.includes('sleep');
   const {
     sleepTimer,
@@ -1677,11 +1694,11 @@ const Player = ({route}: Props): React.JSX.Element => {
         }
       }
     },
-    Platform.OS !== 'android' &&
+    isTV &&
+      Platform.OS !== 'android' &&
       isScreenFocused &&
       !streamLoading &&
       localDecision !== 'pending',
-    true,
   );
 
   const [showTimeRemaining, setShowTimeRemaining] = useState<boolean>(() =>
@@ -1752,6 +1769,33 @@ const Player = ({route}: Props): React.JSX.Element => {
   const hasNextEpisode = useMemo(() => {
     return hasNextInList || Boolean(nextDiscoveryTarget);
   }, [hasNextInList, nextDiscoveryTarget]);
+
+  const nextEpisodeTag = useMemo(() => {
+    if (nextDiscoveryTarget) {
+      return `E${nextDiscoveryTarget.episodeNumber}`;
+    }
+    if (hasNextInList) {
+      const nextEp = route.params.episodeList[currentEpisodeIndex + 1];
+      const fallback = currentDiscoveryPos
+        ? currentDiscoveryPos.episodeNumber + 1
+        : currentEpisodeIndex + 2;
+      return formatUpNextEpisodeTag(nextEp?.title, fallback);
+    }
+    return 'Next';
+  }, [
+    currentDiscoveryPos,
+    currentEpisodeIndex,
+    hasNextInList,
+    nextDiscoveryTarget,
+    route.params?.episodeList,
+  ]);
+
+  const isMoviePlayback =
+    route.params?.type === 'movie' || route.params?.mediaType === 'movie';
+  const hasNextEpisodeRef = useRef(hasNextEpisode);
+  hasNextEpisodeRef.current = hasNextEpisode;
+  const isMoviePlaybackRef = useRef(isMoviePlayback);
+  isMoviePlaybackRef.current = isMoviePlayback;
 
   const hasPreviousEpisode = currentEpisodeIndex > 0;
 
@@ -1844,6 +1888,31 @@ const Player = ({route}: Props): React.JSX.Element => {
             }
           }
         }
+      }
+
+      const dur = next.duration || videoPositionRef.current.duration || 0;
+      const inOutro = normalizedSkipsRef.current.some(
+        s =>
+          isEndingSkipType(s.type) &&
+          e.currentTime >= s.startTime &&
+          e.currentTime < s.endTime,
+      );
+      const inFinal15 =
+        dur > 30 &&
+        dur - e.currentTime <= BINGE_UP_NEXT_TRIGGER_WINDOW_SECONDS &&
+        e.currentTime < dur;
+      if (
+        (inOutro || inFinal15) &&
+        !autoNextDismissedRef.current &&
+        !autoNextVisibleRef.current &&
+        shouldAutoPlayNext({
+          enabled: autoPlayNextRef.current,
+          hasNext: hasNextEpisodeRef.current,
+          isCasting: isRemoteActiveRef.current,
+          isMovie: isMoviePlaybackRef.current,
+        })
+      ) {
+        setAutoNextVisible(true);
       }
 
       if (liveTimelineRef.current) {
@@ -2042,6 +2111,32 @@ const Player = ({route}: Props): React.JSX.Element => {
       videoPositionRef.current.duration,
     );
     setCurrentPlaybackTime(playbackTimeRef.current);
+
+    const pos = playbackTimeRef.current;
+    const dur =
+      videoPositionRef.current.duration ||
+      playbackWindowRef.current.duration ||
+      0;
+    const inOutro = allSmartSkips.some(
+      s => isEndingSkipType(s.type) && pos >= s.startTime && pos < s.endTime,
+    );
+    const inFinal15 =
+      dur > 30 &&
+      dur - pos <= BINGE_UP_NEXT_TRIGGER_WINDOW_SECONDS &&
+      pos < dur;
+    if (
+      (inOutro || inFinal15) &&
+      !autoNextDismissedRef.current &&
+      !autoNextVisibleRef.current &&
+      shouldAutoPlayNext({
+        enabled: autoPlayNextRef.current,
+        hasNext: hasNextEpisodeRef.current,
+        isCasting: isRemoteActiveRef.current,
+        isMovie: isMoviePlaybackRef.current,
+      })
+    ) {
+      setAutoNextVisible(true);
+    }
   }, [allProviderSkips, allSmartSkips, videoPositionRef]);
 
   // Currently active skip interval based on playback position
@@ -2741,14 +2836,15 @@ const Player = ({route}: Props): React.JSX.Element => {
 
   const handleVideoEnd = useCallback(() => {
     if (consumeEpisodeEnd()) return;
+    if (autoNextDismissedRef.current) return;
     const allowed = shouldAutoPlayNext({
       enabled: settingsStorage.isAutoPlayNextEpisodeEnabled(),
       hasNext: hasNextEpisode,
       isCasting,
-      isMovie: route.params?.type === 'movie',
+      isMovie: isMoviePlayback,
     });
     if (allowed) setAutoNextVisible(true);
-  }, [hasNextEpisode, isCasting, route.params?.type, consumeEpisodeEnd]);
+  }, [hasNextEpisode, isCasting, isMoviePlayback, consumeEpisodeEnd]);
 
   // Going back in the video means the viewer is not done with it yet.
   const handleVideoSeek = useCallback(
@@ -2761,14 +2857,33 @@ const Player = ({route}: Props): React.JSX.Element => {
           capturedAtMs: Date.now(),
         };
       }
-      if (isSeekAwayFromEnd(target, videoPositionRef.current.duration)) {
+      const dur =
+        videoPositionRef.current.duration ||
+        playbackWindowRef.current.duration ||
+        0;
+      const inOutroAfterSeek = normalizedSkipsRef.current.some(
+        s =>
+          isEndingSkipType(s.type) &&
+          target >= s.startTime &&
+          target < s.endTime,
+      );
+      const inFinal15AfterSeek =
+        dur > 30 && dur - target <= BINGE_UP_NEXT_TRIGGER_WINDOW_SECONDS;
+      if (
+        !inOutroAfterSeek &&
+        !inFinal15AfterSeek &&
+        isSeekAwayFromEnd(target, dur)
+      ) {
         setAutoNextVisible(false);
       }
     },
     [videoPositionRef],
   );
 
-  useEffect(() => setAutoNextVisible(false), [activeEpisode]);
+  useEffect(() => {
+    autoNextDismissedRef.current = false;
+    setAutoNextVisible(false);
+  }, [activeEpisode]);
 
   // Memoized error handler
   const selectedStreamRef = useRef(selectedStream);
@@ -3661,6 +3776,7 @@ const Player = ({route}: Props): React.JSX.Element => {
   ]);
 
   const playerRemoteActive =
+    isTV &&
     isScreenFocused &&
     !isCasting &&
     !streamLoading &&
@@ -4682,6 +4798,50 @@ const Player = ({route}: Props): React.JSX.Element => {
     [],
   );
 
+  const activeStreamUrl = processedStreamUrl || selectedStream?.link || '';
+
+  const handleOpenExternalPlayer = useCallback(() => {
+    if (!activeStreamUrl) {
+      setToast('No stream URL available yet', 2000);
+      return;
+    }
+    flushProgress();
+    if (isTV) {
+      setIsPaused(true);
+    } else {
+      playerRef.current?.pause?.();
+    }
+    const title = activeEpisode?.title || route.params?.primaryTitle;
+    openStreamInExternalPlayer({
+      url: activeStreamUrl,
+      headers: selectedStream?.headers,
+      title,
+    }).catch(err => {
+      setToast(
+        err instanceof Error
+          ? err.message
+          : 'Could not open external player',
+        3000,
+      );
+    });
+  }, [
+    activeEpisode?.title,
+    activeStreamUrl,
+    flushProgress,
+    route.params?.primaryTitle,
+    selectedStream?.headers,
+    setToast,
+  ]);
+
+  const handleCopyStreamUrl = useCallback(() => {
+    if (!activeStreamUrl) {
+      setToast('No stream URL available yet', 2000);
+      return;
+    }
+    copyStreamUrlToClipboard(activeStreamUrl, false);
+    setToast('Stream URL copied', 2200);
+  }, [activeStreamUrl, setToast]);
+
   const renderMpvMobileHud = useCallback(
     (hud: MobileHudRenderProps) => {
       subtitleSyncRef.current.paused =
@@ -4741,7 +4901,8 @@ const Player = ({route}: Props): React.JSX.Element => {
           hasNextEpisode={hasNextEpisode}
           hasEpisodesList={hasMultipleEpisodes}
           hasMultipleSources={Boolean(
-            (streamData && streamData.length > 0) ||
+            activeStreamUrl ||
+              (streamData && streamData.length > 0) ||
               (videoTracks && videoTracks.length > 0),
           )}
           canCast={canCastStream}
@@ -4809,6 +4970,7 @@ const Player = ({route}: Props): React.JSX.Element => {
       hasPreviousEpisode,
       hasNextEpisode,
       hasMultipleEpisodes,
+      activeStreamUrl,
       streamData,
       videoTracks,
       canCastStream,
@@ -5265,7 +5427,35 @@ const Player = ({route}: Props): React.JSX.Element => {
       )}
 
       {showMoreControls && !editingControls && (
-        <PlayerMoreMenu controls={moreControls} appearance={controlStyle} color={primary} onClose={() => {setShowMoreControls(false); setShowControls(true);}} />
+        <PlayerMoreMenu
+          controls={moreControls}
+          extraActions={
+            activeStreamUrl
+              ? [
+                  {
+                    id: 'external-player',
+                    title: 'Open in External Player (VLC / mpvKt / MX)',
+                    subtitle: 'Hand off stream to an external player app',
+                    icon: 'open-in-new',
+                    onPress: handleOpenExternalPlayer,
+                  },
+                  {
+                    id: 'copy-stream-url',
+                    title: 'Copy Stream URL',
+                    subtitle: 'Copy direct video link to clipboard',
+                    icon: 'content-copy',
+                    onPress: handleCopyStreamUrl,
+                  },
+                ]
+              : undefined
+          }
+          appearance={controlStyle}
+          color={primary}
+          onClose={() => {
+            setShowMoreControls(false);
+            setShowControls(true);
+          }}
+        />
       )}
       {editingControls && (
         <PlayerControlEditor layout={controlLayout} controls={editorControls} color={primary} hiddenControls={hiddenControls} appearance={controlStyle}
@@ -5314,18 +5504,51 @@ const Player = ({route}: Props): React.JSX.Element => {
           />
         )}
 
-      {autoNextVisible && !isCasting && !streamLoading && (
-        <View style={{position: 'absolute', bottom: actionBottom, right: 28, zIndex: 70}}>
-          <AutoNextOverlay
-            seconds={AUTO_NEXT_COUNTDOWN_SECONDS}
-            focusColor={primary}
-            onPlayNow={() => {
-              setAutoNextVisible(false);
-              handleNextEpisode();
-            }}
-            onCancel={() => setAutoNextVisible(false)}
-          />
-        </View>
+      {!isTV ? (
+        <BingeUpNextCard
+          visible={
+            autoNextVisible &&
+            !isCasting &&
+            !streamLoading &&
+            !isPlayerLocked
+          }
+          seconds={BINGE_UP_NEXT_COUNTDOWN_SECONDS}
+          nextEpisodeTag={nextEpisodeTag}
+          hudVisible={
+            showControls &&
+            !mpvDrawerOpen &&
+            !showSettings &&
+            !showEpisodeSidebar
+          }
+          hudTheme={hudTheme}
+          onPlayNow={() => {
+            setAutoNextVisible(false);
+            handleNextEpisode();
+          }}
+          onCancel={() => {
+            autoNextDismissedRef.current = true;
+            setAutoNextVisible(false);
+          }}
+        />
+      ) : (
+        autoNextVisible &&
+        !isCasting &&
+        !streamLoading && (
+          <View style={{position: 'absolute', bottom: actionBottom, right: 28, zIndex: 70}}>
+            <AutoNextOverlay
+              seconds={BINGE_UP_NEXT_COUNTDOWN_SECONDS}
+              focusColor={primary}
+              onPlayNow={() => {
+                setAutoNextVisible(false);
+                handleNextEpisode();
+              }}
+              onCancel={() => {
+                autoNextDismissedRef.current = true;
+                setAutoNextVisible(false);
+              }}
+            />
+          </View>
+        )
       )}
 
       {nextDiscoveryStatus ? (
@@ -5736,6 +5959,12 @@ const Player = ({route}: Props): React.JSX.Element => {
                     onSelectQuality={handleSelectMenuQuality}
                     onSelectLocal={handleSelectLocalVideo}
                     onTVFocus={handleSettingsMenuFocus}
+                    streamUrl={activeStreamUrl}
+                    onOpenExternalPlayer={() => {
+                      setShowSettings(false);
+                      handleOpenExternalPlayer();
+                    }}
+                    onCopyStreamUrl={handleCopyStreamUrl}
                   />
                 )}
 
@@ -5794,6 +6023,9 @@ const Player = ({route}: Props): React.JSX.Element => {
           }}
           decoderMode={decoderMode}
           onToggleDecoder={changeVideoDecoder}
+          streamUrl={activeStreamUrl}
+          onOpenExternalPlayer={handleOpenExternalPlayer}
+          onCopyStreamUrl={handleCopyStreamUrl}
           playbackRate={playbackRate}
           onChangePlaybackRate={selectPlaybackRate}
           holdSpeedRate={holdSpeedRate}

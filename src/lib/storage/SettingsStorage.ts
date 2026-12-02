@@ -4,6 +4,7 @@ import {SettingsKeys} from './settingsKeys';
 import {DEFAULT_SEED, isDisallowedSeed} from '../../theme/seeds';
 import {normalizePlayerControlLayout, PlayerControlLayout, PlayerControlId, PLAYER_CONTROL_IDS} from '../player/controlLayout';
 import {
+  clampSubtitleOutlineWidth,
   MPV_DEFAULT_SUBTITLE_PREFS,
   normalizeSubtitleFontId,
   type SubtitleAlignment,
@@ -856,12 +857,26 @@ export class SettingsStorage {
     const val =
       mainStorage.getNumber(SettingsKeys.SUBTITLE_OUTLINE_WIDTH) ??
       MPV_DEFAULT_SUBTITLE_PREFS.outlineWidth;
-    return Math.max(0, Math.min(5, Number(val.toFixed(1))));
+    return clampSubtitleOutlineWidth(val);
   }
 
   setSubtitleOutlineWidth(width: number): void {
-    const clamped = Math.max(0, Math.min(5, Number(width.toFixed(1))));
-    mainStorage.setNumber(SettingsKeys.SUBTITLE_OUTLINE_WIDTH, clamped);
+    mainStorage.setNumber(
+      SettingsKeys.SUBTITLE_OUTLINE_WIDTH,
+      clampSubtitleOutlineWidth(width),
+    );
+  }
+
+  isSubtitleDropShadowEnabled(): boolean {
+    const defaultEnabled =
+      this.getSubtitleEdgeType() === 'dropShadow'
+        ? true
+        : MPV_DEFAULT_SUBTITLE_PREFS.dropShadow;
+    return mainStorage.getBool(SettingsKeys.SUBTITLE_DROP_SHADOW, defaultEnabled);
+  }
+
+  setSubtitleDropShadowEnabled(enabled: boolean): void {
+    mainStorage.setBool(SettingsKeys.SUBTITLE_DROP_SHADOW, enabled);
   }
 
   getSubtitleShadowBlur(): number {
@@ -950,6 +965,7 @@ export class SettingsStorage {
       edgeType: this.getSubtitleEdgeType(),
       outlineWidth: this.getSubtitleOutlineWidth(),
       edgeColor: this.getSubtitleEdgeColor(),
+      dropShadow: this.isSubtitleDropShadowEnabled(),
       shadowBlur: this.getSubtitleShadowBlur(),
       bottomMarginPct: this.getSubtitleBottomMarginPct(),
       alignment: this.getSubtitleAlignment(),
@@ -978,6 +994,8 @@ export class SettingsStorage {
       this.setSubtitleOutlineWidth(patch.outlineWidth);
     if (patch.edgeColor !== undefined)
       this.setSubtitleEdgeColor(patch.edgeColor);
+    if (patch.dropShadow !== undefined)
+      this.setSubtitleDropShadowEnabled(patch.dropShadow);
     if (patch.shadowBlur !== undefined)
       this.setSubtitleShadowBlur(patch.shadowBlur);
     if (patch.bottomMarginPct !== undefined)

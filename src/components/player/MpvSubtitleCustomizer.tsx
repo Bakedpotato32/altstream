@@ -2,11 +2,15 @@ import React from 'react';
 import {Switch, Text, View} from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import {
+  clampSubtitleOutlineWidth,
   SUBTITLE_ALIGNMENT_CHIPS,
   SUBTITLE_BG_COLOR_CHIPS,
   SUBTITLE_EDGE_COLOR_CHIPS,
   SUBTITLE_EDGE_STYLE_CHIPS,
   SUBTITLE_FONT_CHIPS,
+  SUBTITLE_OUTLINE_MAX,
+  SUBTITLE_OUTLINE_MIN,
+  SUBTITLE_OUTLINE_STEP,
   SUBTITLE_TEXT_COLOR_CHIPS,
   type SubtitlePreferences,
 } from '../../lib/subtitles/style';
@@ -67,6 +71,46 @@ const SliderHeader = ({
   </View>
 );
 
+const CustomizerButton = ({
+  label,
+  borderRadius = 999,
+  style,
+  onPress,
+  children,
+}: {
+  label: string;
+  borderRadius?: number;
+  style?: any;
+  onPress: () => void;
+  children: React.ReactNode;
+}) => {
+  if (isTV) {
+    return (
+      <TVFocusable
+        registerScreenFocus={false}
+        onPress={onPress}
+        borderRadius={borderRadius}
+        accessibilityRole="button"
+        accessibilityLabel={label}
+        style={style}>
+        {children}
+      </TVFocusable>
+    );
+  }
+  return (
+    <BouncyPressable
+      onPress={() => {
+        haptics.softSelect();
+        onPress();
+      }}
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      style={style}>
+      {children}
+    </BouncyPressable>
+  );
+};
+
 const GlassChip = ({
   label,
   selected,
@@ -81,72 +125,47 @@ const GlassChip = ({
   tokens: MpvGlassTokens;
   swatchColor?: string;
   onPress: () => void;
-}) => {
-  const chipStyle = {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    paddingHorizontal: 11,
-    paddingVertical: 7,
-    borderRadius: 999,
-    backgroundColor: selected ? tokens.chipActiveBg : tokens.surfaceBg,
-    borderWidth: 1,
-    borderColor: selected ? accent : tokens.border,
-  } as const;
-  const content = (
-    <>
-      {swatchColor !== undefined && (
-        <View
-          style={{
-            width: 11,
-            height: 11,
-            borderRadius: 6,
-            backgroundColor:
-              swatchColor === 'transparent' ? 'transparent' : swatchColor,
-            borderWidth: 1.2,
-            borderColor:
-              swatchColor === 'transparent'
-                ? tokens.textMuted
-                : 'rgba(255,255,255,0.4)',
-          }}
-        />
-      )}
-      <Text
+}) => (
+  <CustomizerButton
+    label={label}
+    onPress={onPress}
+    style={{
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 6,
+      paddingHorizontal: 11,
+      paddingVertical: 7,
+      borderRadius: 999,
+      backgroundColor: selected ? tokens.chipActiveBg : tokens.surfaceBg,
+      borderWidth: 1,
+      borderColor: selected ? accent : tokens.border,
+    }}>
+    {swatchColor !== undefined && (
+      <View
         style={{
-          color: selected ? accent : tokens.textPrimary,
-          fontSize: 11,
-          fontWeight: selected ? '800' : '700',
-        }}>
-        {label}
-      </Text>
-    </>
-  );
-
-  if (isTV) {
-    return (
-      <TVFocusable
-        registerScreenFocus={false}
-        onPress={onPress}
-        borderRadius={999}
-        accessibilityRole="button"
-        accessibilityLabel={label}
-        style={chipStyle}>
-        {content}
-      </TVFocusable>
-    );
-  }
-
-  return (
-    <BouncyPressable
-      onPress={() => {
-        haptics.softSelect();
-        onPress();
-      }}
-      style={chipStyle}>
-      {content}
-    </BouncyPressable>
-  );
-};
+          width: 11,
+          height: 11,
+          borderRadius: 6,
+          backgroundColor:
+            swatchColor === 'transparent' ? 'transparent' : swatchColor,
+          borderWidth: 1.2,
+          borderColor:
+            swatchColor === 'transparent'
+              ? tokens.textMuted
+              : 'rgba(255,255,255,0.4)',
+        }}
+      />
+    )}
+    <Text
+      style={{
+        color: selected ? accent : tokens.textPrimary,
+        fontSize: 11,
+        fontWeight: selected ? '800' : '700',
+      }}>
+      {label}
+    </Text>
+  </CustomizerButton>
+);
 
 const MiniToggle = ({
   label,
@@ -231,6 +250,11 @@ export const MpvSubtitleCustomizer = ({
     borderColor: tokens.border,
     gap: 10,
   } as const;
+
+  const outlineWidth = clampSubtitleOutlineWidth(prefs.outlineWidth);
+  const normalizedEdge =
+    prefs.edgeType === 'heavyOutline' ? 'outline' : prefs.edgeType;
+  const outlineActive = normalizedEdge === 'outline' && outlineWidth > 0;
 
   return (
     <View style={{gap: 10}}>
@@ -365,7 +389,7 @@ export const MpvSubtitleCustomizer = ({
               <GlassChip
                 key={edge.id}
                 label={edge.label}
-                selected={prefs.edgeType === edge.id}
+                selected={normalizedEdge === edge.id}
                 accent={MPV_PALETTE.coral}
                 tokens={tokens}
                 onPress={() => onUpdatePrefs({edgeType: edge.id})}
@@ -376,20 +400,22 @@ export const MpvSubtitleCustomizer = ({
 
         <View>
           <SliderHeader
-            label="Border Thickness"
-            value={`${Number(prefs.outlineWidth.toFixed(1))} px`}
+            label="Outline Thickness"
+            value={`${Number(outlineWidth.toFixed(2))} px`}
             accent={MPV_PALETTE.coral}
             tokens={tokens}
           />
           <MpvGlassSlider
-            value={prefs.outlineWidth}
-            min={0}
-            max={5}
-            step={0.5}
+            value={outlineWidth}
+            min={SUBTITLE_OUTLINE_MIN}
+            max={SUBTITLE_OUTLINE_MAX}
+            step={SUBTITLE_OUTLINE_STEP}
             accentColor={MPV_PALETTE.coral}
             secondaryColor={MPV_PALETTE.amber}
             tokens={tokens}
-            onValueChange={outlineWidth => onUpdatePrefs({outlineWidth})}
+            onValueChange={val =>
+              onUpdatePrefs({outlineWidth: clampSubtitleOutlineWidth(val)})
+            }
           />
         </View>
 
@@ -401,7 +427,7 @@ export const MpvSubtitleCustomizer = ({
               fontWeight: '700',
               marginBottom: 7,
             }}>
-            Border / Outline Color
+            Outline Color
           </Text>
           <View style={{flexDirection: 'row', flexWrap: 'wrap', gap: 7}}>
             {SUBTITLE_EDGE_COLOR_CHIPS.map(swatch => (
@@ -420,23 +446,26 @@ export const MpvSubtitleCustomizer = ({
           </View>
         </View>
 
-        <View>
-          <SliderHeader
-            label="Shadow Blur / Intensity"
-            value={`${Math.round(prefs.shadowBlur)}`}
-            accent={MPV_PALETTE.coral}
-            tokens={tokens}
-          />
-          <MpvGlassSlider
-            value={prefs.shadowBlur}
-            min={0}
-            max={10}
-            step={1}
-            accentColor={MPV_PALETTE.coral}
-            secondaryColor={MPV_PALETTE.sky}
-            tokens={tokens}
-            onValueChange={shadowBlur => onUpdatePrefs({shadowBlur})}
-          />
+        <View style={{gap: 5}}>
+          <View style={{flexDirection: 'row'}}>
+            <MiniToggle
+              label="Soft Drop Shadow"
+              value={prefs.dropShadow}
+              accent={MPV_PALETTE.coral}
+              tokens={tokens}
+              onValueChange={dropShadow => onUpdatePrefs({dropShadow})}
+            />
+          </View>
+          {outlineActive && (
+            <Text
+              style={{
+                color: tokens.textMuted,
+                fontSize: 10,
+                fontWeight: '600',
+              }}>
+              Active when outline is None or 0 px (never compounds with outline)
+            </Text>
+          )}
         </View>
       </View>
 
@@ -604,64 +633,35 @@ export const MpvSubtitleCustomizer = ({
           />
         </View>
 
-        {isTV ? (
-          <TVFocusable
-            registerScreenFocus={false}
-            onPress={onResetToMpvDefault}
-            borderRadius={14}
-            accessibilityRole="button"
-            accessibilityLabel="Reset to MPV Default"
+        <CustomizerButton
+          label="Reset to MPV Default"
+          borderRadius={14}
+          onPress={() => {
+            if (!isTV) haptics.bouncySuccess();
+            onResetToMpvDefault();
+          }}
+          style={{
+            flexDirection: 'row',
+            alignItems: 'center',
+            justifyContent: 'center',
+            gap: 8,
+            paddingVertical: 11,
+            borderRadius: 14,
+            backgroundColor: 'rgba(14, 165, 233, 0.14)',
+            borderWidth: 1,
+            borderColor: MPV_PALETTE.sky,
+            marginTop: 2,
+          }}>
+          <Ionicons name="refresh" size={15} color={MPV_PALETTE.sky} />
+          <Text
             style={{
-              flexDirection: 'row',
-              alignItems: 'center',
-              justifyContent: 'center',
-              gap: 8,
-              paddingVertical: 11,
-              borderRadius: 14,
-              backgroundColor: 'rgba(14, 165, 233, 0.14)',
-              borderWidth: 1,
-              borderColor: MPV_PALETTE.sky,
-              marginTop: 2,
+              color: MPV_PALETTE.sky,
+              fontSize: 12,
+              fontWeight: '800',
             }}>
-            <Ionicons name="refresh" size={15} color={MPV_PALETTE.sky} />
-            <Text
-              style={{
-                color: MPV_PALETTE.sky,
-                fontSize: 12,
-                fontWeight: '800',
-              }}>
-              Reset to MPV Default
-            </Text>
-          </TVFocusable>
-        ) : (
-          <BouncyPressable
-            onPress={() => {
-              haptics.bouncySuccess();
-              onResetToMpvDefault();
-            }}
-            style={{
-              flexDirection: 'row',
-              alignItems: 'center',
-              justifyContent: 'center',
-              gap: 8,
-              paddingVertical: 11,
-              borderRadius: 14,
-              backgroundColor: 'rgba(14, 165, 233, 0.14)',
-              borderWidth: 1,
-              borderColor: MPV_PALETTE.sky,
-              marginTop: 2,
-            }}>
-            <Ionicons name="refresh" size={15} color={MPV_PALETTE.sky} />
-            <Text
-              style={{
-                color: MPV_PALETTE.sky,
-                fontSize: 12,
-                fontWeight: '800',
-              }}>
-              Reset to MPV Default
-            </Text>
-          </BouncyPressable>
-        )}
+            Reset to MPV Default
+          </Text>
+        </CustomizerButton>
       </View>
     </View>
   );

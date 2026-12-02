@@ -70,6 +70,9 @@ export interface MpvCustomizationDrawerProps {
   onToggleShowStats: (enabled: boolean) => void;
   decoderMode: 'hardware' | 'software';
   onToggleDecoder: () => void;
+  streamUrl?: string;
+  onOpenExternalPlayer?: () => void;
+  onCopyStreamUrl?: () => void;
 
   // Playback tab
   playbackRate: number;
@@ -179,6 +182,9 @@ export const MpvCustomizationDrawer = ({
   onToggleShowStats,
   decoderMode,
   onToggleDecoder,
+  streamUrl,
+  onOpenExternalPlayer,
+  onCopyStreamUrl,
   playbackRate,
   onChangePlaybackRate,
   holdSpeedRate,
@@ -248,15 +254,18 @@ export const MpvCustomizationDrawer = ({
     if (visible) {
       backdropOpacity.value = withTiming(1, {duration: 200});
       translateX.value = withSpring(0, ALTSTREAM_SPRING.gentle);
-      const timer = setTimeout(() => {
-        const node = activeTabRef.current as any;
-        node?.focus?.();
-        const handle = findNodeHandle(node);
-        if (handle) {
-          UIManager.dispatchViewManagerCommand(handle, 'requestTVFocus', []);
-        }
-      }, 70);
-      return () => clearTimeout(timer);
+      if (isTV) {
+        const timer = setTimeout(() => {
+          const node = activeTabRef.current as any;
+          node?.focus?.();
+          const handle = findNodeHandle(node);
+          if (handle) {
+            UIManager.dispatchViewManagerCommand(handle, 'requestTVFocus', []);
+          }
+        }, 70);
+        return () => clearTimeout(timer);
+      }
+      return;
     }
     backdropOpacity.value = withTiming(0, {duration: 180});
     translateX.value = withTiming(420, {duration: 200});
@@ -273,266 +282,229 @@ export const MpvCustomizationDrawer = ({
   const activeAccent =
     TABS.find(t => t.key === activeTab)?.accent || MPV_PALETTE.sky;
 
-  return !isTV || visible ? (
-    <View
-      pointerEvents={visible ? 'auto' : 'none'}
-      importantForAccessibility={visible ? 'auto' : 'no-hide-descendants'}
-      style={[StyleSheet.absoluteFill, {zIndex: 120}]}>
-      {/* Scrim Backdrop */}
-      <Animated.View
-        style={[
-          StyleSheet.absoluteFill,
-          {backgroundColor: 'rgba(2, 6, 23, 0.44)'},
-          backdropStyle,
-        ]}>
-        <Pressable
-          style={StyleSheet.absoluteFill}
-          onPress={onClose}
-          focusable={false}
-          isTVSelectable={false}
-          importantForAccessibility="no"
-        />
-      </Animated.View>
+  const drawerInner = (
+    <>
+      <LinearGradient
+        pointerEvents="none"
+        colors={tokens.sheenColors}
+        style={StyleSheet.absoluteFill}
+      />
 
-      {/* Right-side Slide-over Translucent Frosted Panel */}
-      <Animated.View
-        style={[
-          {
-            position: 'absolute',
-            top: 0,
-            right: 0,
-            bottom: 0,
-            width: 356,
-            maxWidth: '90%',
-            paddingTop: Math.max(12, insets.top + 4),
-            paddingBottom: Math.max(12, insets.bottom + 6),
-            paddingRight: Math.max(12, insets.right + 4),
-            paddingLeft: 14,
-            backgroundColor: tokens.drawerBg,
-            borderLeftWidth: 1,
-            borderColor: tokens.border,
-            shadowColor: '#000',
-            shadowOffset: {width: -8, height: 0},
-            shadowOpacity: 0.35,
-            shadowRadius: 20,
-            elevation: 16,
-          },
-          drawerStyle,
-        ]}>
-        <TVFocusGuide
-          autoFocus={visible}
-          trapFocusLeft={visible}
-          trapFocusRight={visible}
-          trapFocusUp={visible}
-          trapFocusDown={visible}
-          style={{flex: 1}}>
-        <LinearGradient
-          pointerEvents="none"
-          colors={tokens.sheenColors}
-          style={StyleSheet.absoluteFill}
-        />
-
-        {/* Drawer Header */}
-        <View
-          style={{
-            flexDirection: 'row',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            marginBottom: 10,
-          }}>
-          <View style={{flexDirection: 'row', alignItems: 'center', gap: 8}}>
-            <View
-              style={{
-                width: 8,
-                height: 20,
-                borderRadius: 4,
-                backgroundColor: activeAccent,
-              }}
-            />
-            <Text
-              style={{
-                color: tokens.textPrimary,
-                fontSize: 16,
-                fontWeight: '800',
-              }}>
-              Player Studio
-            </Text>
-          </View>
-          {isTV ? (
-            <TVFocusable
-              registerScreenFocus={false}
-              onPress={onClose}
-              borderRadius={17}
-              accessibilityRole="button"
-              accessibilityLabel="Close Player Studio"
-              style={{
-                width: 34,
-                height: 34,
-                borderRadius: 17,
-                alignItems: 'center',
-                justifyContent: 'center',
-                backgroundColor: tokens.chipBg,
-                borderWidth: 1,
-                borderColor: tokens.border,
-              }}>
-              <Ionicons name="close" size={18} color={tokens.textPrimary} />
-            </TVFocusable>
-          ) : (
-            <BouncyPressable
-              onPress={() => {
-                haptics.lightTap();
-                onClose();
-              }}
-              style={{
-                width: 34,
-                height: 34,
-                borderRadius: 17,
-                alignItems: 'center',
-                justifyContent: 'center',
-                backgroundColor: tokens.chipBg,
-                borderWidth: 1,
-                borderColor: tokens.border,
-              }}>
-              <Ionicons name="close" size={18} color={tokens.textPrimary} />
-            </BouncyPressable>
-          )}
+      {/* Drawer Header */}
+      <View
+        style={{
+          flexDirection: 'row',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          marginBottom: 10,
+        }}>
+        <View style={{flexDirection: 'row', alignItems: 'center', gap: 8}}>
+          <View
+            style={{
+              width: 8,
+              height: 20,
+              borderRadius: 4,
+              backgroundColor: activeAccent,
+            }}
+          />
+          <Text
+            style={{
+              color: tokens.textPrimary,
+              fontSize: 16,
+              fontWeight: '800',
+            }}>
+            Player Studio
+          </Text>
         </View>
-
-        {/* Segmented Tab Bar */}
-        <View
+        <DrawerPressable
+          onPress={() => {
+            if (!isTV) haptics.lightTap();
+            onClose();
+          }}
+          borderRadius={17}
+          accessibilityLabel="Close Player Studio"
           style={{
-            flexDirection: 'row',
-            gap: 5,
-            padding: 4,
-            borderRadius: 16,
+            width: 34,
+            height: 34,
+            borderRadius: 17,
+            alignItems: 'center',
+            justifyContent: 'center',
             backgroundColor: tokens.chipBg,
             borderWidth: 1,
             borderColor: tokens.border,
-            marginBottom: 12,
           }}>
-          {TABS.map(tab => {
-            const active = activeTab === tab.key;
-            if (isTV) {
-              return (
-                <TVFocusable
-                  key={tab.key}
-                  ref={active ? activeTabRef : undefined}
-                  registerScreenFocus={false}
-                  hasTVPreferredFocus={visible && active}
-                  onPress={() => onChangeTab(tab.key)}
-                  borderRadius={12}
-                  accessibilityRole="button"
-                  accessibilityLabel={`${tab.label} tab`}
-                  style={{
-                    flex: 1,
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    paddingVertical: 7,
-                    borderRadius: 12,
-                    backgroundColor: active
-                      ? tokens.surfaceStrongBg
-                      : 'transparent',
-                    borderWidth: active ? 1 : 0,
-                    borderColor: active ? tab.accent : 'transparent',
-                    gap: 2,
-                  }}>
-                  <Ionicons
-                    name={tab.icon}
-                    size={15}
-                    color={active ? tab.accent : tokens.textMuted}
+          <Ionicons name="close" size={18} color={tokens.textPrimary} />
+        </DrawerPressable>
+      </View>
+
+      {/* Segmented Tab Bar */}
+      <View
+        style={{
+          flexDirection: 'row',
+          gap: 5,
+          padding: 4,
+          borderRadius: 16,
+          backgroundColor: tokens.chipBg,
+          borderWidth: 1,
+          borderColor: tokens.border,
+          marginBottom: 12,
+        }}>
+        {TABS.map(tab => {
+          const active = activeTab === tab.key;
+          return (
+            <DrawerPressable
+              key={tab.key}
+              ref={isTV && active ? activeTabRef : undefined}
+              hasTVPreferredFocus={isTV && visible && active}
+              onPress={() => {
+                if (!isTV) haptics.softSelect();
+                onChangeTab(tab.key);
+              }}
+              borderRadius={12}
+              accessibilityLabel={`${tab.label} tab`}
+              containerStyle={{flex: 1}}
+              style={{
+                flex: isTV ? 1 : undefined,
+                alignItems: 'center',
+                justifyContent: 'center',
+                paddingVertical: 7,
+                borderRadius: 12,
+                backgroundColor: active
+                  ? tokens.surfaceStrongBg
+                  : 'transparent',
+                borderWidth: active ? 1 : 0,
+                borderColor: active ? tab.accent : 'transparent',
+                gap: 2,
+              }}>
+              <Ionicons
+                name={tab.icon}
+                size={15}
+                color={active ? tab.accent : tokens.textMuted}
+              />
+              <Text
+                style={{
+                  color: active ? tokens.textPrimary : tokens.textMuted,
+                  fontSize: 10,
+                  fontWeight: active ? '800' : '600',
+                }}>
+                {tab.label}
+              </Text>
+            </DrawerPressable>
+          );
+        })}
+      </View>
+
+      {/* Tab Body */}
+      <ScrollView
+        showsVerticalScrollIndicator={false}
+        contentContainerStyle={{paddingBottom: 20, gap: 14}}>
+        {/* VIDEO TAB */}
+        {activeTab === 'video' && (
+          <>
+            <SectionTitle label="ASPECT & ZOOM" accent={MPV_PALETTE.sky} />
+            <View style={{flexDirection: 'row', flexWrap: 'wrap', gap: 8}}>
+              {MPV_ASPECT_MODES.map(opt => {
+                const selected = aspectMode === opt.mode;
+                return (
+                  <ChoiceChip
+                    key={opt.mode}
+                    label={opt.label}
+                    selected={selected}
+                    accent={MPV_PALETTE.sky}
+                    tokens={tokens}
+                    onPress={() => onChangeAspectMode(opt.mode)}
                   />
+                );
+              })}
+            </View>
+
+            <ToggleRow
+              label="Pinch-to-Zoom (Fit / Fill)"
+              subtitle="Pinch video to zoom & snap"
+              value={pinchToZoomEnabled}
+              accent={MPV_PALETTE.sky}
+              tokens={tokens}
+              onValueChange={onTogglePinchToZoom}
+            />
+
+            <ToggleRow
+              label="Stream Stats HUD"
+              subtitle="Resolution, buffer & bitrate pill"
+              value={showStats}
+              accent={MPV_PALETTE.emerald}
+              tokens={tokens}
+              onValueChange={onToggleShowStats}
+            />
+
+            {Platform.OS === 'android' && (
+              <View
+                style={{
+                  borderRadius: 16,
+                  padding: 12,
+                  backgroundColor: tokens.chipBg,
+                  borderWidth: 1,
+                  borderColor: tokens.border,
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                }}>
+                <View style={{flex: 1, paddingRight: 10}}>
                   <Text
                     style={{
-                      color: active ? tokens.textPrimary : tokens.textMuted,
-                      fontSize: 10,
-                      fontWeight: active ? '800' : '600',
+                      color: tokens.textPrimary,
+                      fontSize: 13,
+                      fontWeight: '700',
                     }}>
-                    {tab.label}
+                    Video Decoder
                   </Text>
-                </TVFocusable>
-              );
-            }
-            return (
-              <BouncyPressable
-                key={tab.key}
-                onPress={() => {
-                  haptics.softSelect();
-                  onChangeTab(tab.key);
-                }}
-                containerStyle={{flex: 1}}
-                style={{
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  paddingVertical: 7,
-                  borderRadius: 12,
-                  backgroundColor: active
-                    ? tokens.surfaceStrongBg
-                    : 'transparent',
-                  borderWidth: active ? 1 : 0,
-                  borderColor: active ? tab.accent : 'transparent',
-                  gap: 2,
-                }}>
-                <Ionicons
-                  name={tab.icon}
-                  size={15}
-                  color={active ? tab.accent : tokens.textMuted}
-                />
-                <Text
+                  <Text
+                    style={{
+                      color: tokens.textMuted,
+                      fontSize: 11,
+                      marginTop: 2,
+                    }}>
+                    Switch between Hardware & Software
+                  </Text>
+                </View>
+                <DrawerPressable
+                  onPress={onToggleDecoder}
+                  borderRadius={999}
+                  accessibilityLabel="Toggle video decoder"
                   style={{
-                    color: active ? tokens.textPrimary : tokens.textMuted,
-                    fontSize: 10,
-                    fontWeight: active ? '800' : '600',
+                    paddingHorizontal: 14,
+                    paddingVertical: 7,
+                    borderRadius: 999,
+                    backgroundColor:
+                      decoderMode === 'hardware'
+                        ? 'rgba(14, 165, 233, 0.2)'
+                        : 'rgba(245, 158, 11, 0.2)',
+                    borderWidth: 1,
+                    borderColor:
+                      decoderMode === 'hardware'
+                        ? MPV_PALETTE.sky
+                        : MPV_PALETTE.amber,
                   }}>
-                  {tab.label}
-                </Text>
-              </BouncyPressable>
-            );
-          })}
-        </View>
-
-        {/* Tab Body */}
-        <ScrollView
-          showsVerticalScrollIndicator={false}
-          contentContainerStyle={{paddingBottom: 20, gap: 14}}>
-          {/* VIDEO TAB */}
-          {activeTab === 'video' && (
-            <>
-              <SectionTitle label="ASPECT & ZOOM" accent={MPV_PALETTE.sky} />
-              <View style={{flexDirection: 'row', flexWrap: 'wrap', gap: 8}}>
-                {MPV_ASPECT_MODES.map(opt => {
-                  const selected = aspectMode === opt.mode;
-                  return (
-                    <ChoiceChip
-                      key={opt.mode}
-                      label={opt.label}
-                      selected={selected}
-                      accent={MPV_PALETTE.sky}
-                      tokens={tokens}
-                      onPress={() => onChangeAspectMode(opt.mode)}
-                    />
-                  );
-                })}
+                  <Text
+                    style={{
+                      color:
+                        decoderMode === 'hardware'
+                          ? MPV_PALETTE.sky
+                          : MPV_PALETTE.amber,
+                      fontSize: 12,
+                      fontWeight: '800',
+                    }}>
+                    {decoderMode === 'hardware' ? 'HW Decoder' : 'SW Decoder'}
+                  </Text>
+                </DrawerPressable>
               </View>
+            )}
 
-              <ToggleRow
-                label="Pinch-to-Zoom (Fit / Fill)"
-                subtitle="Pinch video to zoom & snap"
-                value={pinchToZoomEnabled}
-                accent={MPV_PALETTE.sky}
-                tokens={tokens}
-                onValueChange={onTogglePinchToZoom}
-              />
-
-              <ToggleRow
-                label="Stream Stats HUD"
-                subtitle="Resolution, buffer & bitrate pill"
-                value={showStats}
-                accent={MPV_PALETTE.emerald}
-                tokens={tokens}
-                onValueChange={onToggleShowStats}
-              />
-
-              {Platform.OS === 'android' && (
+            {Boolean(streamUrl && (onOpenExternalPlayer || onCopyStreamUrl)) && (
+              <>
+                <SectionTitle
+                  label="EXTERNAL PLAYER & DIRECT LINK"
+                  accent={MPV_PALETTE.cyan}
+                />
                 <View
                   style={{
                     borderRadius: 16,
@@ -540,95 +512,93 @@ export const MpvCustomizationDrawer = ({
                     backgroundColor: tokens.chipBg,
                     borderWidth: 1,
                     borderColor: tokens.border,
-                    flexDirection: 'row',
-                    alignItems: 'center',
-                    justifyContent: 'space-between',
+                    gap: 8,
                   }}>
-                  <View style={{flex: 1, paddingRight: 10}}>
-                    <Text
+                  <Text
+                    style={{
+                      color: tokens.textMuted,
+                      fontSize: 11,
+                      fontWeight: '600',
+                    }}>
+                    Hand off stubborn 4K/HDR codecs or copy the direct stream link.
+                  </Text>
+                  {onOpenExternalPlayer && (
+                    <DrawerPressable
+                      onPress={() => {
+                        if (!isTV) haptics.softSelect();
+                        onOpenExternalPlayer();
+                      }}
+                      borderRadius={12}
+                      accessibilityLabel="Open in External Player (VLC / mpvKt / MX)"
                       style={{
-                        color: tokens.textPrimary,
-                        fontSize: 13,
-                        fontWeight: '700',
+                        flexDirection: 'row',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        gap: 7,
+                        paddingVertical: 10,
+                        paddingHorizontal: 12,
+                        borderRadius: 12,
+                        backgroundColor: 'rgba(14, 165, 233, 0.16)',
+                        borderWidth: 1,
+                        borderColor: MPV_PALETTE.sky,
                       }}>
-                      Video Decoder
-                    </Text>
-                    <Text
-                      style={{
-                        color: tokens.textMuted,
-                        fontSize: 11,
-                        marginTop: 2,
-                      }}>
-                      Switch between Hardware & Software
-                    </Text>
-                  </View>
-                  {isTV ? (
-                    <TVFocusable
-                      registerScreenFocus={false}
-                      onPress={onToggleDecoder}
+                      <Ionicons
+                        name="open-outline"
+                        size={16}
+                        color={MPV_PALETTE.sky}
+                      />
+                      <Text
+                        numberOfLines={1}
+                        style={{
+                          color: MPV_PALETTE.sky,
+                          fontSize: 12,
+                          fontWeight: '800',
+                        }}>
+                        Open in External Player (VLC / mpvKt / MX)
+                      </Text>
+                    </DrawerPressable>
+                  )}
+                  {onCopyStreamUrl && (
+                    <DrawerPressable
+                      onPress={() => {
+                        if (!isTV) haptics.bouncySuccess();
+                        onCopyStreamUrl();
+                      }}
                       borderRadius={999}
-                      accessibilityRole="button"
-                      accessibilityLabel="Toggle video decoder"
+                      accessibilityLabel="Copy Stream URL"
                       style={{
-                        paddingHorizontal: 14,
+                        flexDirection: 'row',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        gap: 6,
+                        alignSelf: 'flex-start',
                         paddingVertical: 7,
+                        paddingHorizontal: 13,
                         borderRadius: 999,
-                        backgroundColor:
-                          decoderMode === 'hardware'
-                            ? 'rgba(14, 165, 233, 0.2)'
-                            : 'rgba(245, 158, 11, 0.2)',
+                        backgroundColor: 'rgba(16, 185, 129, 0.16)',
                         borderWidth: 1,
-                        borderColor:
-                          decoderMode === 'hardware'
-                            ? MPV_PALETTE.sky
-                            : MPV_PALETTE.amber,
+                        borderColor: MPV_PALETTE.emerald,
                       }}>
+                      <Ionicons
+                        name="copy-outline"
+                        size={14}
+                        color={MPV_PALETTE.emerald}
+                      />
                       <Text
                         style={{
-                          color:
-                            decoderMode === 'hardware'
-                              ? MPV_PALETTE.sky
-                              : MPV_PALETTE.amber,
+                          color: MPV_PALETTE.emerald,
                           fontSize: 12,
                           fontWeight: '800',
                         }}>
-                        {decoderMode === 'hardware' ? 'HW Decoder' : 'SW Decoder'}
+                        Copy Stream URL
                       </Text>
-                    </TVFocusable>
-                  ) : (
-                    <BouncyPressable
-                      onPress={onToggleDecoder}
-                      style={{
-                        paddingHorizontal: 14,
-                        paddingVertical: 7,
-                        borderRadius: 999,
-                        backgroundColor:
-                          decoderMode === 'hardware'
-                            ? 'rgba(14, 165, 233, 0.2)'
-                            : 'rgba(245, 158, 11, 0.2)',
-                        borderWidth: 1,
-                        borderColor:
-                          decoderMode === 'hardware'
-                            ? MPV_PALETTE.sky
-                            : MPV_PALETTE.amber,
-                      }}>
-                      <Text
-                        style={{
-                          color:
-                            decoderMode === 'hardware'
-                              ? MPV_PALETTE.sky
-                              : MPV_PALETTE.amber,
-                          fontSize: 12,
-                          fontWeight: '800',
-                        }}>
-                        {decoderMode === 'hardware' ? 'HW Decoder' : 'SW Decoder'}
-                      </Text>
-                    </BouncyPressable>
+                    </DrawerPressable>
                   )}
                 </View>
-              )}
-            </>
-          )}
+              </>
+            )}
+          </>
+        )}
 
           {/* PLAYBACK TAB */}
           {activeTab === 'playback' && (
@@ -875,69 +845,37 @@ export const MpvCustomizationDrawer = ({
                   })}
 
                 <View style={{flexDirection: 'row', gap: 8, marginTop: 2}}>
-                  {isTV ? (
-                    <TVFocusable
-                      registerScreenFocus={false}
-                      onPress={onPickExternalSubtitle}
-                      borderRadius={12}
-                      accessibilityRole="button"
-                      accessibilityLabel="Load external subtitle file"
+                  <DrawerPressable
+                    onPress={onPickExternalSubtitle}
+                    borderRadius={12}
+                    accessibilityLabel="Load external subtitle file"
+                    containerStyle={{flex: 1}}
+                    style={{
+                      flex: isTV ? 1 : undefined,
+                      flexDirection: 'row',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      gap: 6,
+                      paddingVertical: 9,
+                      borderRadius: 12,
+                      backgroundColor: tokens.chipBg,
+                      borderWidth: 1,
+                      borderColor: tokens.border,
+                    }}>
+                    <Ionicons
+                      name="document-attach-outline"
+                      size={15}
+                      color={MPV_PALETTE.amber}
+                    />
+                    <Text
                       style={{
-                        flex: 1,
-                        flexDirection: 'row',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        gap: 6,
-                        paddingVertical: 9,
-                        borderRadius: 12,
-                        backgroundColor: tokens.chipBg,
-                        borderWidth: 1,
-                        borderColor: tokens.border,
+                        color: tokens.textPrimary,
+                        fontSize: 12,
+                        fontWeight: '700',
                       }}>
-                      <Ionicons
-                        name="document-attach-outline"
-                        size={15}
-                        color={MPV_PALETTE.amber}
-                      />
-                      <Text
-                        style={{
-                          color: tokens.textPrimary,
-                          fontSize: 12,
-                          fontWeight: '700',
-                        }}>
-                        Load File
-                      </Text>
-                    </TVFocusable>
-                  ) : (
-                    <BouncyPressable
-                      onPress={onPickExternalSubtitle}
-                      containerStyle={{flex: 1}}
-                      style={{
-                        flexDirection: 'row',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        gap: 6,
-                        paddingVertical: 9,
-                        borderRadius: 12,
-                        backgroundColor: tokens.chipBg,
-                        borderWidth: 1,
-                        borderColor: tokens.border,
-                      }}>
-                      <Ionicons
-                        name="document-attach-outline"
-                        size={15}
-                        color={MPV_PALETTE.amber}
-                      />
-                      <Text
-                        style={{
-                          color: tokens.textPrimary,
-                          fontSize: 12,
-                          fontWeight: '700',
-                        }}>
-                        Load File
-                      </Text>
-                    </BouncyPressable>
-                  )}
+                      Load File
+                    </Text>
+                  </DrawerPressable>
                 </View>
 
                 <SearchSubtitles
@@ -1139,11 +1077,124 @@ export const MpvCustomizationDrawer = ({
             </>
           )}
         </ScrollView>
-        </TVFocusGuide>
+    </>
+  );
+
+  return !isTV || visible ? (
+    <View
+      pointerEvents={visible ? 'auto' : 'none'}
+      importantForAccessibility={visible ? 'auto' : 'no-hide-descendants'}
+      style={[StyleSheet.absoluteFill, {zIndex: 120}]}>
+      {/* Scrim Backdrop */}
+      <Animated.View
+        style={[
+          StyleSheet.absoluteFill,
+          {backgroundColor: 'rgba(2, 6, 23, 0.44)'},
+          backdropStyle,
+        ]}>
+        <Pressable
+          style={StyleSheet.absoluteFill}
+          onPress={onClose}
+          focusable={false}
+          importantForAccessibility="no"
+        />
+      </Animated.View>
+
+      {/* Right-side Slide-over Translucent Frosted Panel */}
+      <Animated.View
+        style={[
+          {
+            position: 'absolute',
+            top: 0,
+            right: 0,
+            bottom: 0,
+            width: 356,
+            maxWidth: '90%',
+            paddingTop: Math.max(12, insets.top + 4),
+            paddingBottom: Math.max(12, insets.bottom + 6),
+            paddingRight: Math.max(12, insets.right + 4),
+            paddingLeft: 14,
+            backgroundColor: tokens.drawerBg,
+            borderLeftWidth: 1,
+            borderColor: tokens.border,
+            shadowColor: '#000',
+            shadowOffset: {width: -8, height: 0},
+            shadowOpacity: 0.35,
+            shadowRadius: 20,
+            elevation: 16,
+          },
+          drawerStyle,
+        ]}>
+        {isTV ? (
+          <TVFocusGuide
+            autoFocus={visible}
+            trapFocusLeft={visible}
+            trapFocusRight={visible}
+            trapFocusUp={visible}
+            trapFocusDown={visible}
+            style={{flex: 1}}>
+            {drawerInner}
+          </TVFocusGuide>
+        ) : (
+          drawerInner
+        )}
       </Animated.View>
     </View>
   ) : null;
 };
+
+const DrawerPressable = React.forwardRef<
+  View,
+  {
+    onPress: () => void;
+    borderRadius?: number;
+    hasTVPreferredFocus?: boolean;
+    accessibilityLabel?: string;
+    containerStyle?: any;
+    style?: any;
+    children: React.ReactNode;
+  }
+>(
+  (
+    {
+      onPress,
+      borderRadius = 12,
+      hasTVPreferredFocus,
+      accessibilityLabel,
+      containerStyle,
+      style,
+      children,
+    },
+    ref,
+  ) => {
+    if (isTV) {
+      return (
+        <TVFocusable
+          ref={ref}
+          registerScreenFocus={false}
+          hasTVPreferredFocus={hasTVPreferredFocus}
+          onPress={onPress}
+          borderRadius={borderRadius}
+          accessibilityRole="button"
+          accessibilityLabel={accessibilityLabel}
+          style={style}>
+          {children}
+        </TVFocusable>
+      );
+    }
+    return (
+      <BouncyPressable
+        ref={ref}
+        onPress={onPress}
+        accessibilityRole="button"
+        accessibilityLabel={accessibilityLabel}
+        containerStyle={containerStyle}
+        style={style}>
+        {children}
+      </BouncyPressable>
+    );
+  },
+);
 
 const SectionTitle = ({label, accent}: {label: string; accent: string}) => (
   <Text
@@ -1194,55 +1245,32 @@ const ChoiceChip = ({
   accent: string;
   tokens: ReturnType<typeof getMpvGlassTokens>;
   onPress: () => void;
-}) => {
-  const chipStyle = {
-    paddingHorizontal: 13,
-    paddingVertical: 7,
-    borderRadius: 999,
-    backgroundColor: selected ? tokens.chipActiveBg : tokens.chipBg,
-    borderWidth: 1,
-    borderColor: selected ? accent : tokens.border,
-  } as const;
-
-  if (isTV) {
-    return (
-      <TVFocusable
-        registerScreenFocus={false}
-        onPress={onPress}
-        borderRadius={999}
-        accessibilityRole="button"
-        accessibilityLabel={label}
-        style={chipStyle}>
-        <Text
-          style={{
-            color: selected ? accent : tokens.textPrimary,
-            fontSize: 12,
-            fontWeight: '700',
-          }}>
-          {label}
-        </Text>
-      </TVFocusable>
-    );
-  }
-
-  return (
-    <BouncyPressable
-      onPress={() => {
-        haptics.softSelect();
-        onPress();
-      }}
-      style={chipStyle}>
-      <Text
-        style={{
-          color: selected ? accent : tokens.textPrimary,
-          fontSize: 12,
-          fontWeight: '700',
-        }}>
-        {label}
-      </Text>
-    </BouncyPressable>
-  );
-};
+}) => (
+  <DrawerPressable
+    onPress={() => {
+      if (!isTV) haptics.softSelect();
+      onPress();
+    }}
+    borderRadius={999}
+    accessibilityLabel={label}
+    style={{
+      paddingHorizontal: 13,
+      paddingVertical: 7,
+      borderRadius: 999,
+      backgroundColor: selected ? tokens.chipActiveBg : tokens.chipBg,
+      borderWidth: 1,
+      borderColor: selected ? accent : tokens.border,
+    }}>
+    <Text
+      style={{
+        color: selected ? accent : tokens.textPrimary,
+        fontSize: 12,
+        fontWeight: '700',
+      }}>
+      {label}
+    </Text>
+  </DrawerPressable>
+);
 
 const ToggleRow = ({
   label,
@@ -1500,118 +1528,63 @@ const SyncDelayCard = ({
           gap: 8,
           marginTop: 6,
         }}>
-        {isTV ? (
-          <>
-            <TVFocusable
-              registerScreenFocus={false}
-              onPress={() => stepBy(-stepMs)}
-              borderRadius={10}
-              accessibilityRole="button"
-              accessibilityLabel={`Decrease ${label} by ${stepLabel}`}
-              style={{
-                flex: 1,
-                paddingVertical: 6,
-                borderRadius: 10,
-                alignItems: 'center',
-                backgroundColor: tokens.surfaceBg,
-                borderWidth: 1,
-                borderColor: tokens.border,
-              }}>
-              <Text style={{color: tokens.textPrimary, fontSize: 12, fontWeight: '700'}}>
-                -{stepLabel}
-              </Text>
-            </TVFocusable>
-            <TVFocusable
-              registerScreenFocus={false}
-              onPress={() => onChangeDelayMs(0)}
-              borderRadius={10}
-              accessibilityRole="button"
-              accessibilityLabel={`Reset ${label}`}
-              style={{
-                flex: 1,
-                paddingVertical: 6,
-                borderRadius: 10,
-                alignItems: 'center',
-                backgroundColor: tokens.surfaceBg,
-                borderWidth: 1,
-                borderColor: tokens.border,
-              }}>
-              <Text style={{color: accent, fontSize: 12, fontWeight: '800'}}>
-                Reset
-              </Text>
-            </TVFocusable>
-            <TVFocusable
-              registerScreenFocus={false}
-              onPress={() => stepBy(stepMs)}
-              borderRadius={10}
-              accessibilityRole="button"
-              accessibilityLabel={`Increase ${label} by ${stepLabel}`}
-              style={{
-                flex: 1,
-                paddingVertical: 6,
-                borderRadius: 10,
-                alignItems: 'center',
-                backgroundColor: tokens.surfaceBg,
-                borderWidth: 1,
-                borderColor: tokens.border,
-              }}>
-              <Text style={{color: tokens.textPrimary, fontSize: 12, fontWeight: '700'}}>
-                +{stepLabel}
-              </Text>
-            </TVFocusable>
-          </>
-        ) : (
-          <>
-            <BouncyPressable
-              onPress={() => stepBy(-stepMs)}
-              containerStyle={{flex: 1}}
-              style={{
-                paddingVertical: 6,
-                borderRadius: 10,
-                alignItems: 'center',
-                backgroundColor: tokens.surfaceBg,
-                borderWidth: 1,
-                borderColor: tokens.border,
-              }}>
-              <Text style={{color: tokens.textPrimary, fontSize: 12, fontWeight: '700'}}>
-                -{stepLabel}
-              </Text>
-            </BouncyPressable>
-            <BouncyPressable
-              onPress={() => {
-                haptics.lightTap();
-                onChangeDelayMs(0);
-              }}
-              containerStyle={{flex: 1}}
-              style={{
-                paddingVertical: 6,
-                borderRadius: 10,
-                alignItems: 'center',
-                backgroundColor: tokens.surfaceBg,
-                borderWidth: 1,
-                borderColor: tokens.border,
-              }}>
-              <Text style={{color: accent, fontSize: 12, fontWeight: '800'}}>
-                Reset
-              </Text>
-            </BouncyPressable>
-            <BouncyPressable
-              onPress={() => stepBy(stepMs)}
-              containerStyle={{flex: 1}}
-              style={{
-                paddingVertical: 6,
-                borderRadius: 10,
-                alignItems: 'center',
-                backgroundColor: tokens.surfaceBg,
-                borderWidth: 1,
-                borderColor: tokens.border,
-              }}>
-              <Text style={{color: tokens.textPrimary, fontSize: 12, fontWeight: '700'}}>
-                +{stepLabel}
-              </Text>
-            </BouncyPressable>
-          </>
-        )}
+        <DrawerPressable
+          onPress={() => stepBy(-stepMs)}
+          borderRadius={10}
+          accessibilityLabel={`Decrease ${label} by ${stepLabel}`}
+          containerStyle={{flex: 1}}
+          style={{
+            flex: isTV ? 1 : undefined,
+            paddingVertical: 6,
+            borderRadius: 10,
+            alignItems: 'center',
+            backgroundColor: tokens.surfaceBg,
+            borderWidth: 1,
+            borderColor: tokens.border,
+          }}>
+          <Text style={{color: tokens.textPrimary, fontSize: 12, fontWeight: '700'}}>
+            -{stepLabel}
+          </Text>
+        </DrawerPressable>
+        <DrawerPressable
+          onPress={() => {
+            if (!isTV) haptics.lightTap();
+            onChangeDelayMs(0);
+          }}
+          borderRadius={10}
+          accessibilityLabel={`Reset ${label}`}
+          containerStyle={{flex: 1}}
+          style={{
+            flex: isTV ? 1 : undefined,
+            paddingVertical: 6,
+            borderRadius: 10,
+            alignItems: 'center',
+            backgroundColor: tokens.surfaceBg,
+            borderWidth: 1,
+            borderColor: tokens.border,
+          }}>
+          <Text style={{color: accent, fontSize: 12, fontWeight: '800'}}>
+            Reset
+          </Text>
+        </DrawerPressable>
+        <DrawerPressable
+          onPress={() => stepBy(stepMs)}
+          borderRadius={10}
+          accessibilityLabel={`Increase ${label} by ${stepLabel}`}
+          containerStyle={{flex: 1}}
+          style={{
+            flex: isTV ? 1 : undefined,
+            paddingVertical: 6,
+            borderRadius: 10,
+            alignItems: 'center',
+            backgroundColor: tokens.surfaceBg,
+            borderWidth: 1,
+            borderColor: tokens.border,
+          }}>
+          <Text style={{color: tokens.textPrimary, fontSize: 12, fontWeight: '700'}}>
+            +{stepLabel}
+          </Text>
+        </DrawerPressable>
       </View>
     </View>
   );

@@ -209,12 +209,16 @@ export function getSkippedToastLabel(type: SmartSkipType): string {
   }
 }
 
+export function isEndingSkipType(type: SmartSkipType): boolean {
+  return type === 'ed' || type === 'outro';
+}
+
 export function isAutoSkipEnabledForType(
   type: SmartSkipType,
   prefs: AutoSkipPreferences,
 ): boolean {
   if (type === 'recap') return prefs.recap;
-  if (type === 'ed' || type === 'outro') return prefs.ending;
+  if (isEndingSkipType(type)) return prefs.ending;
   return prefs.intro;
 }
 

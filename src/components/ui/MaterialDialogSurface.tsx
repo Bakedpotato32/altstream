@@ -1,4 +1,3 @@
-import {BasicAlertDialog, Host, RNHostView} from '@expo/ui/jetpack-compose';
 import React, {useEffect, useRef} from 'react';
 import {
   BackHandler,
@@ -9,8 +8,8 @@ import {
   View,
   ViewStyle,
 } from 'react-native';
-import {useM3Colors, useM3HostTheme} from '../../theme/M3PaletteContext';
 import {isTV} from '../../lib/tv';
+import {PrismDialog} from './PrismDialog';
 
 interface MaterialDialogSurfaceProps {
   visible: boolean;
@@ -27,8 +26,6 @@ const MaterialDialogSurface = ({
   onDismiss,
   style,
 }: MaterialDialogSurfaceProps) => {
-  const colors = useM3Colors();
-  const hostTheme = useM3HostTheme();
   const dialogFocusRef = useRef<React.ElementRef<typeof TVFocusGuideView>>(null);
 
   useEffect(() => {
@@ -99,35 +96,12 @@ const MaterialDialogSurface = ({
   }
 
   return (
-    <View
-      pointerEvents="box-none"
-      style={{left: 0, position: 'absolute', top: 0, zIndex: 1000}}>
-      <Host matchContents {...hostTheme}>
-        <BasicAlertDialog
-          onDismissRequest={() => {
-            if (dismissible) {
-              onDismiss();
-            }
-          }}>
-          <RNHostView matchContents>
-            <View
-              style={[
-                {
-                  backgroundColor: colors.surfaceContainerHigh,
-                  borderRadius: 28,
-                  maxWidth: 420,
-                  overflow: 'hidden',
-                  padding: 24,
-                  width: 340,
-                },
-                style,
-              ]}>
-              {children}
-            </View>
-          </RNHostView>
-        </BasicAlertDialog>
-      </Host>
-    </View>
+    <PrismDialog
+      visible={visible}
+      dismissible={dismissible}
+      onDismiss={onDismiss}>
+      <View style={style}>{children}</View>
+    </PrismDialog>
   );
 };
 

@@ -17,6 +17,7 @@ export const ALTSTREAM_COLORS = {
     skyMist: '#F0F9FF',
     mintMist: '#ECFDF5',
     peachMist: '#FFF7ED',
+    coralMist: '#FFF1F2',
     surface: '#FFFFFF',
     surfaceSubtle: '#F1F5F9',
     surfaceSky: '#E0F2FE',
@@ -97,11 +98,13 @@ export const ALTSTREAM_GRADIENTS = {
 
 export const ALTSTREAM_GLASS = {
   surface: 'rgba(255, 255, 255, 0.72)',
-  surfaceElevated: 'rgba(255, 255, 255, 0.86)',
+  surfaceElevated: 'rgba(255, 255, 255, 0.84)',
   surfaceSubtle: 'rgba(248, 250, 252, 0.68)',
   surfaceSky: 'rgba(240, 249, 255, 0.78)',
   surfaceMint: 'rgba(236, 253, 245, 0.78)',
   surfacePeach: 'rgba(255, 247, 237, 0.78)',
+  surfaceCoral: 'rgba(255, 241, 242, 0.78)',
+  surfaceCyan: 'rgba(236, 254, 255, 0.78)',
   scrim: 'rgba(15, 23, 42, 0.24)',
 } as const;
 

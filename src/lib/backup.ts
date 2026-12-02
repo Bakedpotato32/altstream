@@ -117,6 +117,7 @@ const BACKUP_SETTINGS: Record<string, SettingType> = {
   [SettingsKeys.SUBTITLE_BOLD]: 'bool',
   [SettingsKeys.SUBTITLE_ITALIC]: 'bool',
   [SettingsKeys.SUBTITLE_SHADOW_BLUR]: 'number',
+  [SettingsKeys.SUBTITLE_DROP_SHADOW]: 'bool',
   [SettingsKeys.SUBTITLE_BOTTOM_MARGIN_PCT]: 'number',
   [SettingsKeys.SUBTITLE_ALIGNMENT]: 'string',
   [SettingsKeys.SUBTITLE_LINE_HEIGHT]: 'number',

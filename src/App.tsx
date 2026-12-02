@@ -48,7 +48,7 @@ import Appearance from './screens/settings/Appearance';
 import DataManagement from './screens/settings/DataManagement';
 import FollowedShows from './screens/settings/FollowedShows';
 import {M3ThemeProvider} from './theme/M3ThemeProvider';
-import {AppState, Linking, LogBox, Platform, useWindowDimensions, View} from 'react-native';
+import {AppState, Linking, LogBox, Platform, View} from 'react-native';
 import {vegaCastService} from './lib/remote/vegaCastService';
 import {EpisodeLink, Stream} from './lib/providers/types';
 import {
@@ -110,6 +110,7 @@ import {
   isTabRouteOnSubpage,
 } from './components/navigation/FloatingTabBarInsetContext';
 import AppDialogHost from './components/AppDialogHost';
+import {PrismToastHost} from './components/ui/PrismToast';
 import TitlePreviewHost from './components/TitlePreviewHost';
 import {RemoteVolumeToast} from './components/remote-player/RemoteVolumeToast';
 import useTitlePreviewStore from './lib/zustand/titlePreviewStore';
@@ -657,8 +658,7 @@ function TabStack() {
   // Native tab retention can leave inactive Screen roots above Home on Android.
   // Use the navigator's native detach policy until retention is touch-safe.
   const insets = useSafeAreaInsets();
-  const {width: windowWidth, height: windowHeight} = useWindowDimensions();
-  const isLargeScreen = isTV || Math.min(windowWidth, windowHeight) >= 600;
+  const isLargeScreen = isTV;
   const hideDownloadsTab = useNavigationPreferencesStore(
     state => state.hideDownloadsTab,
   );
@@ -1041,6 +1041,7 @@ const App = () => {
               <WafWebViewDialog />
               <RemoteVolumeToast />
               <TitlePreviewHost />
+              <PrismToastHost />
               {/* Isolated realm that runs untrusted provider code. Must stay
                 mounted for the app lifetime: every provider call is dispatched
                 into it. */}

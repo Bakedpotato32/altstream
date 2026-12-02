@@ -97,6 +97,7 @@ export enum SettingsKeys {
   SUBTITLE_BOLD = 'subtitleBold',
   SUBTITLE_ITALIC = 'subtitleItalic',
   SUBTITLE_SHADOW_BLUR = 'subtitleShadowBlur',
+  SUBTITLE_DROP_SHADOW = 'subtitleDropShadow',
   SUBTITLE_BOTTOM_MARGIN_PCT = 'subtitleBottomMarginPct',
   SUBTITLE_ALIGNMENT = 'subtitleAlignment',
   SUBTITLE_LINE_HEIGHT = 'subtitleLineHeight',

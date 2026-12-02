@@ -84,6 +84,7 @@ export const MpvScrubBar = ({
   }>({});
 
   const refreshHandles = useCallback(() => {
+    if (!isTV) return;
     setHandles({
       minus: findNodeHandle(minusRef.current),
       plus: findNodeHandle(plusRef.current),
@@ -92,6 +93,7 @@ export const MpvScrubBar = ({
   }, []);
 
   useEffect(() => {
+    if (!isTV) return;
     const primary = handles.minus ?? handles.timer ?? null;
     onEntryHandle?.(primary ?? null);
   }, [handles.minus, handles.timer, onEntryHandle]);

@@ -11,13 +11,23 @@ import {
   ALTSTREAM_SHADOWS,
 } from './ui/altstreamTheme';
 
+export interface MoreMenuExtraAction {
+  id: string;
+  title: string;
+  subtitle: string;
+  icon: React.ComponentProps<typeof MaterialCommunityIcons>['name'];
+  onPress: () => void;
+}
+
 export default function PlayerMoreMenu({
   controls,
+  extraActions,
   appearance,
   color,
   onClose,
 }: {
   controls: PlayerControl[];
+  extraActions?: MoreMenuExtraAction[];
   appearance: PlayerControlStyle;
   color: string;
   onClose: () => void;
@@ -116,7 +126,10 @@ export default function PlayerMoreMenu({
                   gap: 12,
                   padding: 12,
                   minHeight: 44,
-                  marginBottom: i < controls.length - 1 ? 8 : 0,
+                  marginBottom:
+                    i < controls.length - 1 || (extraActions && extraActions.length > 0)
+                      ? 8
+                      : 0,
                   borderRadius: 16,
                   backgroundColor: ALTSTREAM_GLASS.surface,
                   borderWidth: 1,
@@ -155,6 +168,66 @@ export default function PlayerMoreMenu({
                     {appearance.labels === 'short'
                       ? control.shortLabel || control.label
                       : control.label}
+                  </Text>
+                </View>
+              </TVFocusable>
+            ))}
+            {extraActions?.map((action, idx) => (
+              <TVFocusable
+                key={action.id}
+                registerScreenFocus={false}
+                accessibilityRole="button"
+                accessibilityLabel={action.title}
+                focusBorderColor={color}
+                borderRadius={16}
+                onPress={() => {
+                  onClose();
+                  action.onPress();
+                }}
+                style={{
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  gap: 12,
+                  padding: 12,
+                  minHeight: 44,
+                  marginBottom: idx < extraActions.length - 1 ? 8 : 0,
+                  borderRadius: 16,
+                  backgroundColor: ALTSTREAM_GLASS.surface,
+                  borderWidth: 1,
+                  borderColor: ALTSTREAM_BORDERS.subtleSlate,
+                }}>
+                <View
+                  style={{
+                    width: 40 * appearance.scale,
+                    height: 40 * appearance.scale,
+                    borderRadius: 12,
+                    backgroundColor: ALTSTREAM_COLORS.accents.skySoft,
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                  }}>
+                  <MaterialCommunityIcons
+                    name={action.icon}
+                    size={22 * appearance.scale}
+                    color={ALTSTREAM_COLORS.accents.skyDeep}
+                  />
+                </View>
+                <View style={{flex: 1}}>
+                  <Text
+                    numberOfLines={1}
+                    style={{
+                      color: ALTSTREAM_COLORS.text.primary,
+                      fontWeight: '600',
+                      fontSize: 14 * appearance.scale,
+                    }}>
+                    {action.title}
+                  </Text>
+                  <Text
+                    numberOfLines={1}
+                    style={{
+                      color: ALTSTREAM_COLORS.text.secondary,
+                      fontSize: 12 * appearance.scale,
+                    }}>
+                    {action.subtitle}
                   </Text>
                 </View>
               </TVFocusable>

@@ -277,12 +277,13 @@ export const MpvPlayerHud = ({
   const [scrubEntryHandle, setScrubEntryHandle] = useState<number | null>(null);
 
   const registerHandle = useCallback((key: string, node: View | null) => {
+    if (!isTV) return;
     const handle = node ? findNodeHandle(node) : null;
     setHandles(prev => (prev[key] === handle ? prev : {...prev, [key]: handle}));
   }, []);
 
   useEffect(() => {
-    if (!visible || isLocked) return;
+    if (!isTV || !visible || isLocked) return;
     const timer = setTimeout(() => {
       const target = preferSettingsFocus
         ? settingsGearRef.current
@@ -1512,12 +1513,6 @@ const HudPressable = React.forwardRef<View, HudPressableProps>(
         onPress={onPress}
         onLongPress={onLongPress}
         onFocus={onFocus}
-        onLayout={onLayout}
-        nextFocusUp={nextFocusUp ?? undefined}
-        nextFocusDown={nextFocusDown ?? undefined}
-        nextFocusLeft={nextFocusLeft ?? undefined}
-        nextFocusRight={nextFocusRight ?? undefined}
-        hasTVPreferredFocus={hasTVPreferredFocus}
         disabled={disabled}
         pressScale={pressScale}
         accessibilityRole="button"

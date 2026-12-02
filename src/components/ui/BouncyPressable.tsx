@@ -59,7 +59,7 @@ export const BouncyPressable = React.forwardRef<View, BouncyPressableProps>(
     const [focused, setFocused] = useState(false);
     const focusedRef = useRef(false);
 
-    const canFocus = !disabled && (focusable ?? true);
+    const canFocus = isTV && !disabled && (focusable ?? true);
 
     const animatedStyle = useAnimatedStyle(() => ({
       transform: [{scale: scale.value}],
@@ -129,22 +129,22 @@ export const BouncyPressable = React.forwardRef<View, BouncyPressableProps>(
           {...props}
           disabled={disabled}
           accessible={accessible ?? true}
-          focusable={canFocus}
-          {...({isTVSelectable: canFocus} as any)}
+          focusable={isTV ? canFocus : focusable}
+          {...(isTV ? ({isTVSelectable: canFocus} as any) : null)}
           onPressIn={handlePressIn}
           onPressOut={handlePressOut}
-          onFocus={handleFocus}
-          onBlur={handleBlur}
+          onFocus={isTV ? handleFocus : onFocus}
+          onBlur={isTV ? handleBlur : onBlur}
           style={state => {
             const base = typeof style === 'function' ? style(state) : style;
-            return [base, focused && {zIndex: 10}];
+            return [base, isTV && focused && {zIndex: 10}];
           }}>
           {state => (
             <>
               {typeof children === 'function'
-                ? children({focused, pressed: state.pressed})
+                ? children({focused: isTV && focused, pressed: state.pressed})
                 : children}
-              {showFocusRing && focused && !disabled && (
+              {isTV && showFocusRing && focused && !disabled && (
                 <View
                   pointerEvents="none"
                   style={[

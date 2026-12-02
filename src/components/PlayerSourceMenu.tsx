@@ -1,9 +1,12 @@
 import React, {memo, useCallback, useMemo} from 'react';
 import {FlatList, ScrollView, Text, View} from 'react-native';
+import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import type {Stream} from '../lib/providers/types';
 import {isTV} from '../lib/tv/constants';
 import PlayerMenuRow from './PlayerMenuRow';
 import {ALTSTREAM_BORDERS, ALTSTREAM_COLORS} from './ui/altstreamTheme';
+import {BouncyPressable} from './ui/BouncyPressable';
+import {haptics} from './ui/haptics';
 
 type Item = {
   key: string;
@@ -161,6 +164,9 @@ type Props = {
   onSelectQuality: (index: number) => void;
   onSelectLocal: () => unknown;
   onTVFocus: () => void;
+  streamUrl?: string;
+  onOpenExternalPlayer?: () => void;
+  onCopyStreamUrl?: () => void;
 };
 
 const PlayerSourceMenu = memo(
@@ -180,6 +186,9 @@ const PlayerSourceMenu = memo(
     onSelectQuality,
     onSelectLocal,
     onTVFocus,
+    streamUrl,
+    onOpenExternalPlayer,
+    onCopyStreamUrl,
   }: Props) => {
     const servers = useMemo(
       () =>
@@ -277,45 +286,137 @@ const PlayerSourceMenu = memo(
       [servers, selectedUrl],
     );
     const preferredServerKey = selectedServerKey || servers[0]?.key || '';
+    const hasExternalHandoff = Boolean(
+      streamUrl && (onOpenExternalPlayer || onCopyStreamUrl),
+    );
 
     return (
-      <View className="flex-row w-full h-full p-1 px-4">
-        <MenuColumn
-          items={servers}
-          selectedKey={selectedServerKey}
-          preferredKey={preferredServerKey}
-          title="Server"
-          message={loading ? 'Loading online servers...' : undefined}
-          footer={local}
-          accentColor={accentColor}
-          preferredRef={preferredRef}
-          onSelect={selectServer}
-          onTVFocus={onTVFocus}
-        />
-        <View
-          style={{
-            width: 1,
-            backgroundColor: ALTSTREAM_BORDERS.subtleSlate,
-            marginHorizontal: 4,
-          }}
-        />
-        <MenuColumn
-          items={qualities}
-          selectedKey={String(selectedQualityIndex)}
-          title="Quality"
-          message={
-            videoTracks.length === 0
-              ? videoLoaded
-                ? 'No quality options reported for this stream'
-                : 'Loading video tracks...'
-              : videoTracks.length === 1
-                ? 'This stream has a single quality'
-                : undefined
-          }
-          accentColor={accentColor}
-          onSelect={selectQuality}
-          onTVFocus={onTVFocus}
-        />
+      <View className="w-full h-full">
+        <View className="flex-row flex-1 w-full p-1 px-4">
+          <MenuColumn
+            items={servers}
+            selectedKey={selectedServerKey}
+            preferredKey={preferredServerKey}
+            title="Server"
+            message={loading ? 'Loading online servers...' : undefined}
+            footer={local}
+            accentColor={accentColor}
+            preferredRef={preferredRef}
+            onSelect={selectServer}
+            onTVFocus={onTVFocus}
+          />
+          <View
+            style={{
+              width: 1,
+              backgroundColor: ALTSTREAM_BORDERS.subtleSlate,
+              marginHorizontal: 4,
+            }}
+          />
+          <MenuColumn
+            items={qualities}
+            selectedKey={String(selectedQualityIndex)}
+            title="Quality"
+            message={
+              videoTracks.length === 0
+                ? videoLoaded
+                  ? 'No quality options reported for this stream'
+                  : 'Loading video tracks...'
+                : videoTracks.length === 1
+                  ? 'This stream has a single quality'
+                  : undefined
+            }
+            accentColor={accentColor}
+            onSelect={selectQuality}
+            onTVFocus={onTVFocus}
+          />
+        </View>
+        {hasExternalHandoff && (
+          <View
+            style={{
+              flexDirection: 'row',
+              flexWrap: 'wrap',
+              alignItems: 'center',
+              gap: 8,
+              paddingHorizontal: 14,
+              paddingTop: 8,
+              paddingBottom: 6,
+              borderTopWidth: 1,
+              borderTopColor: ALTSTREAM_BORDERS.subtleSlate,
+            }}>
+            {onOpenExternalPlayer && (
+              <BouncyPressable
+                accessibilityRole="button"
+                accessibilityLabel="Open in External Player (VLC / mpvKt / MX)"
+                onPress={() => {
+                  haptics.softSelect();
+                  onOpenExternalPlayer();
+                }}
+                containerStyle={{flex: 1, minWidth: 180}}
+                style={{
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  gap: 6,
+                  paddingHorizontal: 12,
+                  paddingVertical: 8,
+                  borderRadius: 999,
+                  backgroundColor: ALTSTREAM_COLORS.accents.skySoft,
+                  borderWidth: 1,
+                  borderColor: ALTSTREAM_BORDERS.sky,
+                }}>
+                <MaterialCommunityIcons
+                  name="open-in-new"
+                  size={15}
+                  color={ALTSTREAM_COLORS.accents.skyDeep}
+                />
+                <Text
+                  numberOfLines={1}
+                  style={{
+                    color: ALTSTREAM_COLORS.accents.skyDeep,
+                    fontSize: 12,
+                    fontWeight: '800',
+                  }}>
+                  Open in External Player (VLC / mpvKt / MX)
+                </Text>
+              </BouncyPressable>
+            )}
+            {onCopyStreamUrl && (
+              <BouncyPressable
+                accessibilityRole="button"
+                accessibilityLabel="Copy Stream URL"
+                onPress={() => {
+                  haptics.bouncySuccess();
+                  onCopyStreamUrl();
+                }}
+                style={{
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  gap: 5,
+                  paddingHorizontal: 12,
+                  paddingVertical: 8,
+                  borderRadius: 999,
+                  backgroundColor: ALTSTREAM_COLORS.accents.emeraldSoft,
+                  borderWidth: 1,
+                  borderColor: ALTSTREAM_BORDERS.emerald,
+                }}>
+                <MaterialCommunityIcons
+                  name="content-copy"
+                  size={14}
+                  color={ALTSTREAM_COLORS.accents.emeraldDeep}
+                />
+                <Text
+                  numberOfLines={1}
+                  style={{
+                    color: ALTSTREAM_COLORS.accents.emeraldDeep,
+                    fontSize: 12,
+                    fontWeight: '800',
+                  }}>
+                  Copy Stream URL
+                </Text>
+              </BouncyPressable>
+            )}
+          </View>
+        )}
       </View>
     );
   },

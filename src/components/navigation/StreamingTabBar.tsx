@@ -2,7 +2,6 @@ import type {BottomTabBarProps} from '@react-navigation/bottom-tabs';
 import React, {useState} from 'react';
 import {
   StyleSheet,
-  useWindowDimensions,
   View,
   findNodeHandle,
 } from 'react-native';
@@ -239,8 +238,7 @@ const StreamingTabBar = ({
 }: BottomTabBarProps & {blurTarget?: View}) => {
   const colors = useM3Colors();
   const insets = useSafeAreaInsets();
-  const {width: windowWidth, height: windowHeight} = useWindowDimensions();
-  const isNavigationRail = isTV || Math.min(windowWidth, windowHeight) >= 600;
+  const isNavigationRail = isTV;
   const glassEnabled = useNavigationPreferencesStore(
     state => state.glassTabBar,
   );

@@ -44,6 +44,12 @@ import type {Post} from '../../lib/providers/types';
 import {runProviderSearches} from '../../lib/search/runProviderSearches';
 import {providerManager} from '../../lib/services/ProviderManager';
 import type {ProviderExtension} from '../../lib/storage/extensionStorage';
+import {settingsStorage} from '../../lib/storage';
+import {isExcludedQuality} from '../../lib/streamQuality';
+import {
+  copyStreamUrlToClipboard,
+  openStreamInExternalPlayer,
+} from '../../lib/player/externalHandoff';
 import useDiscoveryStore from '../../lib/zustand/discoveryStore';
 
 export interface AvailableSourcesSheetProps {
@@ -165,6 +171,8 @@ export const AvailableSourcesSheet: React.FC<AvailableSourcesSheetProps> = ({
   const [statuses, setStatuses] = useState<ProviderStatusEntry[]>([]);
   const [isSearching, setIsSearching] = useState(false);
   const [resolvingMatchKey, setResolvingMatchKey] = useState<string | null>(null);
+  const [actionLoadingKey, setActionLoadingKey] = useState<string | null>(null);
+  const [copiedRowKey, setCopiedRowKey] = useState<string | null>(null);
   const [expandedDubsByKey, setExpandedDubsByKey] = useState<
     Record<string, DubBucketOption[]>
   >({});
@@ -408,11 +416,145 @@ export const AvailableSourcesSheet: React.FC<AvailableSourcesSheetProps> = ({
     [episodeNumber, item, onPlayStream, seasonNumber],
   );
 
+  const handleSourceHandoff = useCallback(
+    async (
+      match: MatchedProviderPost,
+      action: 'external' | 'copy',
+      dubOption?: DubBucketOption,
+    ) => {
+      const rowKey = `${match.providerKey}:${match.post.link}`;
+      const loadingKey = `${rowKey}:${action}`;
+      haptics.lightTap();
+      resolveAbortRef.current?.abort();
+      const controller = new AbortController();
+      resolveAbortRef.current = controller;
+
+      setActionLoadingKey(loadingKey);
+      setRowErrorByKey(prev => {
+        if (!(rowKey in prev)) return prev;
+        const next = {...prev};
+        delete next[rowKey];
+        return next;
+      });
+
+      try {
+        const memory = getShowMemory(item.id);
+        const preferredDubLabel = dubOption
+          ? dubOption.label
+          : memory?.providerValue === match.providerValue
+            ? memory.dubLabel
+            : undefined;
+
+        const result = await resolveMatchedPostHeadless({
+          discoveryItem: item,
+          matchedPost: match,
+          seasonNumber,
+          episodeNumber,
+          preferredDubLabel,
+          explicitBucketIndex: dubOption?.bucketIndex,
+          signal: controller.signal,
+        });
+
+        if (controller.signal.aborted) return;
+
+        if (result.status === 'needs_dub_choice') {
+          setExpandedDubsByKey(prev => ({
+            ...prev,
+            [rowKey]: result.dubBuckets,
+          }));
+          setRowErrorByKey(prev => ({
+            ...prev,
+            [rowKey]: 'Select an audio track above first, then tap again.',
+          }));
+          return;
+        }
+
+        if (result.status !== 'ready') {
+          setRowErrorByKey(prev => ({
+            ...prev,
+            [rowKey]: result.error,
+          }));
+          return;
+        }
+
+        const ep =
+          result.streamParams.episodeList[result.streamParams.linkIndex];
+        if (!ep?.link) {
+          setRowErrorByKey(prev => ({
+            ...prev,
+            [rowKey]: 'No stream link available on this source.',
+          }));
+          return;
+        }
+
+        const streams = await providerManager.getStream({
+          link: ep.link,
+          type: result.streamParams.type,
+          providerValue:
+            result.streamParams.providerValue || match.providerValue,
+          signal: controller.signal,
+        });
+        if (controller.signal.aborted) return;
+
+        const excluded = settingsStorage.getExcludedQualities() || [];
+        const allowed = streams.filter(
+          s => s?.link && !isExcludedQuality(s.quality, excluded),
+        );
+        const pool = allowed.length > 0 ? allowed : streams.filter(s => s?.link);
+        const directStream =
+          pool.find(s => /^https?:\/\//i.test(s.link)) || pool[0];
+
+        if (!directStream?.link) {
+          setRowErrorByKey(prev => ({
+            ...prev,
+            [rowKey]: 'No direct stream URL returned by this provider.',
+          }));
+          return;
+        }
+
+        if (action === 'copy') {
+          copyStreamUrlToClipboard(directStream.link);
+          haptics.bouncySuccess();
+          setCopiedRowKey(rowKey);
+          setTimeout(() => {
+            setCopiedRowKey(prev => (prev === rowKey ? null : prev));
+          }, 2200);
+          return;
+        }
+
+        const title = subtitleHint
+          ? `${item.title} · ${subtitleHint}`
+          : item.title;
+        await openStreamInExternalPlayer({
+          url: directStream.link,
+          headers: directStream.headers,
+          title,
+        });
+        onClose();
+      } catch (err: any) {
+        if (!controller.signal.aborted) {
+          setRowErrorByKey(prev => ({
+            ...prev,
+            [rowKey]:
+              err?.message || 'Unable to resolve stream URL from this source.',
+          }));
+        }
+      } finally {
+        if (!controller.signal.aborted) {
+          setActionLoadingKey(prev => (prev === loadingKey ? null : prev));
+        }
+      }
+    },
+    [episodeNumber, item, onClose, seasonNumber, subtitleHint],
+  );
+
   useEffect(() => {
     if (visible) {
       setManualOpen(false);
       setManualQuery(item.title);
       setResolvingMatchKey(null);
+      setActionLoadingKey(null);
+      setCopiedRowKey(null);
       setRowErrorByKey({});
       if (initialDubPrompt) {
         const promptKey = `${initialDubPrompt.matchedPost.providerKey}:${initialDubPrompt.matchedPost.post.link}`;
@@ -432,6 +574,7 @@ export const AvailableSourcesSheet: React.FC<AvailableSourcesSheetProps> = ({
         resolveAbortRef.current = null;
       }
       setResolvingMatchKey(null);
+      setActionLoadingKey(null);
     }
     return () => {
       if (abortRef.current) {
@@ -1426,6 +1569,101 @@ export const AvailableSourcesSheet: React.FC<AvailableSourcesSheetProps> = ({
                 </View>
               ) : null;
 
+              const handoffActionsSection = (
+                <View
+                  style={{
+                    flexDirection: 'row',
+                    flexWrap: 'wrap',
+                    alignItems: 'center',
+                    gap: 6,
+                    paddingTop: 4,
+                  }}>
+                  <BouncyPressable
+                    onPress={event => {
+                      event?.stopPropagation?.();
+                      void handleSourceHandoff(match, 'external');
+                    }}
+                    disabled={actionLoadingKey !== null || isResolvingRow}
+                    hapticPreset="softSelect"
+                    accessibilityRole="button"
+                    accessibilityLabel={`Open ${match.post.title} in External Player (VLC / mpvKt / MX)`}
+                    style={{
+                      flexDirection: 'row',
+                      alignItems: 'center',
+                      gap: 5,
+                      paddingHorizontal: 10,
+                      paddingVertical: 5,
+                      borderRadius: 999,
+                      backgroundColor: ALTSTREAM_COLORS.accents.skySoft,
+                      borderWidth: 1,
+                      borderColor: ALTSTREAM_BORDERS.sky,
+                    }}>
+                    {actionLoadingKey === `${rowKey}:external` ? (
+                      <ActivityIndicator
+                        size="small"
+                        color={ALTSTREAM_COLORS.accents.skyDeep}
+                      />
+                    ) : (
+                      <MaterialCommunityIcons
+                        name="open-in-new"
+                        size={13}
+                        color={ALTSTREAM_COLORS.accents.skyDeep}
+                      />
+                    )}
+                    <AppText
+                      role="labelSmall"
+                      style={{
+                        color: ALTSTREAM_COLORS.accents.skyDeep,
+                        fontWeight: '800',
+                      }}>
+                      Open in External Player (VLC / mpvKt / MX)
+                    </AppText>
+                  </BouncyPressable>
+
+                  <BouncyPressable
+                    onPress={event => {
+                      event?.stopPropagation?.();
+                      void handleSourceHandoff(match, 'copy');
+                    }}
+                    disabled={actionLoadingKey !== null || isResolvingRow}
+                    hapticPreset="softSelect"
+                    accessibilityRole="button"
+                    accessibilityLabel={`Copy Stream URL for ${match.post.title}`}
+                    style={{
+                      flexDirection: 'row',
+                      alignItems: 'center',
+                      gap: 4,
+                      paddingHorizontal: 10,
+                      paddingVertical: 5,
+                      borderRadius: 999,
+                      backgroundColor: ALTSTREAM_COLORS.accents.emeraldSoft,
+                      borderWidth: 1,
+                      borderColor: ALTSTREAM_BORDERS.emerald,
+                    }}>
+                    {actionLoadingKey === `${rowKey}:copy` ? (
+                      <ActivityIndicator
+                        size="small"
+                        color={ALTSTREAM_COLORS.accents.emeraldDeep}
+                      />
+                    ) : (
+                      <MaterialCommunityIcons
+                        name={copiedRowKey === rowKey ? 'check' : 'content-copy'}
+                        size={13}
+                        color={ALTSTREAM_COLORS.accents.emeraldDeep}
+                      />
+                    )}
+                    <AppText
+                      role="labelSmall"
+                      style={{
+                        color: ALTSTREAM_COLORS.accents.emeraldDeep,
+                        fontWeight: '800',
+                      }}>
+                      {copiedRowKey === rowKey ? 'Copied!' : 'Copy Stream URL'}
+                    </AppText>
+                  </BouncyPressable>
+                </View>
+              );
+
               if (isTV) {
                 return (
                   <View
@@ -1502,6 +1740,7 @@ export const AvailableSourcesSheet: React.FC<AvailableSourcesSheetProps> = ({
                       </TVFocusable>
                     </View>
                     {dubSection}
+                    {handoffActionsSection}
                     {errorSection}
                   </View>
                 );
@@ -1562,6 +1801,7 @@ export const AvailableSourcesSheet: React.FC<AvailableSourcesSheetProps> = ({
                     </BouncyPressable>
                   </View>
                   {dubSection}
+                  {handoffActionsSection}
                   {errorSection}
                 </BouncyPressable>
               );

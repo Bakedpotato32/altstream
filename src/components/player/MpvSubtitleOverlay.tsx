@@ -11,6 +11,7 @@ import {
   type SubtitleCue,
 } from '../../lib/subtitles/parser';
 import {
+  clampSubtitleOutlineWidth,
   hexWithOpacity,
   resolveRnSubtitleFontFamily,
   type SubtitlePreferences,
@@ -24,23 +25,22 @@ export interface SubtitleSyncState {
   rate: number;
 }
 
-const CARDINAL_OFFSETS: ReadonlyArray<readonly [number, number]> = [
+const EIGHT_DIRECTION_OFFSETS: ReadonlyArray<readonly [number, number]> = [
+  [-1, -1],
+  [0, -1],
+  [1, -1],
   [-1, 0],
   [1, 0],
-  [0, -1],
+  [-1, 1],
   [0, 1],
+  [1, 1],
 ];
 
-const EIGHT_WAY_OFFSETS: ReadonlyArray<readonly [number, number]> = [
-  [-1, 0],
-  [1, 0],
-  [0, -1],
-  [0, 1],
-  [-0.75, -0.75],
-  [0.75, -0.75],
-  [-0.75, 0.75],
-  [0.75, 0.75],
-];
+const NO_TEXT_SHADOW: TextStyle = {
+  textShadowColor: 'transparent',
+  textShadowOffset: {width: 0, height: 0},
+  textShadowRadius: 0,
+};
 
 interface StyledSubtitleCueProps {
   text: string;
@@ -78,54 +78,44 @@ export const StyledSubtitleCue = ({
     fontFamily: resolvedFontFamily,
     fontWeight: prefs.bold || boldCue ? '800' : '500',
     fontStyle: prefs.italic || italicCue ? 'italic' : 'normal',
+    letterSpacing: 0.15,
     textAlign: prefs.alignment,
+    includeFontPadding: false,
   };
 
-  let foregroundShadowStyle: TextStyle = {};
-  if (prefs.edgeType === 'dropShadow') {
-    const offset = Math.max(1, prefs.outlineWidth * 0.85 * fontScale);
+  const clampedOutline = clampSubtitleOutlineWidth(prefs.outlineWidth);
+  const hasOutline =
+    clampedOutline > 0 &&
+    (prefs.edgeType === 'outline' || prefs.edgeType === 'heavyOutline');
+  const outlineWeight = hasOutline
+    ? Math.max(
+        0.25,
+        Math.min(2.5, Number((clampedOutline * fontScale).toFixed(2))),
+      )
+    : 0;
+  const hasDropShadow =
+    !hasOutline && (prefs.dropShadow || prefs.edgeType === 'dropShadow');
+
+  let foregroundShadowStyle: TextStyle = NO_TEXT_SHADOW;
+  if (hasDropShadow) {
     foregroundShadowStyle = {
       textShadowColor: edgeHex,
-      textShadowOffset: {width: offset, height: offset * 1.15},
-      textShadowRadius: Math.max(0.5, prefs.shadowBlur),
+      textShadowOffset: {width: 1, height: 2},
+      textShadowRadius: 2,
     };
-  } else if (prefs.edgeType === 'raised') {
-    const offset = Math.max(0.8, prefs.outlineWidth * 0.65 * fontScale);
-    foregroundShadowStyle = {
-      textShadowColor: edgeHex,
-      textShadowOffset: {width: offset * 0.6, height: offset},
-      textShadowRadius: Math.max(0.5, prefs.shadowBlur * 0.45),
-    };
-  } else if (prefs.edgeType === 'depressed') {
-    const offset = Math.max(0.8, prefs.outlineWidth * 0.65 * fontScale);
-    foregroundShadowStyle = {
-      textShadowColor: edgeHex,
-      textShadowOffset: {width: -offset * 0.6, height: -offset},
-      textShadowRadius: Math.max(0.5, prefs.shadowBlur * 0.45),
-    };
-  } else if (
-    (prefs.edgeType === 'outline' || prefs.edgeType === 'heavyOutline') &&
-    prefs.shadowBlur > 0
-  ) {
+  } else if (!hasOutline && prefs.edgeType === 'raised') {
     foregroundShadowStyle = {
       textShadowColor: edgeHex,
       textShadowOffset: {width: 0, height: 1},
-      textShadowRadius: prefs.shadowBlur,
+      textShadowRadius: 0,
+    };
+  } else if (!hasOutline && prefs.edgeType === 'depressed') {
+    foregroundShadowStyle = {
+      textShadowColor: edgeHex,
+      textShadowOffset: {width: 0, height: -1},
+      textShadowRadius: 0,
     };
   }
-
-  const outlineOffsets =
-    prefs.outlineWidth <= 0 ||
-    (prefs.edgeType !== 'outline' && prefs.edgeType !== 'heavyOutline')
-      ? null
-      : prefs.edgeType === 'heavyOutline'
-        ? EIGHT_WAY_OFFSETS
-        : CARDINAL_OFFSETS;
-
-  const strokeDist =
-    prefs.edgeType === 'heavyOutline'
-      ? Math.max(1, prefs.outlineWidth * 1.4 * fontScale)
-      : Math.max(0.5, prefs.outlineWidth * fontScale);
 
   const alignSelf: 'flex-start' | 'center' | 'flex-end' =
     prefs.alignment === 'left'
@@ -145,25 +135,32 @@ export const StyledSubtitleCue = ({
         paddingVertical: prefs.backgroundOpacity > 0 && prefs.backgroundColor !== 'transparent' ? 5 : 2,
       }}>
       <View style={{position: 'relative'}}>
-        {outlineOffsets?.map(([dx, dy], idx) => (
-          <Text
-            key={idx}
-            pointerEvents="none"
-            style={[
-              StyleSheet.absoluteFill,
-              baseTextStyle,
-              {
-                color: edgeHex,
-                transform: [
-                  {translateX: dx * strokeDist},
-                  {translateY: dy * strokeDist},
-                ],
-              },
-            ]}>
-            {text}
-          </Text>
-        ))}
-        <Text style={[baseTextStyle, {color: fgColor}, foregroundShadowStyle]}>
+        {hasOutline &&
+          EIGHT_DIRECTION_OFFSETS.map(([dx, dy], idx) => (
+            <Text
+              key={idx}
+              allowFontScaling={false}
+              accessible={false}
+              importantForAccessibility="no"
+              pointerEvents="none"
+              style={[
+                StyleSheet.absoluteFill,
+                baseTextStyle,
+                NO_TEXT_SHADOW,
+                {
+                  color: edgeHex,
+                  transform: [
+                    {translateX: dx * outlineWeight},
+                    {translateY: dy * outlineWeight},
+                  ],
+                },
+              ]}>
+              {text}
+            </Text>
+          ))}
+        <Text
+          allowFontScaling={false}
+          style={[baseTextStyle, foregroundShadowStyle, {color: fgColor}]}>
           {text}
         </Text>
       </View>
