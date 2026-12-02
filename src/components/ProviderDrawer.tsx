@@ -15,7 +15,16 @@ import {useBrowsingProvider, useVisibleInstalledProviders} from '../lib/hooks/us
 import ReorderableProviderList from './ReorderableProviderList';
 import {ALTSTREAM_BORDERS, ALTSTREAM_COLORS, ALTSTREAM_GLASS} from './ui/altstreamTheme';
 import {haptics} from './ui/haptics';
-import BouncyPressable from './ui/BouncyPressable';
+import {FluidPressable, PrismGlassCard, PrismPill} from './ui';
+import {
+  getCachedProviderHealth,
+  getProviderHealthKey,
+  isSkipOfflineProvidersEnabled,
+  pingAllProvidersHealth,
+  setSkipOfflineProvidersEnabled,
+  type ProviderHealthEntry,
+} from '../lib/providers/providerHealth';
+import {Switch} from 'react-native';
 import {useFloatingTabBarInset} from './navigation/FloatingTabBarInsetContext';
 
 interface ProviderDrawerProps {
@@ -47,6 +56,40 @@ const ProviderDrawer = ({
   const firstProviderRef = React.useRef<View>(null);
   const [closeNode, setCloseNode] = React.useState<number | null>(null);
   const [firstProviderNode, setFirstProviderNode] = React.useState<number | null>(null);
+  const [healthMap, setHealthMap] = React.useState<Record<string, ProviderHealthEntry>>(() => {
+    const initial: Record<string, ProviderHealthEntry> = {};
+    installedProviders.forEach(p => {
+      const cached = getCachedProviderHealth(p);
+      if (cached) {
+        initial[getProviderHealthKey(p)] = cached;
+      }
+    });
+    return initial;
+  });
+  const [pinging, setPinging] = React.useState(false);
+  const [skipOffline, setSkipOffline] = React.useState(() =>
+    isSkipOfflineProvidersEnabled(),
+  );
+
+  const runHealthCheck = React.useCallback(
+    (force = false) => {
+      if (installedProviders.length === 0) return;
+      setPinging(true);
+      pingAllProvidersHealth(
+        installedProviders,
+        updated => setHealthMap(prev => ({...prev, ...updated})),
+        force,
+      )
+        .catch(() => {})
+        .finally(() => setPinging(false));
+    },
+    [installedProviders],
+  );
+
+  useEffect(() => {
+    if (!isOpen) return;
+    runHealthCheck(false);
+  }, [isOpen, runHealthCheck]);
 
   const handleClose = React.useCallback(() => {
     if (Date.now() - mountTimeRef.current < 350) return;
@@ -92,46 +135,96 @@ const ProviderDrawer = ({
         style={{
           borderBottomColor: ALTSTREAM_BORDERS.subtleSlate,
           borderBottomWidth: 1,
-          flexDirection: 'row',
-          justifyContent: 'space-between',
-          alignItems: 'center',
-          paddingBottom: 16,
-          paddingHorizontal: 16,
+          paddingBottom: 12,
+          paddingHorizontal: 14,
           paddingTop: isTV ? 28 : insets.top + 12,
+          gap: 10,
         }}>
-        <View>
-          <Text style={{color: ALTSTREAM_COLORS.text.primary}} className="text-2xl font-bold">
-            Select Provider
-          </Text>
-          <Text style={{color: ALTSTREAM_COLORS.text.secondary}} className="mt-1 text-sm">
-            Content source
-          </Text>
+        <View
+          style={{
+            flexDirection: 'row',
+            justifyContent: 'space-between',
+            alignItems: 'center',
+          }}>
+          <View>
+            <Text style={{color: ALTSTREAM_COLORS.text.primary}} className="text-xl font-extrabold">
+              Sources
+            </Text>
+            <Text style={{color: ALTSTREAM_COLORS.text.secondary}} className="text-xs font-medium">
+              Live provider health & order
+            </Text>
+          </View>
+          {isTV ? (
+            <TVFocusable
+              ref={closeRef}
+              onLayout={() => setCloseNode(findNodeHandle(closeRef.current))}
+              nextFocusDown={firstProviderNode}
+              accessibilityRole="button"
+              accessibilityLabel="Close drawer"
+              hasTVPreferredFocus={false}
+              onPress={handleClose}
+              borderRadius={20}
+              focusScale={1.1}
+              focusBorderColor={focusBorderColor}
+              style={{
+                alignItems: 'center',
+                backgroundColor: ALTSTREAM_GLASS.surfaceElevated,
+                borderColor: ALTSTREAM_BORDERS.subtleSlate,
+                borderWidth: 1,
+                borderRadius: 20,
+                height: 40,
+                justifyContent: 'center',
+                width: 40,
+              }}>
+              <MaterialIcons name="close" size={24} color={ALTSTREAM_COLORS.text.primary} />
+            </TVFocusable>
+          ) : (
+            <PrismPill
+              label={pinging ? 'Pinging' : 'Ping'}
+              icon="radar"
+              accent="sky"
+              onPress={() => {
+                haptics.lightTap();
+                runHealthCheck(true);
+              }}
+            />
+          )}
         </View>
-        {isTV ? (
-          <TVFocusable
-            ref={closeRef}
-            onLayout={() => setCloseNode(findNodeHandle(closeRef.current))}
-            nextFocusDown={firstProviderNode}
-            accessibilityRole="button"
-            accessibilityLabel="Close drawer"
-            hasTVPreferredFocus={false}
-            onPress={handleClose}
-            borderRadius={20}
-            focusScale={1.1}
-            focusBorderColor={focusBorderColor}
-            style={{
-              alignItems: 'center',
-              backgroundColor: ALTSTREAM_GLASS.surfaceElevated,
-              borderColor: ALTSTREAM_BORDERS.subtleSlate,
-              borderWidth: 1,
-              borderRadius: 20,
-              height: 40,
-              justifyContent: 'center',
-              width: 40,
-            }}>
-            <MaterialIcons name="close" size={24} color={ALTSTREAM_COLORS.text.primary} />
-          </TVFocusable>
-        ) : null}
+
+        {!isTV && (
+          <PrismGlassCard accent={skipOffline ? 'emerald' : 'neutral'} radius={16}>
+            <View
+              style={{
+                flexDirection: 'row',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                paddingHorizontal: 10,
+                paddingVertical: 7,
+                gap: 8,
+              }}>
+              <Text
+                numberOfLines={1}
+                style={{
+                  color: ALTSTREAM_COLORS.text.primary,
+                  fontSize: 11.5,
+                  fontWeight: '700',
+                  flex: 1,
+                }}>
+                Skip offline in 1-Tap Search
+              </Text>
+              <Switch
+                value={skipOffline}
+                onValueChange={val => {
+                  haptics.softSelect();
+                  setSkipOffline(val);
+                  setSkipOfflineProvidersEnabled(val);
+                }}
+                trackColor={{false: 'rgba(15, 23, 42, 0.14)', true: '#10B981'}}
+                thumbColor="#FFFFFF"
+              />
+            </View>
+          </PrismGlassCard>
+        )}
       </View>
 
       <TVFocusGuide
@@ -217,6 +310,7 @@ const ProviderDrawer = ({
               providers={installedProviders}
               selectedValue={provider.value}
               primary={primary}
+              healthMap={healthMap}
               onSelect={handleSelectProvider}
             />
           )}

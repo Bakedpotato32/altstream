@@ -18,9 +18,10 @@ import {
   ALTSTREAM_GLASS,
   ALTSTREAM_GRADIENTS,
   ALTSTREAM_SHADOWS,
-  AmbientCanvas,
-  BouncyPressable,
+  AmbientMeshBackground,
+  FluidPressable,
   GlassSurface,
+  PrismGlassCard,
 } from '../../components/ui';
 import AppText from '../../components/ui/Text';
 import {
@@ -111,16 +112,17 @@ const SettingsPressable = ({
     );
   }
   return (
-    <BouncyPressable
+    <FluidPressable
       onPress={onPress}
       disabled={disabled}
       hapticPreset="softSelect"
+      sheenBorderRadius={borderRadius}
       accessibilityRole={accessibilityRole}
       accessibilityState={accessibilityState}
       accessibilityLabel={accessibilityLabel}
       style={style}>
       {children}
-    </BouncyPressable>
+    </FluidPressable>
   );
 };
 
@@ -268,7 +270,7 @@ const DiscoverySettings = () => {
 
   return (
     <View style={{flex: 1, backgroundColor: ALTSTREAM_COLORS.canvas.alabaster}}>
-      <AmbientCanvas />
+      <AmbientMeshBackground variant="sky" />
       <ScrollView
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
@@ -308,9 +310,10 @@ const DiscoverySettings = () => {
                 />
               </TVFocusable>
             ) : (
-              <BouncyPressable
+              <FluidPressable
                 accessibilityRole="button"
                 accessibilityLabel="Back"
+                sheenBorderRadius={20}
                 onPress={() => navigation.goBack()}
                 hapticPreset="lightTap"
                 style={{
@@ -329,7 +332,7 @@ const DiscoverySettings = () => {
                   size={21}
                   color={ALTSTREAM_COLORS.text.primary}
                 />
-              </BouncyPressable>
+              </FluidPressable>
             )}
             <View>
               <AppText
@@ -353,11 +356,11 @@ const DiscoverySettings = () => {
             style={{color: ALTSTREAM_COLORS.text.secondary, fontWeight: '700'}}>
             Discovery Source
           </AppText>
-          <GlassSurface
-            tone="elevated"
+          <PrismGlassCard
+            accent="sky"
             radius={24}
-            shadowTone="soft"
-            contentStyle={{padding: 10, gap: 8}}>
+            elevation="soft">
+            <View style={{padding: 10, gap: 8}}>
             {MODE_OPTIONS.map(option => {
               const selected = mode === option.key;
               return (
@@ -432,7 +435,8 @@ const DiscoverySettings = () => {
                 </SettingsPressable>
               );
             })}
-          </GlassSurface>
+            </View>
+          </PrismGlassCard>
         </View>
 
         {/* Credentials & Manifest Input */}

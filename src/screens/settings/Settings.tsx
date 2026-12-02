@@ -18,9 +18,13 @@ import {
   ALTSTREAM_GLASS,
   ALTSTREAM_GRADIENTS,
 } from '../../components/ui/altstreamTheme';
-import {AmbientCanvas} from '../../components/ui';
-import BouncyPressable from '../../components/ui/BouncyPressable';
-import {GlassSurface} from '../../components/ui/GlassSurface';
+import {
+  AmbientMeshBackground,
+  FluidPressable,
+  PrismGlassCard,
+} from '../../components/ui';
+import {OneTapBackupCard} from './components/OneTapBackupCard';
+import {CreatorKaranCard} from './components/CreatorKaranCard';
 
 interface ProviderItemProps {
   item: ProviderExtension;
@@ -145,8 +149,9 @@ const MobileProviderItem = ({
       marginRight: 12,
       width: 132,
     }}>
-    <BouncyPressable
+    <FluidPressable
       onPress={() => onSelect(item)}
+      sheenBorderRadius={20}
       containerStyle={{flex: 1}}
       style={{
         flex: 1,
@@ -160,7 +165,7 @@ const MobileProviderItem = ({
         isSelected={isSelected}
         colors={colors}
       />
-    </BouncyPressable>
+    </FluidPressable>
   </View>
 );
 
@@ -339,7 +344,7 @@ const Settings = ({navigation}: Props) => {
   return (
     <ScreenSafeArea style={{flex: 1, backgroundColor: ALTSTREAM_COLORS.canvas.alabaster}}>
       <StatusBar style="dark" />
-      <AmbientCanvas />
+      <AmbientMeshBackground variant="sky" />
       <TVFocusGuide
         autoFocus={true}
         trapFocusRight={true}
@@ -367,47 +372,49 @@ const Settings = ({navigation}: Props) => {
               Settings
             </AppText>
 
-            <GlassSurface
-              tone="elevated"
-              shadowTone="sky"
+            <PrismGlassCard
+              accent="sky"
+              elevation="sky"
               radius={24}
-              style={{marginBottom: 20}}
-              contentStyle={{
-                alignItems: 'center',
-                flexDirection: 'row',
-                minHeight: 52,
-                paddingHorizontal: 14,
-              }}>
-              <MaterialIcons name="search" size={22} color={ALTSTREAM_COLORS.accents.sky} />
-              <TextInput
-                ref={searchInputRef}
-                accessibilityLabel="Search settings"
-                onFocus={() => setSearchFocused(true)}
-                onBlur={() => {
-                  if (!isTV) setSearchFocused(false);
-                }}
-                onSubmitEditing={saveSearch}
-                autoCorrect={false}
-                onChangeText={setSearchQuery}
-                placeholder="Search settings"
-                placeholderTextColor={colors.onSurfaceVariant}
-                returnKeyType="search"
-                style={{color: colors.onSurface, flex: 1, fontSize: 16, paddingHorizontal: 10}}
-                value={searchQuery}
-              />
-              {searchQuery.length > 0 && (
-                <TVFocusable
-                  accessibilityLabel="Clear settings search"
-                  accessibilityRole="button"
-                  onPress={() => {
-                    setSearchQuery('');
-                    searchInputRef.current?.focus();
+              style={{marginBottom: 20}}>
+              <View
+                style={{
+                  alignItems: 'center',
+                  flexDirection: 'row',
+                  minHeight: 52,
+                  paddingHorizontal: 14,
+                }}>
+                <MaterialIcons name="search" size={22} color={ALTSTREAM_COLORS.accents.sky} />
+                <TextInput
+                  ref={searchInputRef}
+                  accessibilityLabel="Search settings"
+                  onFocus={() => setSearchFocused(true)}
+                  onBlur={() => {
+                    if (!isTV) setSearchFocused(false);
                   }}
-                  style={{alignItems: 'center', justifyContent: 'center', minHeight: 44, minWidth: 44}}>
-                  <MaterialIcons name="close" size={22} color={colors.onSurfaceVariant} />
-                </TVFocusable>
-              )}
-            </GlassSurface>
+                  onSubmitEditing={saveSearch}
+                  autoCorrect={false}
+                  onChangeText={setSearchQuery}
+                  placeholder="Search settings"
+                  placeholderTextColor={colors.onSurfaceVariant}
+                  returnKeyType="search"
+                  style={{color: colors.onSurface, flex: 1, fontSize: 16, paddingHorizontal: 10}}
+                  value={searchQuery}
+                />
+                {searchQuery.length > 0 && (
+                  <TVFocusable
+                    accessibilityLabel="Clear settings search"
+                    accessibilityRole="button"
+                    onPress={() => {
+                      setSearchQuery('');
+                      searchInputRef.current?.focus();
+                    }}
+                    style={{alignItems: 'center', justifyContent: 'center', minHeight: 44, minWidth: 44}}>
+                    <MaterialIcons name="close" size={22} color={colors.onSurfaceVariant} />
+                  </TVFocusable>
+                )}
+              </View>
+            </PrismGlassCard>
             {searching ? (
               results.length > 0 ? (
                 <SettingsSection title="Search results">
@@ -478,35 +485,36 @@ const Settings = ({navigation}: Props) => {
                     style={{color: colors.onSurfaceVariant}}>
                     Content Provider
                   </AppText>
-                  <GlassSurface
-                    tone="elevated"
-                    shadowTone="soft"
+                  <PrismGlassCard
+                    accent="sky"
+                    elevation="soft"
                     radius={24}
-                    style={{height: 116}}
-                    contentStyle={{height: 116, justifyContent: 'center'}}>
-                    <ScrollView
-                      horizontal
-                      nestedScrollEnabled
-                      focusable={false}
-                      accessible={false}
-                      showsHorizontalScrollIndicator={false}
-                      style={{flexGrow: 0}}
-                      contentContainerStyle={{
-                        alignItems: 'center',
-                        paddingHorizontal: 10,
-                      }}>
-                      <View style={{flexDirection: 'row', alignItems: 'center'}}>
-                        {providersList}
-                      </View>
-                      {installedProviders.length === 0 && (
-                        <AppText
-                          role="bodyMedium"
-                          style={{color: colors.onSurfaceVariant}}>
-                          No providers installed
-                        </AppText>
-                      )}
-                    </ScrollView>
-                  </GlassSurface>
+                    style={{height: 116}}>
+                    <View style={{height: 116, justifyContent: 'center'}}>
+                      <ScrollView
+                        horizontal
+                        nestedScrollEnabled
+                        focusable={false}
+                        accessible={false}
+                        showsHorizontalScrollIndicator={false}
+                        style={{flexGrow: 0}}
+                        contentContainerStyle={{
+                          alignItems: 'center',
+                          paddingHorizontal: 10,
+                        }}>
+                        <View style={{flexDirection: 'row', alignItems: 'center'}}>
+                          {providersList}
+                        </View>
+                        {installedProviders.length === 0 && (
+                          <AppText
+                            role="bodyMedium"
+                            style={{color: colors.onSurfaceVariant}}>
+                            No providers installed
+                          </AppText>
+                        )}
+                      </ScrollView>
+                    </View>
+                  </PrismGlassCard>
                 </View>
                 <SettingsSection title="Discovery">
                   <SettingsRow
@@ -573,6 +581,10 @@ const Settings = ({navigation}: Props) => {
                       />
                     </SettingsSection>
 
+                    <View style={{marginBottom: 22}}>
+                      <OneTapBackupCard />
+                    </View>
+
                     <SettingsSection title="Data Management">
                       <SettingsRow
                         title="Data management"
@@ -591,6 +603,10 @@ const Settings = ({navigation}: Props) => {
                       />
                       <GitHubStarButton primary={colors.primary} />
                     </SettingsSection>
+
+                    <View style={{marginBottom: 16}}>
+                      <CreatorKaranCard />
+                    </View>
                   </>
                 ) : null}
               </>

@@ -16,6 +16,8 @@ import {useM3Colors} from '../theme/M3PaletteContext';
 import * as DocumentPicker from 'expo-document-picker';
 import {TVFocusable} from './tv';
 import {isTV} from '../lib/tv/constants';
+import {FluidPressable, PrismGlassCard} from './ui';
+import LinearGradient from 'react-native-linear-gradient';
 
 const Tutorial = () => {
   const navigation = useNavigation<NavigationProp<RootStackParamList>>();
@@ -116,98 +118,129 @@ const Tutorial = () => {
         flex: 1,
         width: '100%',
         height: '100%',
-        backgroundColor: colors.background || '#F8FAFC',
         justifyContent: 'center',
         alignItems: 'center',
+        paddingHorizontal: 20,
       }}
       className="z-50">
       <Animated.View
-        entering={FadeInRight.duration(500)}
-        className="rounded-2xl p-6 w-full max-w-sm items-center">
-        <MaterialCommunityIcons
-          name="package-variant-closed"
-          size={64}
-          color={colors.onSurfaceVariant}
-          style={{marginBottom: 16}}
-        />
-        <Text
-          style={{
-            color: colors.onSurface,
-            fontSize: 24,
-            fontWeight: '700',
-            textAlign: 'center',
-            marginBottom: 16,
-          }}>
-          No Provider Installed
-        </Text>
-        <Text
-          style={{
-            color: colors.onSurfaceVariant,
-            fontSize: 16,
-            textAlign: 'center',
-            marginBottom: 24,
-            lineHeight: 24,
-          }}>
-          Connect your cloud provider to play network streams or play local
-          content.
-        </Text>
-        <TVFocusable
-          ref={installButtonRef}
-          onPress={handleGoToExtensions}
-          hasTVPreferredFocus={true}
-          accessibilityLabel="Install Cloud Providers"
-          accessibilityRole="button"
-          borderRadius={12}
-          focusBorderColor={colors.onPrimary}
-          style={{width: '100%'}}>
+        entering={FadeInRight.duration(400)}
+        style={{width: '100%', maxWidth: 380}}>
+        <PrismGlassCard
+          accent="sky"
+          radius={28}
+          elevation="floating"
+          style={{padding: 24, alignItems: 'center'}}>
           <View
-            className="px-6 py-3 rounded-xl w-full flex-row items-center justify-center"
-            style={{backgroundColor: colors.primary}}>
-            <MaterialCommunityIcons
-              name="download"
-              size={20}
-              color={colors.onPrimary}
-            />
-            <Text
-              style={{
-                color: colors.onPrimary,
-                fontSize: 16,
-                fontWeight: '600',
-                marginLeft: 8,
-              }}>
-              Install Cloud Providers
-            </Text>
-          </View>
-        </TVFocusable>
-        <TVFocusable
-          onPress={handlePlayLocalFile}
-          accessibilityLabel="Play local file"
-          accessibilityRole="button"
-          borderRadius={12}
-          style={{width: '100%', marginTop: 12}}>
-          <View
-            className="px-6 py-3 rounded-xl w-full flex-row items-center justify-center"
             style={{
-              backgroundColor: colors.secondaryContainer,
-              borderColor: colors.outline,
+              width: 68,
+              height: 68,
+              borderRadius: 34,
+              backgroundColor: 'rgba(224, 242, 254, 0.92)',
+              borderWidth: 1,
+              borderColor: 'rgba(14, 165, 233, 0.35)',
+              alignItems: 'center',
+              justifyContent: 'center',
+              marginBottom: 16,
+            }}>
+            <MaterialCommunityIcons
+              name="package-variant-closed"
+              size={34}
+              color="#0284C7"
+            />
+          </View>
+          <Text
+            style={{
+              color: '#0F172A',
+              fontSize: 22,
+              fontWeight: '800',
+              textAlign: 'center',
+              marginBottom: 10,
+            }}>
+            No Provider Installed
+          </Text>
+          <Text
+            style={{
+              color: '#475569',
+              fontSize: 15,
+              textAlign: 'center',
+              marginBottom: 22,
+              lineHeight: 22,
+            }}>
+            Connect a streaming provider or configure Discovery (TMDB / AIOMetadata) to start exploring, or play a local video file.
+          </Text>
+          <TVFocusable
+            ref={installButtonRef}
+            onPress={handleGoToExtensions}
+            hasTVPreferredFocus={true}
+            accessibilityLabel="Install Cloud Providers"
+            accessibilityRole="button"
+            borderRadius={16}
+            focusBorderColor={colors.onPrimary}
+            style={{width: '100%', borderRadius: 16, overflow: 'hidden'}}>
+            <LinearGradient
+              colors={['#0EA5E9', '#10B981']}
+              start={{x: 0, y: 0}}
+              end={{x: 1, y: 0}}
+              style={{
+                paddingHorizontal: 22,
+                paddingVertical: 14,
+                borderRadius: 16,
+                width: '100%',
+                flexDirection: 'row',
+                alignItems: 'center',
+                justifyContent: 'center',
+              }}>
+              <MaterialCommunityIcons
+                name="download"
+                size={20}
+                color="#FFFFFF"
+              />
+              <Text
+                style={{
+                  color: '#FFFFFF',
+                  fontSize: 15,
+                  fontWeight: '800',
+                  marginLeft: 8,
+                }}>
+                Install Cloud Providers
+              </Text>
+            </LinearGradient>
+          </TVFocusable>
+          <FluidPressable
+            onPress={handlePlayLocalFile}
+            accessibilityLabel="Play local file"
+            accessibilityRole="button"
+            sheenBorderRadius={16}
+            containerStyle={{width: '100%', marginTop: 12}}
+            style={{
+              paddingHorizontal: 22,
+              paddingVertical: 13,
+              borderRadius: 16,
+              width: '100%',
+              flexDirection: 'row',
+              alignItems: 'center',
+              justifyContent: 'center',
+              backgroundColor: 'rgba(255, 255, 255, 0.86)',
+              borderColor: 'rgba(14, 165, 233, 0.28)',
               borderWidth: 1,
             }}>
             <MaterialCommunityIcons
               name="play-circle-outline"
               size={20}
-              color={colors.onSecondaryContainer}
+              color="#0284C7"
             />
             <Text
               style={{
-                color: colors.onSecondaryContainer,
-                fontSize: 16,
-                fontWeight: '600',
+                color: '#0F172A',
+                fontSize: 15,
+                fontWeight: '700',
                 marginLeft: 8,
               }}>
               Play local file
             </Text>
-          </View>
-        </TVFocusable>
+          </FluidPressable>
+        </PrismGlassCard>
       </Animated.View>
     </View>
   ) : null;

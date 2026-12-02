@@ -1,11 +1,28 @@
 import {create} from 'zustand';
+import type {DiscoveryItem} from '../discovery';
 import type {ResolvedPostPreview} from '../providers/postPreview';
+
+export interface TitlePeekPayload {
+  title: string;
+  poster?: string;
+  backdrop?: string;
+  year?: string;
+  rating?: string;
+  mediaType?: 'movie' | 'series' | string;
+  overview?: string;
+  link: string;
+  provider?: string;
+  discoveryItem?: DiscoveryItem;
+}
 
 export interface ActiveTitlePreview {
   sessionId: number;
-  preview: ResolvedPostPreview;
+  preview?: ResolvedPostPreview;
+  peek?: TitlePeekPayload;
   dismissOnRelease: boolean;
   onOpenDetails?: () => void;
+  onPlayNow?: () => void;
+  onWatchTrailer?: () => void;
 }
 
 export type ShowTitlePreviewPayload = Omit<ActiveTitlePreview, 'sessionId'>;

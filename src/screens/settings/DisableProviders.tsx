@@ -5,6 +5,10 @@ import {extensionStorage, providersStorage} from '../../lib/storage';
 import {SvgUri} from 'react-native-svg';
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import AppText from '../../components/ui/Text';
+import {
+  AmbientMeshBackground,
+  PrismGlassCard,
+} from '../../components/ui';
 import SettingsSwitchRow from '../../components/ui/SettingsSwitchRow';
 import Surface from '../../components/ui/Surface';
 import {useM3Colors} from '../../theme/M3PaletteContext';
@@ -47,11 +51,12 @@ const DisableProviders = ({navigation}: any) => {
   };
 
   return (
-    <TVFocusGuide autoFocus={true} trapFocusRight={true} style={{flex: 1}}>
+    <TVFocusGuide autoFocus={true} trapFocusRight={true} style={{flex: 1, backgroundColor: '#F8FAFC'}}>
+      <AmbientMeshBackground variant="sky" />
       <ScrollView
         focusable={false}
         accessible={false}
-        className="h-full w-full bg-m3-background"
+        style={{flex: 1}}
         showsVerticalScrollIndicator={false}
         contentContainerStyle={{paddingBottom: 40, paddingTop: 20}}>
         <View className="px-5">
@@ -108,7 +113,7 @@ const DisableProviders = ({navigation}: any) => {
             Choose which built-in sources can appear in discovery results
           </AppText>
 
-        <Surface level="low" className="overflow-hidden">
+        <PrismGlassCard accent="sky" radius={24} elevation="soft">
           {providersList.map((provider, index) => (
             <View
               key={provider.value}
@@ -135,7 +140,7 @@ const DisableProviders = ({navigation}: any) => {
               </View>
             </View>
           ))}
-        </Surface>
+        </PrismGlassCard>
 
         <AppText
           role="bodySmall"

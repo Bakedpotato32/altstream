@@ -4,7 +4,7 @@ import Surface from './Surface';
 import AppText from './Text';
 import {isTV} from '../../lib/tv';
 import {ALTSTREAM_COLORS} from './altstreamTheme';
-import {GlassSurface} from './GlassSurface';
+import {PrismGlassCard} from './PrismGlassCard';
 
 interface SettingsSectionProps {
   title: string;
@@ -14,7 +14,7 @@ interface SettingsSectionProps {
 
 const SettingsSection = ({title, children, headerAction}: SettingsSectionProps) => (
   <View className="mb-6">
-    <View className="mb-3 flex-row items-center justify-between">
+    <View className="mb-3 flex-row items-center justify-between px-1">
       <AppText
         role="labelLarge"
         style={{color: ALTSTREAM_COLORS.text.secondary, fontWeight: '700'}}>
@@ -25,13 +25,9 @@ const SettingsSection = ({title, children, headerAction}: SettingsSectionProps) 
     {isTV ? (
       <Surface level="low">{children}</Surface>
     ) : (
-      <GlassSurface
-        tone="elevated"
-        radius={22}
-        shadowTone="soft"
-        contentStyle={{overflow: 'hidden'}}>
+      <PrismGlassCard accent="sky" radius={24} elevation="soft">
         {children}
-      </GlassSurface>
+      </PrismGlassCard>
     )}
   </View>
 );

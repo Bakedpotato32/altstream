@@ -61,36 +61,51 @@ interface GlassTabBarProps {
 
 const SUBPAGE_TRANSITION_MS = 200;
 const GLASS_GRADIENT_COLORS = [
-  'rgba(255, 255, 255, 0.86)',
-  'rgba(240, 249, 255, 0.74)',
+  'rgba(255, 255, 255, 0.88)',
+  'rgba(255, 255, 255, 0.72)',
+];
+const SPECULAR_SHEEN_COLORS = [
+  'rgba(255, 255, 255, 0.78)',
+  'rgba(224, 242, 254, 0.22)',
+  'rgba(209, 250, 229, 0.14)',
 ];
 
 const GlassTabBarBackdrop = React.memo(function GlassTabBarBackdrop({
-  blurActive,
-  blurTarget,
+  activeAccentColor,
 }: {
-  blurActive: boolean;
+  blurActive?: boolean;
   blurTarget?: View;
+  activeAccentColor: string;
 }) {
-  const blurTargetRef = useMemo(
-    () => (blurTarget ? {current: blurTarget} : undefined),
-    [blurTarget],
-  );
-
   return (
     <View pointerEvents="none" style={StyleSheet.absoluteFill}>
-      {blurActive && Platform.OS === 'ios' && ExpoBlurView && (
-        <ExpoBlurView
-          style={StyleSheet.absoluteFill}
-          tint="systemChromeMaterialLight"
-          intensity={75}
-          blurReductionFactor={3.5}
-          blurTarget={blurTargetRef}
-        />
-      )}
       <LinearGradient
         colors={GLASS_GRADIENT_COLORS}
+        start={{x: 0, y: 0}}
+        end={{x: 0, y: 1}}
         style={StyleSheet.absoluteFill}
+      />
+      <LinearGradient
+        colors={SPECULAR_SHEEN_COLORS}
+        start={{x: 0, y: 0}}
+        end={{x: 1, y: 1}}
+        style={StyleSheet.absoluteFill}
+      />
+      <LinearGradient
+        colors={[withAlpha(activeAccentColor, 0.12), 'rgba(255,255,255,0)']}
+        start={{x: 0.5, y: 0}}
+        end={{x: 0.5, y: 1}}
+        style={StyleSheet.absoluteFill}
+      />
+      <View
+        style={{
+          position: 'absolute',
+          top: 0,
+          left: 16,
+          right: 16,
+          height: 1,
+          backgroundColor: 'rgba(255, 255, 255, 0.96)',
+        }}
       />
     </View>
   );
@@ -258,6 +273,7 @@ export const GlassTabBar = React.memo(function GlassTabBar({
           {
             borderRadius: pillRadius,
             width: items.length * 68 + GLASS_BAR_PADDING * 2,
+            shadowColor: activeAccentColor,
           },
         ]}>
         <GestureDetector gesture={gesture}>
@@ -269,24 +285,32 @@ export const GlassTabBar = React.memo(function GlassTabBar({
                 height: pillHeight,
                 borderRadius: pillRadius,
                 paddingHorizontal: GLASS_BAR_PADDING,
-                backgroundColor:
-                  Platform.OS === 'ios'
-                    ? 'transparent'
-                    : 'rgba(255, 255, 255, 0.90)',
+                backgroundColor: 'rgba(255, 255, 255, 0.78)',
+                borderColor: 'rgba(255, 255, 255, 0.94)',
               },
             ]}>
             <GlassTabBarBackdrop
               blurActive={blurActive}
               blurTarget={blurTarget}
+              activeAccentColor={activeAccentColor}
             />
             <Animated.View
               pointerEvents="none"
               style={[
                 styles.glassSelection,
                 selectionStyle,
-                {width: tabWidth, borderRadius: selectionRadius},
+                {width: tabWidth, borderRadius: selectionRadius, overflow: 'hidden'},
                 lens,
               ]}>
+              <LinearGradient
+                colors={[
+                  withAlpha(activeAccentColor, 0.20),
+                  withAlpha(activeAccentColor, 0.08),
+                ]}
+                start={{x: 0, y: 0}}
+                end={{x: 1, y: 1}}
+                style={StyleSheet.absoluteFill}
+              />
               <Animated.View
                 pointerEvents="none"
                 style={[

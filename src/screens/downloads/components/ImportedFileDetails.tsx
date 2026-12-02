@@ -11,6 +11,7 @@ import LocalSeasonList from '../../../components/local-content/LocalSeasonList';
 import ScreenOverlayHost from '../../../components/ScreenOverlayHost';
 import LocalMetadataDialog from '../../../components/metadata/LocalMetadataDialog';
 import {useArtworkShape} from '../../../lib/hooks/useHomePageData';
+import {AmbientMeshBackground} from '../../../components/ui';
 import DetailsHero from './DetailsHero';
 
 /** Imported files use the Downloads details screen, retaining its management actions. */
@@ -81,7 +82,8 @@ export default function ImportedFileDetails({
     <TVFocusGuide
       autoFocus
       trapFocusRight
-      style={{flex: 1, backgroundColor: colors.background}}>
+      style={{flex: 1, backgroundColor: '#F8FAFC'}}>
+      <AmbientMeshBackground variant="warm" />
 
       <ScreenOverlayHost>
         <ScrollView
@@ -105,7 +107,7 @@ export default function ImportedFileDetails({
             }
             onBack={onBack}
           />
-          <View className={`bg-m3-background px-5 pb-6 ${synopsis ? '' : 'pt-3'}`}>
+          <View className={`px-5 pb-6 ${synopsis ? '' : 'pt-3'}`}>
             <LocalSeasonList
               title={title}
               onEditMetadata={() => setEditingMetadata(true)}

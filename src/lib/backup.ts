@@ -11,6 +11,9 @@ import {
   type ProviderSource,
 } from './storage/extensionStorage';
 import useContentStore from './zustand/contentStore';
+import useDiscoveryStore from './zustand/discoveryStore';
+import useHomeRowsStore from './zustand/homeRowsStore';
+import useNavigationPreferencesStore from './zustand/navigationPreferencesStore';
 import useThemeStore from './zustand/themeStore';
 import {createLibraryBackup, restoreLibraryBackup, validateLibraryBackup, type LibraryBackup} from './libraryBackup';
 import useContinueWatchingStore, {type ContinueWatchingItem} from './zustand/continueWatchingStore';
@@ -57,6 +60,10 @@ const BACKUP_SETTINGS: Record<string, SettingType> = {
   [SettingsKeys.NOTIFICATIONS_ENABLED]: 'bool',
   [SettingsKeys.AUTO_CHECK_UPDATE]: 'bool',
   [SettingsKeys.AUTO_DOWNLOAD]: 'bool',
+  [SettingsKeys.UPDATE_CHANNEL]: 'string',
+  [SettingsKeys.SETTINGS_SEARCH_HISTORY]: 'array',
+  [SettingsKeys.AUTO_UPDATE_PROVIDERS]: 'bool',
+  [SettingsKeys.VERIFICATION_WINDOWS]: 'string',
   [SettingsKeys.OPEN_VIDEOS_FROM_OTHER_APPS]: 'bool',
   [SettingsKeys.SHOW_MEDIA_CONTROLS]: 'bool',
   [SettingsKeys.SHOW_HAMBURGER_MENU]: 'bool',
@@ -64,6 +71,7 @@ const BACKUP_SETTINGS: Record<string, SettingType> = {
   [SettingsKeys.SHOW_PLAYER_EPISODE_SIDEBAR]: 'bool',
   [SettingsKeys.AUTO_PLAY_NEXT_EPISODE]: 'bool',
   [SettingsKeys.SHOW_SLEEP_TIMER]: 'bool',
+  [SettingsKeys.SHOW_TIME_REMAINING]: 'bool',
   [SettingsKeys.AMBIENT_VIDEO]: 'bool',
   [SettingsKeys.AMBIENT_INTENSITY]: 'number',
   [SettingsKeys.AMBIENT_SPREAD]: 'number',
@@ -101,6 +109,8 @@ const BACKUP_SETTINGS: Record<string, SettingType> = {
   [SettingsKeys.ASK_LOCAL_FILE_FIRST]: 'bool',
   [SettingsKeys.EXCLUDED_QUALITIES]: 'array',
   [SettingsKeys.PROVIDER_ORDER]: 'array',
+  [SettingsKeys.SKIP_OFFLINE_PROVIDERS]: 'bool',
+  [SettingsKeys.HOME_ROWS_CONFIG]: 'string',
   [SettingsKeys.DOWNLOAD_CONCURRENCY]: 'number',
   [SettingsKeys.AUTO_DOWNLOAD_SERVER_FALLBACK]: 'bool',
   [SettingsKeys.DOWNLOAD_CONNECTIONS]: 'number',
@@ -437,11 +447,16 @@ export const restoreBackup = (backup: VegaBackup): void => {
 
   // The theme store keeps its own persisted copy, so update it too. Do this
   // before selecting the provider so it cannot overwrite it (see #526).
-  if (backup.settings !== undefined) useThemeStore.setState({
-    primary: settingsStorage.getPrimaryColor(),
-    isCustom: settingsStorage.isCustomTheme(),
-    source: settingsStorage.getAccentSource(),
-  });
+  if (backup.settings !== undefined) {
+    useThemeStore.setState({
+      primary: settingsStorage.getPrimaryColor(),
+      isCustom: settingsStorage.isCustomTheme(),
+      source: settingsStorage.getAccentSource(),
+    });
+    useDiscoveryStore.getState().syncFromStorage();
+    useNavigationPreferencesStore.getState().syncFromStorage();
+    useHomeRowsStore.getState().syncFromStorage();
+  }
 
   const {installed, sources, modules, disabled, selected} =
     backup.providers || {};

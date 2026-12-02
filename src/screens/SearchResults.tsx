@@ -3,7 +3,11 @@ import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import Slider from '../components/Slider';
 import useTitlePreviewStore from '../lib/zustand/titlePreviewStore';
 import ScreenSafeArea from '../components/ui/ScreenSafeArea';
-import {AmbientCanvas} from '../components/ui';
+import {
+  AmbientMeshBackground,
+  FluidPressable,
+  PrismGlassCard,
+} from '../components/ui';
 import React, {useEffect, useState, useRef, useCallback, useMemo} from 'react';
 import {NativeStackScreenProps} from '@react-navigation/native-stack';
 import {SearchStackParamList} from '../App';
@@ -240,42 +244,42 @@ const SearchResults = ({route, navigation}: Props): React.ReactElement => {
 
   return (
     <ScreenSafeArea style={{flex: 1, backgroundColor: '#F8FAFC'}}>
-      <AmbientCanvas variant="warm" />
+      <AmbientMeshBackground variant="coral" />
       <ScrollView scrollEnabled={!holdPreviewActive} showsVerticalScrollIndicator={false}>
-        <View className="mt-6 px-4 flex flex-row items-center gap-x-3">
-          {isTV ? (
-            <TVFocusable
-              accessibilityLabel="Go back"
-              accessibilityRole="button"
-              hasTVPreferredFocus
-              focusScale={1}
-              borderRadius={12}
-              style={styles.tvBackButton}
-              onPress={() => navigation.goBack()}>
-              <MaterialCommunityIcons name="arrow-left" size={30} color={colors.primary} />
-            </TVFocusable>
-          ) : (
-            <IconButton
-              icon="arrow-left"
-              label="Back"
-              onPress={() => navigation.goBack()}
-            />
-          )}
-          <AppText
-            role="headlineMediumEmphasized"
-            className="flex-1 text-m3-on-background"
-            numberOfLines={1}>
-            <AppText
-              role="headlineMediumEmphasized"
-              style={{color: colors.primary}}>
-              "{route?.params?.filter}"
-            </AppText>
-          </AppText>
-          {!isAllLoaded && (
-            <View className="flex justify-center items-center h-12">
-              <LoadingIndicator size={28} />
+        <View style={{paddingHorizontal: 16, paddingTop: 12}}>
+          <PrismGlassCard accent="coral" radius={22} elevation="soft">
+            <View className="px-3 py-2 flex flex-row items-center gap-x-2">
+              {isTV ? (
+                <TVFocusable
+                  accessibilityLabel="Go back"
+                  accessibilityRole="button"
+                  hasTVPreferredFocus
+                  focusScale={1}
+                  borderRadius={12}
+                  style={styles.tvBackButton}
+                  onPress={() => navigation.goBack()}>
+                  <MaterialCommunityIcons name="arrow-left" size={28} color="#0F172A" />
+                </TVFocusable>
+              ) : (
+                <IconButton
+                  icon="arrow-left"
+                  label="Back"
+                  onPress={() => navigation.goBack()}
+                />
+              )}
+              <AppText
+                role="titleMediumEmphasized"
+                style={{color: '#0F172A', fontWeight: '800', flex: 1}}
+                numberOfLines={1}>
+                Results for "{route?.params?.filter}"
+              </AppText>
+              {!isAllLoaded && (
+                <View className="flex justify-center items-center h-10 pr-2">
+                  <LoadingIndicator size={24} />
+                </View>
+              )}
             </View>
-          )}
+          </PrismGlassCard>
         </View>
 
         {isTV && (
@@ -327,13 +331,13 @@ const SearchResults = ({route, navigation}: Props): React.ReactElement => {
               accessibilityHint="Providers with no results or search errors"
               accessibilityState={{expanded: showEmptyResults}}
               onPress={() => setShowEmptyResults(previous => !previous)}
-              style={{minHeight: 48, padding: 14, marginVertical: 12, borderRadius: 16,
-                backgroundColor: colors.surfaceContainer, flexDirection: 'row', alignItems: 'center', gap: 12}}>
-              <AppText role="labelLarge" style={{flex: 1, color: colors.primary}}>
+              style={{minHeight: 48, padding: 14, marginVertical: 12, borderRadius: 18,
+                backgroundColor: 'rgba(255, 255, 255, 0.82)', borderWidth: 1, borderColor: 'rgba(14, 165, 233, 0.24)', flexDirection: 'row', alignItems: 'center', gap: 12}}>
+              <AppText role="labelLarge" style={{flex: 1, color: '#0284C7', fontWeight: '700'}}>
                 {showEmptyResults ? 'Hide empty results' : 'Show empty results'} ({emptyCount})
               </AppText>
               <MaterialCommunityIcons name={showEmptyResults ? 'chevron-up' : 'chevron-down'}
-                size={24} color={colors.primary} />
+                size={24} color="#0284C7" />
             </EmptyResultsButton>
           )}
           {showEmptyResults && <>

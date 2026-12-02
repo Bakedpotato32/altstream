@@ -21,13 +21,20 @@ import {
   ALTSTREAM_COLORS,
   ALTSTREAM_GLASS,
 } from '../components/ui/altstreamTheme';
-import {AmbientCanvas, GlassCard} from '../components/ui';
+import {
+  AmbientMeshBackground,
+  FluidPressable,
+  PrismBottomSheet,
+  PrismGlassCard,
+  PrismPill,
+  haptics,
+} from '../components/ui';
 import LibrarySegmentedTabs, {
   consumePendingLibrarySegment,
+  type LibraryTabSegment,
 } from '../components/library/LibrarySegmentedTabs';
 import useContinueWatchingStore from '../lib/zustand/continueWatchingStore';
-import BouncyPressable from '../components/ui/BouncyPressable';
-import {GlassSurface} from '../components/ui/GlassSurface';
+import useTitlePreviewStore from '../lib/zustand/titlePreviewStore';
 import ReactNativeHapticFeedback, {
   HapticFeedbackTypes,
 } from 'react-native-haptic-feedback';
@@ -87,7 +94,16 @@ const Library = () => {
     useNavigation<NativeStackNavigationProp<WatchListStackParamList>>();
   const remoteWatchList = useWatchListStore(state => state.watchList);
   const historyItems = useContinueWatchingStore(state => state.items);
-  const [activeSegment, setActiveSegment] = useState<'watchlist' | 'history'>('watchlist');
+  const [activeSegment, setActiveSegment] = useState<LibraryTabSegment>('watchlist');
+  const inProgressItems = useMemo(
+    () =>
+      historyItems.filter(entry => {
+        if (!entry.duration || entry.duration <= 0) return entry.position > 0;
+        const pct = entry.position / entry.duration;
+        return pct > 0 && pct < 0.92;
+      }),
+    [historyItems],
+  );
   const localTitles = useLocalContentStore(state => state.titles);
   const watchList = useMemo(() => [...remoteWatchList, ...localTitles.filter(title => title.inLibrary !== false).map(localLibraryItem)], [remoteWatchList, localTitles]);
   const collections = useWatchListStore(state => state.collections);
@@ -558,7 +574,24 @@ const Library = () => {
             : undefined
         }
         onPress={() => handleCardPress(item)}
-        onLongPress={() => handleCardLongPress(item)}
+        onLongPress={
+          isSelectionMode
+            ? () => handleCardLongPress(item)
+            : () => {
+                haptics.mediumImpact();
+                useTitlePreviewStore.getState().showPreview({
+                  peek: {
+                    title: item.title,
+                    poster: item.poster,
+                    backdrop: item.poster,
+                    link: item.link,
+                    provider: item.provider,
+                  },
+                  dismissOnRelease: false,
+                  onOpenDetails: () => handleCardPress(item),
+                });
+              }
+        }
       />
     );
   };
@@ -575,7 +608,7 @@ const Library = () => {
         backgroundColor: ALTSTREAM_COLORS.canvas.alabaster,
         paddingTop: isTV ? 0 : insets.top,
       }}>
-      <AmbientCanvas variant="mint" />
+      <AmbientMeshBackground variant="mint" />
       <StatusBar style="dark" />
 
       {/* Top Selection Header Toolbar */}
@@ -688,7 +721,11 @@ const Library = () => {
                 <AppText
                   role="headlineLargeEmphasized"
                   style={{color: ALTSTREAM_COLORS.text.primary, fontWeight: '800'}}>
-                  {activeSegment === 'history' ? 'History' : 'Library'}
+                  {activeSegment === 'history'
+                    ? 'History'
+                    : activeSegment === 'progress'
+                      ? 'In Progress'
+                      : 'Library'}
                 </AppText>
               </View>
               <View
@@ -723,12 +760,13 @@ const Library = () => {
                   </>
                 ) : (
                   <>
-                    <BouncyPressable
+                    <FluidPressable
                       accessibilityRole="button"
                       accessibilityLabel={
                         'Sort titles, ' +
                         librarySortChoices.find(choice => choice.value === sort)?.label
                       }
+                      sheenBorderRadius={18}
                       onPress={() => setSortPickerVisible(true)}
                       style={{
                         padding: 8,
@@ -738,10 +776,11 @@ const Library = () => {
                         borderColor: ALTSTREAM_BORDERS.innerWhite,
                       }}>
                       <MaterialCommunityIcons name="sort" size={22} color={ALTSTREAM_COLORS.accents.sky} />
-                    </BouncyPressable>
-                    <BouncyPressable
+                    </FluidPressable>
+                    <FluidPressable
                       accessibilityRole="button"
                       accessibilityLabel="Local content"
+                      sheenBorderRadius={18}
                       onPress={() => navigation.navigate('LocalContent', {collectionId: activeCollection?.id})}
                       style={{
                         padding: 8,
@@ -751,7 +790,7 @@ const Library = () => {
                         borderColor: ALTSTREAM_BORDERS.innerWhite,
                       }}>
                       <MaterialCommunityIcons name="folder-play-outline" size={22} color={ALTSTREAM_COLORS.accents.emerald} />
-                    </BouncyPressable>
+                    </FluidPressable>
                   </>
                 )}
                 {editableCollection ? (
@@ -820,9 +859,10 @@ const Library = () => {
               </View>
             </View>
             {!isTV && (
-              <View style={{marginBottom: 12}}>
+              <View style={{marginBottom: 12, gap: 8}}>
                 <LibrarySegmentedTabs
                   activeTab={activeSegment}
+                  segments={['watchlist', 'history', 'progress']}
                   onSelectTab={tab => {
                     if (tab === 'downloads') {
                       (navigation.getParent() as any)?.navigate('DownloadsStack');
@@ -831,18 +871,38 @@ const Library = () => {
                     setActiveSegment(tab);
                   }}
                 />
+                {activeSegment === 'watchlist' && (
+                  <ScrollView
+                    horizontal
+                    showsHorizontalScrollIndicator={false}
+                    contentContainerStyle={{gap: 6, paddingLeft: 6, paddingRight: 6}}>
+                    {librarySortChoices.map(choice => (
+                      <PrismPill
+                        key={choice.value}
+                        label={choice.label}
+                        accent={choice.value === 'recent' ? 'emerald' : 'sky'}
+                        active={sort === choice.value}
+                        onPress={() => {
+                          haptics.softSelect();
+                          mainStorage.setString(LIBRARY_SORT_KEY, choice.value);
+                          setSort(choice.value);
+                        }}
+                      />
+                    ))}
+                  </ScrollView>
+                )}
               </View>
             )}
             {activeSegment === 'watchlist' ? renderChips() : null}
           </>
         ) : null}
 
-        {activeSegment === 'history' && !isTV ? (
-          historyItems.length > 0 ? (
+        {(activeSegment === 'history' || activeSegment === 'progress') && !isTV ? (
+          (activeSegment === 'history' ? historyItems : inProgressItems).length > 0 ? (
             <FlatList
               style={{flex: 1, minHeight: 0}}
-              key={`library-history-cols-${numColumns}`}
-              data={historyItems}
+              key={`library-${activeSegment}-cols-${numColumns}`}
+              data={activeSegment === 'history' ? historyItems : inProgressItems}
               keyExtractor={item => item.id}
               numColumns={numColumns}
               columnWrapperStyle={
@@ -858,7 +918,7 @@ const Library = () => {
               renderItem={({item}) => (
                 <MediaPosterCard
                   title={item.title}
-                  subtitle={item.episodeTitle || 'Watched'}
+                  subtitle={item.episodeTitle || (activeSegment === 'progress' ? 'In progress' : 'Watched')}
                   poster={item.poster || item.background}
                   cornerTag={
                     item.duration > 0
@@ -867,6 +927,13 @@ const Library = () => {
                   }
                   width={itemWidth}
                   borderRadius={18}
+                  peekPayload={{
+                    title: item.title,
+                    poster: item.poster || item.background,
+                    backdrop: item.background || item.poster,
+                    link: item.link,
+                    provider: item.provider,
+                  }}
                   onPress={() =>
                     navigation.navigate('Info', {
                       link: item.link,
@@ -879,27 +946,36 @@ const Library = () => {
             />
           ) : (
             <View className="flex-1 items-center justify-center px-6 py-16">
-              <GlassCard
-                tone="sky"
-                shadowTone="sky"
+              <PrismGlassCard
+                accent={activeSegment === 'progress' ? 'orange' : 'sky'}
                 radius={28}
-                padding={26}
-                style={{alignItems: 'center', width: '100%', maxWidth: 360}}>
+                elevation="sky"
+                style={{alignItems: 'center', width: '100%', maxWidth: 360, padding: 26}}>
                 <View
                   style={{
                     width: 68,
                     height: 68,
                     borderRadius: 34,
-                    backgroundColor: ALTSTREAM_COLORS.accents.skySoft,
+                    backgroundColor:
+                      activeSegment === 'progress'
+                        ? ALTSTREAM_COLORS.accents.amberSoft
+                        : ALTSTREAM_COLORS.accents.skySoft,
                     borderWidth: 1,
-                    borderColor: 'rgba(14, 165, 233, 0.35)',
+                    borderColor:
+                      activeSegment === 'progress'
+                        ? 'rgba(245, 158, 11, 0.35)'
+                        : 'rgba(14, 165, 233, 0.35)',
                     alignItems: 'center',
                     justifyContent: 'center',
                   }}>
                   <MaterialCommunityIcons
-                    name="history"
+                    name={activeSegment === 'progress' ? 'progress-clock' : 'history'}
                     size={34}
-                    color={ALTSTREAM_COLORS.accents.skyDeep}
+                    color={
+                      activeSegment === 'progress'
+                        ? ALTSTREAM_COLORS.accents.amberDeep
+                        : ALTSTREAM_COLORS.accents.skyDeep
+                    }
                   />
                 </View>
                 <AppText
@@ -910,7 +986,9 @@ const Library = () => {
                     marginTop: 14,
                     textAlign: 'center',
                   }}>
-                  No watch history yet
+                  {activeSegment === 'progress'
+                    ? 'Nothing in progress right now'
+                    : 'No watch history yet'}
                 </AppText>
                 <AppText
                   role="bodyMedium"
@@ -919,9 +997,11 @@ const Library = () => {
                     marginTop: 6,
                     textAlign: 'center',
                   }}>
-                  Titles you watch will show up here for instant resume.
+                  {activeSegment === 'progress'
+                    ? 'Partially watched movies and episodes appear here for quick resume.'
+                    : 'Titles you watch will show up here for instant resume.'}
                 </AppText>
-              </GlassCard>
+              </PrismGlassCard>
             </View>
           )
         ) : visibleItems.length > 0 ? (isTV ? (
@@ -960,12 +1040,11 @@ const Library = () => {
           />
         )) : (
           <View className="flex-1 items-center justify-center px-6 py-12">
-            <GlassCard
-              tone="mint"
-              shadowTone="emerald"
+            <PrismGlassCard
+              accent="emerald"
+              elevation="emerald"
               radius={28}
-              padding={26}
-              style={{alignItems: 'center', width: '100%', maxWidth: 360}}>
+              style={{alignItems: 'center', width: '100%', maxWidth: 360, padding: 26}}>
               {activeCollection ? (
                 <LibraryIcon
                   icon={activeCollection.icon}
@@ -1006,7 +1085,7 @@ const Library = () => {
                 style={{color: ALTSTREAM_COLORS.text.secondary}}>
                 Tap Save on any movie or series to organize it here.
               </AppText>
-            </GlassCard>
+            </PrismGlassCard>
           </View>
         )}
       </View>
@@ -1021,18 +1100,18 @@ const Library = () => {
             right: isTV ? 48 : 16,
             zIndex: 20,
           }}>
-          <GlassSurface
-            tone="elevated"
-            shadowTone="sky"
-            radius={24}
-            enableBlur={!isTV}
-            contentStyle={{
-              alignItems: 'center',
-              flexDirection: 'row',
-              justifyContent: 'space-between',
-              paddingHorizontal: 16,
-              paddingVertical: 10,
-            }}>
+          <PrismGlassCard
+            accent="sky"
+            elevation="floating"
+            radius={24}>
+            <View
+              style={{
+                alignItems: 'center',
+                flexDirection: 'row',
+                justifyContent: 'space-between',
+                paddingHorizontal: 16,
+                paddingVertical: 10,
+              }}>
             <View style={{alignItems: 'center', flexDirection: 'row', gap: 16}}>
               <TVFocusable
                 accessibilityRole="button"
@@ -1123,23 +1202,68 @@ const Library = () => {
                 Remove
               </AppText>
             </TVFocusable>
-          </GlassSurface>
+            </View>
+          </PrismGlassCard>
         </View>
       ) : null}
 
-      {sortPickerVisible && (
-        <SettingsChoiceDialog
-          title="Sort Library"
-          choices={librarySortChoices}
-          selected={sort}
-          onSelect={value => {
-            mainStorage.setString(LIBRARY_SORT_KEY, value);
-            setSort(value);
-            setSortPickerVisible(false);
-          }}
-          onDismiss={() => setSortPickerVisible(false)}
-        />
-      )}
+      <PrismBottomSheet
+        visible={sortPickerVisible}
+        onClose={() => setSortPickerVisible(false)}
+        title="Sort Library"
+        subtitle="Choose how your saved watchlist titles are ordered."
+        accent="emerald">
+        <View style={{gap: 10}}>
+          {librarySortChoices.map(choice => {
+            const active = sort === choice.value;
+            return (
+              <FluidPressable
+                key={choice.value}
+                onPress={() => {
+                  haptics.softSelect();
+                  mainStorage.setString(LIBRARY_SORT_KEY, choice.value);
+                  setSort(choice.value);
+                  setSortPickerVisible(false);
+                }}
+                sheenBorderRadius={18}
+                style={{
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  padding: 14,
+                  borderRadius: 18,
+                  backgroundColor: active
+                    ? 'rgba(209, 250, 229, 0.88)'
+                    : 'rgba(255, 255, 255, 0.78)',
+                  borderWidth: 1,
+                  borderColor: active
+                    ? 'rgba(16, 185, 129, 0.45)'
+                    : 'rgba(255, 255, 255, 0.94)',
+                }}>
+                <View style={{flex: 1}}>
+                  <AppText
+                    role="titleSmall"
+                    style={{color: ALTSTREAM_COLORS.text.primary, fontWeight: '700'}}>
+                    {choice.label}
+                  </AppText>
+                  <AppText
+                    role="labelSmall"
+                    style={{color: ALTSTREAM_COLORS.text.secondary, marginTop: 2}}>
+                    {choice.description}
+                  </AppText>
+                </View>
+                {active ? (
+                  <MaterialCommunityIcons
+                    name="check-circle"
+                    size={22}
+                    color="#059669"
+                  />
+                ) : null}
+              </FluidPressable>
+            );
+          })}
+        </View>
+      </PrismBottomSheet>
 
       <LibraryCollectionDialog
         visible={editor.visible}

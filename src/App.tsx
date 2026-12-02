@@ -195,7 +195,7 @@ const applyRemoteDefaultChanges = (changedKeys: string[]) => {
 export type HomeStackParamList = {
   Home: undefined;
   Info: {link: string; provider?: string; poster?: string; refreshToken?: number};
-  DiscoveryDetails: {item: DiscoveryItem};
+  DiscoveryDetails: {item: DiscoveryItem; autoPlay?: boolean; openTrailer?: boolean};
   ScrollList: {
     filter: string;
     title?: string;
@@ -254,7 +254,7 @@ export type SearchStackParamList = {
     isSearch: boolean;
   };
   Info: {link: string; provider?: string; poster?: string; refreshToken?: number};
-  DiscoveryDetails: {item: DiscoveryItem};
+  DiscoveryDetails: {item: DiscoveryItem; autoPlay?: boolean; openTrailer?: boolean};
   SearchResults: {filter: string; availableProviders?: string[]};
 };
 
@@ -262,7 +262,7 @@ export type WatchListStackParamList = {
   LocalContent: {editId?: string; collectionId?: string} | undefined;
   WatchList: undefined;
   Info: {link: string; provider?: string; poster?: string; refreshToken?: number};
-  DiscoveryDetails: {item: DiscoveryItem};
+  DiscoveryDetails: {item: DiscoveryItem; autoPlay?: boolean; openTrailer?: boolean};
 };
 
 export type SettingsStackParamList = {
@@ -362,6 +362,23 @@ export const openInfoScreen = (params: {
     screen: 'HomeStack',
     params: {
       screen: 'Info',
+      params,
+    },
+  });
+};
+
+export const openDiscoveryDetailsScreen = (params: {
+  item: DiscoveryItem;
+  autoPlay?: boolean;
+  openTrailer?: boolean;
+}): void => {
+  if (!navigationRef.isReady()) {
+    return;
+  }
+  navigationRef.navigate('TabStack', {
+    screen: 'HomeStack',
+    params: {
+      screen: 'DiscoveryDetails',
       params,
     },
   });

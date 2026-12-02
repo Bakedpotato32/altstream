@@ -18,6 +18,9 @@ import {
   ALTSTREAM_SPRING,
 } from './ui/altstreamTheme';
 import {haptics} from './ui/haptics';
+import useTitlePreviewStore, {
+  type TitlePeekPayload,
+} from '../lib/zustand/titlePreviewStore';
 import {useM3Colors} from '../theme/M3PaletteContext';
 import AppText from './ui/Text';
 import {isTV} from '../lib/tv/constants';
@@ -120,6 +123,7 @@ interface MediaPosterCardProps {
   onTouchRelease?: () => void;
   onFocus?: () => void;
   onLayout?: (event: any) => void;
+  peekPayload?: TitlePeekPayload;
 }
 
 // TV boxes have little GPU headroom, and a row of cards entering at once
@@ -185,6 +189,7 @@ const MediaPosterCardBase = React.forwardRef<View, MediaPosterCardProps>(
       onTouchRelease,
       onFocus,
       onLayout,
+      peekPayload,
     },
     ref,
   ) => {
@@ -245,21 +250,35 @@ const MediaPosterCardBase = React.forwardRef<View, MediaPosterCardProps>(
 
     // A long select can reach both Pressable.onLongPress and the remote
     // listener. Run once, or selection toggles on and straight back off.
+    const canLongPress = Boolean(onLongPress || peekPayload);
     const lastLongPressTime = React.useRef<number>(0);
     const handleLongPress = React.useCallback(() => {
-      if (!onLongPress || !isCurrentlyFocusable || navigation?.isFocused() === false) return;
+      if (!canLongPress || !isCurrentlyFocusable || navigation?.isFocused() === false) return;
       const now = Date.now();
       if (now - lastLongPressTime.current < 800) return;
       lastLongPressTime.current = now;
-      onLongPress();
-    }, [onLongPress, isCurrentlyFocusable, navigation]);
+      if (!isTV) {
+        haptics.mediumImpact();
+      }
+      if (onLongPress) {
+        onLongPress();
+        return;
+      }
+      if (peekPayload) {
+        useTitlePreviewStore.getState().showPreview({
+          peek: peekPayload,
+          dismissOnRelease: false,
+          onOpenDetails: onPress,
+        });
+      }
+    }, [canLongPress, onLongPress, peekPayload, isCurrentlyFocusable, navigation, onPress]);
 
     useTVRemote(
       evt => {
         if (!isFocused || !isCurrentlyFocusable) return;
         if (
           (evt.eventType === 'longSelect' || evt.eventType === 'menu') &&
-          onLongPress &&
+          canLongPress &&
           (evt.eventKeyAction === undefined || evt.eventKeyAction === 1)
         ) {
           handleLongPress();
@@ -301,7 +320,7 @@ const MediaPosterCardBase = React.forwardRef<View, MediaPosterCardProps>(
           }}
           onPress={isCurrentlyFocusable ? handlePress : undefined}
           onLongPress={
-            isCurrentlyFocusable && onLongPress ? handleLongPress : undefined
+            isCurrentlyFocusable && canLongPress ? handleLongPress : undefined
           }
           delayLongPress={350}
           style={({pressed, focused}: any) => {

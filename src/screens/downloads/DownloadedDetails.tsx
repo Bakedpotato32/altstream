@@ -34,6 +34,7 @@ import useDownloadsStore, {
   selectCompletedDownloads,
 } from '../../lib/zustand/downloadsStore';
 import {useShallow} from 'zustand/react/shallow';
+import {AmbientMeshBackground, PrismGlassCard} from '../../components/ui';
 import {useM3Colors} from '../../theme/M3PaletteContext';
 import {useArtworkShape} from '../../lib/hooks/useHomePageData';
 import {useDownloadedTitleValidation} from '../../lib/hooks/useDownloadedTitleValidation';
@@ -154,28 +155,31 @@ const DownloadedFileDetails = ({navigation, route}: DownloadedDetailsProps) => {
 
   if (!group) {
     return (
-      <View className="flex-1 items-center justify-center bg-m3-background px-6">
-        <Text className="text-center text-m3-on-surface-variant">
-          This downloaded title is no longer available.
-        </Text>
-        <TVFocusable
-          hasTVPreferredFocus={isTV}
-          accessibilityRole="button"
-          borderRadius={14}
-          focusScale={1.05}
-          focusBorderColor={focusBorderColor}
-          style={{
-            backgroundColor: primary,
-            borderRadius: 14,
-            marginTop: 20,
-            paddingHorizontal: 24,
-            paddingVertical: 12,
-          }}
-          onPress={() => navigation.goBack()}>
-          <Text className="font-semibold" style={{color: colors.onPrimary}}>
-            Go back
+      <View style={{flex: 1, backgroundColor: '#F8FAFC', alignItems: 'center', justifyContent: 'center', paddingHorizontal: 24}}>
+        <AmbientMeshBackground variant="warm" />
+        <PrismGlassCard accent="orange" radius={24} style={{padding: 24, alignItems: 'center', width: '100%', maxWidth: 360}}>
+          <Text style={{color: '#0F172A', fontWeight: '700', textAlign: 'center'}}>
+            This downloaded title is no longer available.
           </Text>
-        </TVFocusable>
+          <TVFocusable
+            hasTVPreferredFocus={isTV}
+            accessibilityRole="button"
+            borderRadius={14}
+            focusScale={1.05}
+            focusBorderColor={focusBorderColor}
+            style={{
+              backgroundColor: primary,
+              borderRadius: 14,
+              marginTop: 20,
+              paddingHorizontal: 24,
+              paddingVertical: 12,
+            }}
+            onPress={() => navigation.goBack()}>
+            <Text className="font-semibold" style={{color: colors.onPrimary}}>
+              Go back
+            </Text>
+          </TVFocusable>
+        </PrismGlassCard>
       </View>
     );
   }
@@ -244,7 +248,8 @@ const DownloadedFileDetails = ({navigation, route}: DownloadedDetailsProps) => {
   const hasArtwork = !!(metadata.background || metadata.poster);
 
   return (
-    <TVFocusGuide autoFocus={true} trapFocusRight={true} style={{flex: 1, backgroundColor: colors.background}}>
+    <TVFocusGuide autoFocus={true} trapFocusRight={true} style={{flex: 1, backgroundColor: '#F8FAFC'}}>
+      <AmbientMeshBackground variant="warm" />
 
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{paddingBottom: selecting ? 120 : 0}}>
         <DetailsHero
@@ -275,7 +280,7 @@ const DownloadedFileDetails = ({navigation, route}: DownloadedDetailsProps) => {
           onBack={() => navigation.goBack()}
         />
 
-        <View className={`bg-m3-background px-5 pb-6 ${metadata.synopsis ? '' : 'pt-3'}`}>
+        <View className={`px-5 pb-6 ${metadata.synopsis ? '' : 'pt-3'}`}>
           {seasonOptions.length > 0 ? (
             <DropdownField
               options={seasonOptions}

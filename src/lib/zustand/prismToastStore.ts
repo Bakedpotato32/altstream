@@ -2,7 +2,7 @@ import {create} from 'zustand';
 import type {PrismToastVariant} from '../../theme/prismTheme';
 
 export interface PrismToastOptions {
-  message: string;
+  message?: string;
   title?: string;
   variant?: PrismToastVariant;
   durationMs?: number;
@@ -33,7 +33,7 @@ const usePrismToastStore = create<PrismToastState>(set => ({
     set({
       toast: {
         id: nextToastId++,
-        message: options.message,
+        message: options.message ?? options.title ?? '',
         title: options.title,
         variant: options.variant ?? 'sky',
         durationMs: options.durationMs ?? 2600,

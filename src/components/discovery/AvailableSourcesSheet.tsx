@@ -22,8 +22,14 @@ import {
   ALTSTREAM_GRADIENTS,
   ALTSTREAM_SHADOWS,
   BouncyPressable,
+  FluidPressable,
   haptics,
 } from '../ui';
+import {
+  getCachedProviderHealth,
+  isSkipOfflineProvidersEnabled,
+} from '../../lib/providers/providerHealth';
+import {showPrismToast} from '../../lib/zustand/prismToastStore';
 import AppText from '../ui/Text';
 import {
   buildSearchQueries,
@@ -152,7 +158,7 @@ export const AvailableSourcesSheet: React.FC<AvailableSourcesSheetProps> = ({
 
   const orderedProviders = useMemo(() => {
     const rank = new Map(priorityProviderKeys.map((k, idx) => [k, idx]));
-    return [...installedProviders].sort((a, b) => {
+    const sorted = [...installedProviders].sort((a, b) => {
       const rankA = rank.get(providerOrderKey(a));
       const rankB = rank.get(providerOrderKey(b));
       if (rankA !== undefined && rankB !== undefined) return rankA - rankB;
@@ -160,6 +166,15 @@ export const AvailableSourcesSheet: React.FC<AvailableSourcesSheetProps> = ({
       if (rankB !== undefined) return 1;
       return a.display_name.localeCompare(b.display_name);
     });
+    if (isSkipOfflineProvidersEnabled()) {
+      const healthy = sorted.filter(
+        p => getCachedProviderHealth(p)?.status !== 'offline',
+      );
+      if (healthy.length > 0) {
+        return healthy;
+      }
+    }
+    return sorted;
   }, [installedProviders, priorityProviderKeys]);
 
   const [manualOpen, setManualOpen] = useState(false);
@@ -516,6 +531,11 @@ export const AvailableSourcesSheet: React.FC<AvailableSourcesSheetProps> = ({
           copyStreamUrlToClipboard(directStream.link);
           haptics.bouncySuccess();
           setCopiedRowKey(rowKey);
+          showPrismToast({
+            title: 'Stream URL copied to clipboard',
+            variant: 'emerald',
+            icon: 'content-copy',
+          });
           setTimeout(() => {
             setCopiedRowKey(prev => (prev === rowKey ? null : prev));
           }, 2200);
@@ -529,6 +549,11 @@ export const AvailableSourcesSheet: React.FC<AvailableSourcesSheetProps> = ({
           url: directStream.link,
           headers: directStream.headers,
           title,
+        });
+        showPrismToast({
+          title: 'Opening in external player...',
+          variant: 'sky',
+          icon: 'open-in-new',
         });
         onClose();
       } catch (err: any) {
@@ -1578,13 +1603,14 @@ export const AvailableSourcesSheet: React.FC<AvailableSourcesSheetProps> = ({
                     gap: 6,
                     paddingTop: 4,
                   }}>
-                  <BouncyPressable
+                  <FluidPressable
                     onPress={event => {
                       event?.stopPropagation?.();
                       void handleSourceHandoff(match, 'external');
                     }}
                     disabled={actionLoadingKey !== null || isResolvingRow}
                     hapticPreset="softSelect"
+                    sheenBorderRadius={999}
                     accessibilityRole="button"
                     accessibilityLabel={`Open ${match.post.title} in External Player (VLC / mpvKt / MX)`}
                     style={{
@@ -1618,15 +1644,16 @@ export const AvailableSourcesSheet: React.FC<AvailableSourcesSheetProps> = ({
                       }}>
                       Open in External Player (VLC / mpvKt / MX)
                     </AppText>
-                  </BouncyPressable>
+                  </FluidPressable>
 
-                  <BouncyPressable
+                  <FluidPressable
                     onPress={event => {
                       event?.stopPropagation?.();
                       void handleSourceHandoff(match, 'copy');
                     }}
                     disabled={actionLoadingKey !== null || isResolvingRow}
                     hapticPreset="softSelect"
+                    sheenBorderRadius={999}
                     accessibilityRole="button"
                     accessibilityLabel={`Copy Stream URL for ${match.post.title}`}
                     style={{
@@ -1660,7 +1687,7 @@ export const AvailableSourcesSheet: React.FC<AvailableSourcesSheetProps> = ({
                       }}>
                       {copiedRowKey === rowKey ? 'Copied!' : 'Copy Stream URL'}
                     </AppText>
-                  </BouncyPressable>
+                  </FluidPressable>
                 </View>
               );
 

@@ -1,5 +1,6 @@
 import ScreenSafeArea from '../components/ui/ScreenSafeArea';
-import { Platform, View, Pressable, useWindowDimensions } from 'react-native';
+import { StatusBar } from 'expo-status-bar';
+import { View, Pressable, useWindowDimensions } from 'react-native';
 import React, { useEffect, useState, useRef, useMemo, useCallback, memo } from 'react';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { HomeStackParamList, SearchStackParamList } from '../App';
@@ -10,10 +11,13 @@ import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import {useBrowsingProvider} from '../lib/hooks/useVisibleProviders';
 import { settingsStorage } from '../lib/storage';
 import { FlashList } from '@shopify/flash-list';
-
-const ExpoBlurView: React.ComponentType<any> | null =
-  Platform.OS === 'ios' ? require('expo-blur').BlurView : null;
-import SkeletonLoader from '../components/Skeleton';
+import {
+  AmbientMeshBackground,
+  PrismGlassCard,
+  PrismSkeletonBox,
+  haptics,
+} from '../components/ui';
+import useTitlePreviewStore from '../lib/zustand/titlePreviewStore';
 import { providerManager } from '../lib/services/ProviderManager';
 import IconButton from '../components/ui/IconButton';
 import AppText from '../components/ui/Text';
@@ -46,6 +50,7 @@ const ScrollListCard = memo(({
   gridPosterWidth,
   dominantRatio,
   hasTVPreferredFocus,
+  providerValue,
   onPress,
   onTVFocus,
 }: {
@@ -54,6 +59,7 @@ const ScrollListCard = memo(({
   gridPosterWidth: number;
   dominantRatio: number;
   hasTVPreferredFocus: boolean;
+  providerValue?: string;
   onPress: () => void;
   onTVFocus?: () => void;
 }) => {
@@ -125,6 +131,22 @@ const ScrollListCard = memo(({
         forgetFocus();
       }}
       onPress={handlePress}
+      onLongPress={() => {
+        haptics.mediumImpact();
+        useTitlePreviewStore.getState().showPreview({
+          peek: {
+            title: item.title,
+            poster: item.image,
+            backdrop: item.image,
+            year: item.tag,
+            rating: item.cornerTag,
+            link: item.link,
+            provider: item.provider || providerValue,
+          },
+          dismissOnRelease: false,
+          onOpenDetails: handlePress,
+        });
+      }}
       style={{
         zIndex: isFocused ? 999 : 1,
         transform: [{scale: isFocused ? 1.05 : 1}],
@@ -163,60 +185,27 @@ const ScrollListCard = memo(({
           <View
             style={{
               position: 'absolute',
-              top: 5,
-              right: 5,
-              borderRadius: 5,
+              top: 6,
+              right: 6,
+              borderRadius: 8,
               overflow: 'hidden',
               zIndex: 10,
-              elevation: 6,
-              backgroundColor: 'rgba(0, 0, 0, 0.65)',
-              shadowColor: '#000',
-              shadowOffset: { width: 0, height: 2 },
-              shadowOpacity: 0.35,
-              shadowRadius: 4,
+              backgroundColor: 'rgba(255, 255, 255, 0.92)',
+              borderWidth: 1,
+              borderColor: 'rgba(255, 255, 255, 0.98)',
+              paddingHorizontal: 7,
+              paddingVertical: 2.5,
             }}>
-            {Platform.OS === 'ios' && ExpoBlurView ? (
-              <ExpoBlurView
-                intensity={45}
-                tint="systemMaterialDark"
-                style={{
-                  backgroundColor: 'rgba(0, 0, 0, 0.20)',
-                  paddingHorizontal: 6,
-                  paddingVertical: 2,
-                }}>
-                <AppText
-                  role="labelSmallEmphasized"
-                  style={{
-                    color: '#FFFFFF',
-                    fontWeight: '800',
-                    fontSize: 9.5,
-                    letterSpacing: 0.5,
-                    textShadowColor: 'rgba(0, 0, 0, 0.85)',
-                    textShadowOffset: { width: 0, height: 1 },
-                    textShadowRadius: 3,
-                  }}>
-                  {activeTag.toUpperCase()}
-                </AppText>
-              </ExpoBlurView>
-            ) : (
-              <View
-                style={{
-                  backgroundColor: 'rgba(15, 23, 42, 0.78)',
-                  paddingHorizontal: 6,
-                  paddingVertical: 2,
-                }}>
-                <AppText
-                  role="labelSmallEmphasized"
-                  style={{
-                    color: '#FFFFFF',
-                    fontWeight: '800',
-                    fontSize: 9.5,
-                    letterSpacing: 0.5,
-                  }}>
-                  {activeTag.toUpperCase()}
-                </AppText>
-              </View>
-            )}
+            <AppText
+              role="labelSmallEmphasized"
+              style={{
+                color: '#0284C7',
+                fontWeight: '800',
+                fontSize: 9.5,
+                letterSpacing: 0.5,
+              }}>
+              {activeTag.toUpperCase()}
+            </AppText>
           </View>
         ) : null}
       </View>
@@ -378,16 +367,16 @@ const ScrollList = ({ route }: Props): React.ReactElement => {
             ? 'flex flex-col m-3 items-center'
             : 'flex-row m-3 items-center'
         }>
-        <SkeletonLoader
+        <PrismSkeletonBox
           height={viewType === 1 ? defaultSkeletonHeight : listSkeletonHeight}
           width={viewType === 1 ? gridPosterWidth : listSkeletonWidth}
-          marginVertical={0}
+          borderRadius={14}
         />
-        <SkeletonLoader
-          height={viewType === 1 ? 12 : 18}
-          width={viewType === 1 ? gridPosterWidth : '65%'}
-          marginVertical={viewType === 1 ? 8 : 0}
-          style={viewType === 1 ? undefined : { marginLeft: 12 }}
+        <PrismSkeletonBox
+          height={viewType === 1 ? 12 : 16}
+          width={viewType === 1 ? gridPosterWidth * 0.8 : 160}
+          borderRadius={6}
+          style={viewType === 1 ? {marginTop: 8} : {marginLeft: 12}}
         />
       </View>
     );
@@ -404,30 +393,36 @@ const ScrollList = ({ route }: Props): React.ReactElement => {
   );
 
   return (
-    <ScreenSafeArea className="h-full w-full bg-m3-background p-4">
-      <View className="w-full px-4 font-semibold my-6 flex-row justify-between items-center">
-        <View style={{flexDirection: 'row', alignItems: 'center', gap: 12, flex: 1}}>
-          <IconButton
-            icon="arrow-left"
-            label="Back"
-            onPress={() => navigation.goBack()}
-          />
-          <AppText
-            role="headlineLargeEmphasized"
-            numberOfLines={1}
-            className="flex-1 text-m3-on-background">
-            {route.params.title}
-          </AppText>
-        </View>
-        <IconButton
-          icon={viewType === 1 ? 'view-grid-outline' : 'view-list-outline'}
-          label={viewType === 1 ? 'Switch to list view' : 'Switch to grid view'}
-          onPress={() => {
-            const newViewType = viewType === 1 ? 2 : 1;
-            setViewType(newViewType);
-            settingsStorage.setListViewType(newViewType);
-          }}
-        />
+    <ScreenSafeArea style={{flex: 1, backgroundColor: '#F8FAFC'}}>
+      <StatusBar style="dark" />
+      <AmbientMeshBackground variant="sky" />
+      <View style={{paddingHorizontal: 16, paddingTop: 10, paddingBottom: 8}}>
+        <PrismGlassCard accent="sky" radius={22} elevation="soft">
+          <View className="w-full px-3 py-2 flex-row justify-between items-center">
+            <View style={{flexDirection: 'row', alignItems: 'center', gap: 10, flex: 1}}>
+              <IconButton
+                icon="arrow-left"
+                label="Back"
+                onPress={() => navigation.goBack()}
+              />
+              <AppText
+                role="titleLargeEmphasized"
+                numberOfLines={1}
+                style={{flex: 1, color: '#0F172A', fontWeight: '800'}}>
+                {route.params.title}
+              </AppText>
+            </View>
+            <IconButton
+              icon={viewType === 1 ? 'view-grid-outline' : 'view-list-outline'}
+              label={viewType === 1 ? 'Switch to list view' : 'Switch to grid view'}
+              onPress={() => {
+                const newViewType = viewType === 1 ? 2 : 1;
+                setViewType(newViewType);
+                settingsStorage.setListViewType(newViewType);
+              }}
+            />
+          </View>
+        </PrismGlassCard>
       </View>
       <View className="flex-1 w-full">
         <FlashList
@@ -458,6 +453,7 @@ const ScrollList = ({ route }: Props): React.ReactElement => {
                 gridPosterWidth={gridPosterWidth}
                 dominantRatio={dominantRatio}
                 hasTVPreferredFocus={isTV && index === 0 && !initialCardFocused}
+                providerValue={route.params.providerValue || provider?.value}
                 onTVFocus={initialCardFocused ? undefined : markInitialCardFocused}
                 onPress={() =>
                   navigation.navigate('Info', {

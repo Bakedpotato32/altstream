@@ -24,6 +24,7 @@ import {useSafeAreaInsets} from 'react-native-safe-area-context';
 import type {HomeStackParamList, RootStackParamList} from '../../App';
 import {sanitizeRating} from '../../components/MediaPosterCard';
 import AvailableSourcesSheet from '../../components/discovery/AvailableSourcesSheet';
+import {InlineTrailerModal} from '../../components/discovery/InlineTrailerModal';
 import {useFloatingTabBarInset} from '../../components/navigation/FloatingTabBarInsetContext';
 import {TVFocusable, TVFocusGuide} from '../../components/tv';
 import {
@@ -32,13 +33,16 @@ import {
   ALTSTREAM_GLASS,
   ALTSTREAM_GRADIENTS,
   ALTSTREAM_SHADOWS,
-  AmbientCanvas,
-  BouncyPressable,
-  EpisodeListGlassSkeleton,
+  AmbientMeshBackground,
+  FluidPressable,
   GlassSurface,
+  PrismGlassCard,
+  PrismEpisodeRowSkeleton,
   haptics,
 } from '../../components/ui';
 import AppText from '../../components/ui/Text';
+import {showPrismToast} from '../../lib/zustand/prismToastStore';
+import useTitlePreviewStore from '../../lib/zustand/titlePreviewStore';
 import {
   deriveAmbientTint,
   fetchDiscoverySeasonEpisodes,
@@ -122,6 +126,8 @@ const DiscoveryDetails = ({route, navigation}: Props) => {
   const castScrollRef = useRef<ScrollView>(null);
   const similarScrollRef = useRef<ScrollView>(null);
   const [synopsisExpanded, setSynopsisExpanded] = useState(false);
+  const [trailerModalVisible, setTrailerModalVisible] = useState(false);
+  const handledAutoIntentRef = useRef<string>('');
 
   const registerPrimaryFocus = useCallback(() => {
     if (!isTV) return;
@@ -235,6 +241,11 @@ const DiscoveryDetails = ({route, navigation}: Props) => {
       useWatchListStore.getState();
     if (inWatchlist) {
       removeItem(item.id);
+      showPrismToast({
+        title: `Removed "${item.title}" from Watchlist`,
+        variant: 'orange',
+        icon: 'bookmark-minus-outline',
+      });
     } else if (collections.length > 0) {
       setItemCollections(
         {
@@ -245,6 +256,11 @@ const DiscoveryDetails = ({route, navigation}: Props) => {
         },
         [collections[0].id],
       );
+      showPrismToast({
+        title: `Saved "${item.title}" to Watchlist`,
+        variant: 'emerald',
+        icon: 'bookmark-check',
+      });
     }
   }, [inWatchlist, item.backdrop, item.id, item.poster, item.source, item.title]);
 
@@ -385,10 +401,16 @@ const DiscoveryDetails = ({route, navigation}: Props) => {
   );
 
   const handleOpenTrailer = useCallback(() => {
-    const primaryTrailer = item.trailers?.[0];
-    if (!primaryTrailer?.url) return;
-    Linking.openURL(primaryTrailer.url).catch(() => {});
-  }, [item.trailers]);
+    haptics.lightTap();
+    if (item.trailers && item.trailers.length > 0) {
+      setTrailerModalVisible(true);
+      return;
+    }
+    const ytFallback = `https://www.youtube.com/results?search_query=${encodeURIComponent(
+      `${item.title} ${item.year || ''} official trailer`.trim(),
+    )}`;
+    Linking.openURL(ytFallback).catch(() => {});
+  }, [item.title, item.trailers, item.year]);
 
   const handleOpenSimilar = useCallback(
     (sim: DiscoveryItem) => {
@@ -401,6 +423,32 @@ const DiscoveryDetails = ({route, navigation}: Props) => {
     if (selectedSeason === null) return [];
     return seasonEpisodesMap[selectedSeason] ?? [];
   }, [seasonEpisodesMap, selectedSeason]);
+
+  useEffect(() => {
+    const intentKey = `${route.params.item.id}:${Boolean(route.params.autoPlay)}:${Boolean(route.params.openTrailer)}`;
+    if (handledAutoIntentRef.current === intentKey) return;
+    if (route.params.openTrailer && item.trailers && item.trailers.length > 0) {
+      handledAutoIntentRef.current = intentKey;
+      setTrailerModalVisible(true);
+      return;
+    }
+    if (route.params.autoPlay) {
+      handledAutoIntentRef.current = intentKey;
+      if (item.mediaType === 'movie') {
+        setSheetVisible(true);
+      } else if (activeEpisodes.length > 0) {
+        handlePlayEpisode(activeEpisodes[0]);
+      }
+    }
+  }, [
+    activeEpisodes,
+    handlePlayEpisode,
+    item.mediaType,
+    item.trailers,
+    route.params.autoPlay,
+    route.params.item.id,
+    route.params.openTrailer,
+  ]);
 
   const validRating = sanitizeRating(item.rating);
   const yearNum = item.year ? Number(item.year) : NaN;
@@ -442,7 +490,7 @@ const DiscoveryDetails = ({route, navigation}: Props) => {
       trapFocusDown={true}
       style={{flex: 1, backgroundColor: ALTSTREAM_COLORS.canvas.alabaster}}>
       <StatusBar style="dark" />
-      <AmbientCanvas
+      <AmbientMeshBackground
         washColors={ambientTint.washColors}
         orbTopColor={ambientTint.orbTopColor}
         orbMidColor={ambientTint.orbMidColor}
@@ -508,9 +556,10 @@ const DiscoveryDetails = ({route, navigation}: Props) => {
                 />
               </TVFocusable>
             ) : (
-              <BouncyPressable
+              <FluidPressable
                 accessibilityRole="button"
                 accessibilityLabel="Back"
+                sheenBorderRadius={22}
                 onPress={() => navigation.goBack()}
                 hapticPreset="lightTap"
                 style={{
@@ -529,7 +578,7 @@ const DiscoveryDetails = ({route, navigation}: Props) => {
                   size={22}
                   color={ALTSTREAM_COLORS.text.primary}
                 />
-              </BouncyPressable>
+              </FluidPressable>
             )}
 
             <View style={{flexDirection: 'row', alignItems: 'center', gap: 8}}>
@@ -592,9 +641,10 @@ const DiscoveryDetails = ({route, navigation}: Props) => {
                 </>
               ) : (
                 <>
-                  <BouncyPressable
+                  <FluidPressable
                     onPress={handleToggleWatchlist}
                     hapticPreset="softSelect"
+                    sheenBorderRadius={21}
                     accessibilityRole="button"
                     accessibilityLabel={inWatchlist ? 'Remove from Watchlist' : 'Add to Watchlist'}
                     style={{
@@ -621,11 +671,12 @@ const DiscoveryDetails = ({route, navigation}: Props) => {
                           : ALTSTREAM_COLORS.text.primary
                       }
                     />
-                  </BouncyPressable>
+                  </FluidPressable>
 
-                  <BouncyPressable
+                  <FluidPressable
                     onPress={handleShare}
                     hapticPreset="lightTap"
+                    sheenBorderRadius={21}
                     accessibilityRole="button"
                     accessibilityLabel="Share title"
                     style={{
@@ -644,7 +695,7 @@ const DiscoveryDetails = ({route, navigation}: Props) => {
                       size={19}
                       color={ALTSTREAM_COLORS.accents.skyDeep}
                     />
-                  </BouncyPressable>
+                  </FluidPressable>
                 </>
               )}
             </View>
@@ -936,11 +987,12 @@ const DiscoveryDetails = ({route, navigation}: Props) => {
                 </LinearGradient>
               </TVFocusable>
             ) : (
-              <BouncyPressable
+              <FluidPressable
                 accessibilityRole="button"
                 accessibilityLabel="Find Streams"
                 onPress={handleOpenStreamsForTitle}
                 hapticPreset="lightTap"
+                sheenBorderRadius={999}
                 style={{
                   borderRadius: 999,
                   overflow: 'hidden',
@@ -949,7 +1001,7 @@ const DiscoveryDetails = ({route, navigation}: Props) => {
                   ...ALTSTREAM_SHADOWS.sky,
                 }}>
                 <LinearGradient
-                  colors={[...ALTSTREAM_GRADIENTS.ocean.colors]}
+                  colors={['#0EA5E9', '#10B981']}
                   start={{x: 0, y: 0}}
                   end={{x: 1, y: 0}}
                   style={{
@@ -971,7 +1023,7 @@ const DiscoveryDetails = ({route, navigation}: Props) => {
                     Find Streams
                   </AppText>
                 </LinearGradient>
-              </BouncyPressable>
+              </FluidPressable>
             )}
 
             <View style={{flexDirection: 'row', gap: 10}}>
@@ -1012,9 +1064,10 @@ const DiscoveryDetails = ({route, navigation}: Props) => {
                     </AppText>
                   </TVFocusable>
                 ) : (
-                  <BouncyPressable
+                  <FluidPressable
                     onPress={handleOpenTrailer}
                     hapticPreset="softSelect"
+                    sheenBorderRadius={999}
                     containerStyle={{flex: 1}}
                     style={{
                       flexDirection: 'row',
@@ -1041,7 +1094,7 @@ const DiscoveryDetails = ({route, navigation}: Props) => {
                       }}>
                       Trailer
                     </AppText>
-                  </BouncyPressable>
+                  </FluidPressable>
                 )
               ) : null}
 
@@ -1091,9 +1144,10 @@ const DiscoveryDetails = ({route, navigation}: Props) => {
                   </AppText>
                 </TVFocusable>
               ) : (
-                <BouncyPressable
+                <FluidPressable
                   onPress={handleToggleWatchlist}
                   hapticPreset="softSelect"
+                  sheenBorderRadius={999}
                   containerStyle={{flex: 1}}
                   style={{
                     flexDirection: 'row',
@@ -1130,7 +1184,7 @@ const DiscoveryDetails = ({route, navigation}: Props) => {
                     }}>
                     {inWatchlist ? 'In Watchlist' : 'Watchlist'}
                   </AppText>
-                </BouncyPressable>
+                </FluidPressable>
               )}
             </View>
 
@@ -1217,7 +1271,7 @@ const DiscoveryDetails = ({route, navigation}: Props) => {
                         </AppText>
                       </TVFocusable>
                     ) : (
-                      <BouncyPressable
+                      <FluidPressable
                         onPress={() => setSynopsisExpanded(prev => !prev)}
                         hapticPreset="lightTap"
                         style={{alignSelf: 'flex-start', paddingVertical: 2}}>
@@ -1229,7 +1283,7 @@ const DiscoveryDetails = ({route, navigation}: Props) => {
                           }}>
                           {synopsisExpanded ? 'Show less' : 'Read more'}
                         </AppText>
-                      </BouncyPressable>
+                      </FluidPressable>
                     )
                   ) : null}
                 </>
@@ -1333,10 +1387,11 @@ const DiscoveryDetails = ({route, navigation}: Props) => {
                     );
                   }
                   return (
-                    <BouncyPressable
+                    <FluidPressable
                       key={season.seasonNumber}
                       onPress={() => setSelectedSeason(season.seasonNumber)}
                       hapticPreset="softSelect"
+                      sheenBorderRadius={999}
                       style={{
                         paddingHorizontal: 14,
                         paddingVertical: 8,
@@ -1359,13 +1414,13 @@ const DiscoveryDetails = ({route, navigation}: Props) => {
                         }}>
                         {season.name} ({season.episodeCount})
                       </AppText>
-                    </BouncyPressable>
+                    </FluidPressable>
                   );
                 })}
               </ScrollView>
 
               {episodesLoading ? (
-                <EpisodeListGlassSkeleton />
+                <PrismEpisodeRowSkeleton count={4} />
               ) : activeEpisodes.length > 0 ? (
                 <View style={{gap: 10}}>
                   {activeEpisodes.map(ep => {
@@ -1556,11 +1611,12 @@ const DiscoveryDetails = ({route, navigation}: Props) => {
                     }
 
                     return (
-                      <BouncyPressable
+                      <FluidPressable
                         key={epKey}
                         onPress={() => handlePlayEpisode(ep)}
                         hapticPreset="lightTap"
                         pressScale={0.985}
+                        sheenBorderRadius={18}
                         accessibilityRole="button"
                         accessibilityLabel={`Play S${ep.seasonNumber} E${ep.episodeNumber} ${ep.name}`}
                         style={{
@@ -1580,12 +1636,13 @@ const DiscoveryDetails = ({route, navigation}: Props) => {
                         {episodeInnerContent}
 
                         {/* Frosted-Glass Sources Pill */}
-                        <BouncyPressable
+                        <FluidPressable
                           onPress={event => {
                             event?.stopPropagation?.();
                             handleFindEpisodeStreams(ep);
                           }}
                           hapticPreset="lightTap"
+                          sheenBorderRadius={999}
                           accessibilityRole="button"
                           accessibilityLabel={`Open sources for S${ep.seasonNumber} E${ep.episodeNumber}`}
                           style={{
@@ -1613,8 +1670,8 @@ const DiscoveryDetails = ({route, navigation}: Props) => {
                             }}>
                             Sources
                           </AppText>
-                        </BouncyPressable>
-                      </BouncyPressable>
+                        </FluidPressable>
+                      </FluidPressable>
                     );
                   })}
                 </View>
@@ -1815,10 +1872,30 @@ const DiscoveryDetails = ({route, navigation}: Props) => {
                       </AppText>
                     </TVFocusable>
                   ) : (
-                    <BouncyPressable
+                    <FluidPressable
                       key={sim.id}
                       onPress={() => handleOpenSimilar(sim)}
+                      onLongPress={() => {
+                        haptics.mediumImpact();
+                        useTitlePreviewStore.getState().showPreview({
+                          peek: {
+                            title: sim.title,
+                            poster: sim.poster,
+                            backdrop: sim.backdrop || sim.poster,
+                            year: sim.year,
+                            rating: sim.rating,
+                            mediaType: sim.mediaType,
+                            overview: sim.overview,
+                            link: sim.id,
+                            provider: sim.source,
+                            discoveryItem: sim,
+                          },
+                          dismissOnRelease: false,
+                          onOpenDetails: () => handleOpenSimilar(sim),
+                        });
+                      }}
                       hapticPreset="lightTap"
+                      sheenBorderRadius={18}
                       style={{
                         width: 116,
                         gap: 6,
@@ -1851,7 +1928,7 @@ const DiscoveryDetails = ({route, navigation}: Props) => {
                         }}>
                         {sim.title}
                       </AppText>
-                    </BouncyPressable>
+                    </FluidPressable>
                   ),
                 )}
               </ScrollView>
@@ -1945,9 +2022,10 @@ const DiscoveryDetails = ({route, navigation}: Props) => {
                 </AppText>
               </TVFocusable>
             ) : (
-              <BouncyPressable
+              <FluidPressable
                 onPress={handleCancelInstantPlay}
                 hapticPreset="lightTap"
+                sheenBorderRadius={999}
                 accessibilityRole="button"
                 accessibilityLabel="Cancel instant play"
                 style={{
@@ -1966,7 +2044,7 @@ const DiscoveryDetails = ({route, navigation}: Props) => {
                   }}>
                   Cancel
                 </AppText>
-              </BouncyPressable>
+              </FluidPressable>
             )}
           </GlassSurface>
         </View>
@@ -1983,6 +2061,13 @@ const DiscoveryDetails = ({route, navigation}: Props) => {
         onClose={() => setSheetVisible(false)}
         onPlayStream={handlePlayResolved}
         onOpenProviderInfo={handleSelectMatch}
+      />
+
+      <InlineTrailerModal
+        visible={trailerModalVisible}
+        title={item.title}
+        trailers={item.trailers || []}
+        onClose={() => setTrailerModalVisible(false)}
       />
     </TVFocusGuide>
   );

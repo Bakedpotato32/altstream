@@ -3,7 +3,12 @@ import ReactNativeHapticFeedback, {
 } from 'react-native-haptic-feedback';
 import {settingsStorage} from '../../lib/storage';
 
-export type HapticPreset = 'lightTap' | 'softSelect' | 'bouncySuccess';
+export type HapticPreset =
+  | 'lightTap'
+  | 'softSelect'
+  | 'bouncySuccess'
+  | 'mediumImpact'
+  | 'success';
 
 const HAPTIC_OPTIONS = {
   enableVibrateFallback: true,
@@ -14,6 +19,8 @@ const PRESET_TO_TYPE: Record<HapticPreset, HapticFeedbackTypes> = {
   lightTap: 'impactLight',
   softSelect: 'selection',
   bouncySuccess: 'notificationSuccess',
+  mediumImpact: 'impactMedium',
+  success: 'notificationSuccess',
 };
 
 const isHapticEnabled = (): boolean => {
@@ -38,10 +45,14 @@ export const triggerHaptic = (preset: HapticPreset): void => {
 export const lightTap = (): void => triggerHaptic('lightTap');
 export const softSelect = (): void => triggerHaptic('softSelect');
 export const bouncySuccess = (): void => triggerHaptic('bouncySuccess');
+export const mediumImpact = (): void => triggerHaptic('mediumImpact');
+export const success = (): void => triggerHaptic('success');
 
 export const haptics = {
   lightTap,
   softSelect,
   bouncySuccess,
+  mediumImpact,
+  success,
   trigger: triggerHaptic,
 } as const;

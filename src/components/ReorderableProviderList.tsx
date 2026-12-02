@@ -21,6 +21,20 @@ import {
 import ProviderIcon from './ProviderIcon';
 import ProviderAdultBadge from './ProviderAdultBadge';
 import {ALTSTREAM_COLORS} from './ui/altstreamTheme';
+import {PrismGlassCard} from './ui/PrismGlassCard';
+import {
+  getProviderHealthKey,
+  type ProviderHealthEntry,
+} from '../lib/providers/providerHealth';
+
+const CIRCLE_ACCENTS = ['sky', 'emerald', 'orange', 'coral', 'cyan'] as const;
+const CIRCLE_COLORS: Record<(typeof CIRCLE_ACCENTS)[number], {bg: string; fg: string}> = {
+  sky: {bg: '#E0F2FE', fg: '#0284C7'},
+  emerald: {bg: '#D1FAE5', fg: '#059669'},
+  orange: {bg: '#FEF3C7', fg: '#D97706'},
+  coral: {bg: '#FFE4E6', fg: '#E11D48'},
+  cyan: {bg: '#CFFAFE', fg: '#0E7490'},
+};
 
 const LONG_PRESS_MS = 300;
 const SETTLE_MS = 120;
@@ -29,6 +43,7 @@ interface ReorderableProviderListProps {
   providers: ProviderExtension[];
   selectedValue: string;
   primary: string;
+  healthMap?: Record<string, ProviderHealthEntry>;
   onSelect: (provider: ProviderExtension) => void;
 }
 
@@ -41,6 +56,7 @@ const ReorderableProviderList = ({
   providers,
   selectedValue,
   primary,
+  healthMap,
   onSelect,
 }: ReorderableProviderListProps) => {
   const [order, setOrder] = useState(providers);
@@ -106,6 +122,7 @@ const ReorderableProviderList = ({
           count={order.length}
           isSelected={item.value === selectedValue}
           primary={primary}
+          health={healthMap?.[getProviderHealthKey(item)]}
           rowHeight={rowHeight}
           dragFrom={dragFrom}
           dragY={dragY}
@@ -125,6 +142,7 @@ interface ProviderRowProps {
   count: number;
   isSelected: boolean;
   primary: string;
+  health?: ProviderHealthEntry;
   rowHeight: SharedValue<number>;
   dragFrom: SharedValue<number>;
   dragY: SharedValue<number>;
@@ -150,6 +168,7 @@ const ProviderRow = memo(
     count,
     isSelected,
     primary,
+    health,
     rowHeight,
     dragFrom,
     dragY,
@@ -253,53 +272,125 @@ const ProviderRow = memo(
       return {backgroundColor: `rgba(14, 165, 233, ${opacity})`};
     });
 
+    const circleTone = CIRCLE_COLORS[CIRCLE_ACCENTS[index % CIRCLE_ACCENTS.length]];
+    const healthLabel =
+      health?.status === 'fast'
+        ? `Fast • ${health.latencyMs ?? 80}ms`
+        : health?.status === 'slow'
+          ? `Slow • ${health.latencyMs ?? 800}ms`
+          : health?.status === 'offline'
+            ? 'Offline'
+            : undefined;
+    const healthBadgeColors =
+      health?.status === 'fast'
+        ? {bg: '#D1FAE5', text: '#059669', dot: '#10B981'}
+        : health?.status === 'slow'
+          ? {bg: '#FEF3C7', text: '#D97706', dot: '#F59E0B'}
+          : {bg: '#FFE4E6', text: '#E11D48', dot: '#F43F5E'};
+
     return (
       <GestureDetector gesture={gesture}>
         <Animated.View
           onLayout={onLayout}
-          style={[{paddingVertical: 2}, rowStyle]}
+          style={[{paddingVertical: 4}, rowStyle]}
           accessibilityRole="button"
           accessibilityLabel={item.display_name}
           accessibilityHint="Hold and drag to reorder"
           accessibilityState={{selected: isSelected}}>
-          <Animated.View
-            style={[
-              {
-                alignItems: 'center',
-                borderRadius: 12,
-                flexDirection: 'row',
-                justifyContent: 'space-between',
-                paddingHorizontal: 14,
-                paddingVertical: 13,
-              },
-              backgroundStyle,
-            ]}>
-            <View style={{alignItems: 'center', flexDirection: 'row', flex: 1}}>
-              <ProviderIcon
-                uri={item.icon}
-                name={item.display_name}
-                size={20}
-                background={ALTSTREAM_COLORS.canvas.skyMist}
-                color={isSelected ? primary : ALTSTREAM_COLORS.text.secondary}
-              />
-              <Text
-                numberOfLines={1}
-                className="ml-2.5 text-[15.5px]"
-                style={{
-                  flexShrink: 1,
-                  color: isSelected
-                    ? ALTSTREAM_COLORS.text.primary
-                    : ALTSTREAM_COLORS.text.secondary,
-                  fontWeight: isSelected ? '700' : '500',
-                }}>
-                {item.display_name}
-              </Text>
-              {item.adult === true && <ProviderAdultBadge />}
-            </View>
-            {isSelected && (
-              <MaterialIcons name="check" size={20} color={primary} />
-            )}
-          </Animated.View>
+          <PrismGlassCard
+            accent={
+              isSelected
+                ? 'sky'
+                : CIRCLE_ACCENTS[index % CIRCLE_ACCENTS.length]
+            }
+            radius={18}
+            elevation={isSelected ? 'sky' : 'soft'}>
+            <Animated.View
+              style={[
+                {
+                  alignItems: 'center',
+                  borderRadius: 18,
+                  flexDirection: 'row',
+                  justifyContent: 'space-between',
+                  paddingHorizontal: 11,
+                  paddingVertical: 10,
+                  gap: 8,
+                },
+                backgroundStyle,
+              ]}>
+              <View style={{alignItems: 'center', flexDirection: 'row', flex: 1, minWidth: 0, gap: 9}}>
+                <View
+                  style={{
+                    width: 34,
+                    height: 34,
+                    borderRadius: 17,
+                    backgroundColor: circleTone.bg,
+                    borderWidth: 1,
+                    borderColor: 'rgba(255, 255, 255, 0.94)',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                  }}>
+                  <ProviderIcon
+                    uri={item.icon}
+                    name={item.display_name}
+                    size={18}
+                    background={circleTone.bg}
+                    color={isSelected ? primary : circleTone.fg}
+                  />
+                </View>
+                <View style={{flex: 1, minWidth: 0}}>
+                  <View style={{flexDirection: 'row', alignItems: 'center', gap: 4}}>
+                    <Text
+                      numberOfLines={1}
+                      style={{
+                        flexShrink: 1,
+                        fontSize: 14,
+                        color: ALTSTREAM_COLORS.text.primary,
+                        fontWeight: isSelected ? '800' : '600',
+                      }}>
+                      {item.display_name}
+                    </Text>
+                    {item.adult === true && <ProviderAdultBadge />}
+                  </View>
+                  {healthLabel ? (
+                    <View
+                      style={{
+                        flexDirection: 'row',
+                        alignItems: 'center',
+                        alignSelf: 'flex-start',
+                        gap: 4,
+                        marginTop: 3,
+                        paddingHorizontal: 6,
+                        paddingVertical: 2,
+                        borderRadius: 999,
+                        backgroundColor: healthBadgeColors.bg,
+                      }}>
+                      <View
+                        style={{
+                          width: 5,
+                          height: 5,
+                          borderRadius: 3,
+                          backgroundColor: healthBadgeColors.dot,
+                        }}
+                      />
+                      <Text
+                        numberOfLines={1}
+                        style={{
+                          fontSize: 10,
+                          fontWeight: '700',
+                          color: healthBadgeColors.text,
+                        }}>
+                        {healthLabel}
+                      </Text>
+                    </View>
+                  ) : null}
+                </View>
+              </View>
+              {isSelected && (
+                <MaterialIcons name="check-circle" size={19} color={primary} />
+              )}
+            </Animated.View>
+          </PrismGlassCard>
         </Animated.View>
       </GestureDetector>
     );

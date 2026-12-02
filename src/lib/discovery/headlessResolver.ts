@@ -7,6 +7,10 @@ import {
 } from '../contentCache';
 import {registerTitleMetadataHint} from '../player/skipTimes';
 import {providerOrderKey} from '../providerOrder';
+import {
+  getCachedProviderHealth,
+  isSkipOfflineProvidersEnabled,
+} from '../providers/providerHealth';
 import type {EpisodeLink, Info, Link, Post} from '../providers/types';
 import {extensionManager, providerManager} from '../services';
 import {cacheStorage, settingsStorage} from '../storage';
@@ -860,8 +864,13 @@ export async function resolveDiscoveryInstantPlayback({
     .map(k => providerByKey.get(k))
     .filter((p): p is ProviderExtension => Boolean(p));
 
-  const candidatePool =
+  const basePool =
     orderedPriority.length > 0 ? orderedPriority : installedProviders;
+  const healthFilteredPool = isSkipOfflineProvidersEnabled()
+    ? basePool.filter(p => getCachedProviderHealth(p)?.status !== 'offline')
+    : basePool;
+  const candidatePool =
+    healthFilteredPool.length > 0 ? healthFilteredPool : basePool;
   const topCandidates = candidatePool
     .filter(p => p.value !== triedStickyProviderValue)
     .slice(0, 3);

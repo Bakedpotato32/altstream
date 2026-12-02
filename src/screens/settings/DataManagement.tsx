@@ -31,6 +31,8 @@ import {
 } from '../../lib/sync/syncService';
 import {isTV} from '../../lib/tv';
 import {showAppDialog} from '../../lib/zustand/appDialogStore';
+import {showPrismToast} from '../../lib/zustand/prismToastStore';
+import {OneTapBackupCard} from './components/OneTapBackupCard';
 import {useM3Colors} from '../../theme/M3PaletteContext';
 
 type Props = NativeStackScreenProps<SettingsStackParamList, 'DataManagement'>;
@@ -76,7 +78,11 @@ export default function DataManagement({navigation}: Props) {
           variant: 'destructive',
           onPress: () => {
             clearSyncedWatchProgress();
-            ToastAndroid.show('Watch progress cleared', ToastAndroid.SHORT);
+            showPrismToast({
+              title: 'Watch progress cleared',
+              variant: 'sky',
+              icon: 'history',
+            });
           },
         },
       ],
@@ -91,7 +97,11 @@ export default function DataManagement({navigation}: Props) {
       });
     }
     await clearAppCache();
-    ToastAndroid.show('App cache cleared', ToastAndroid.SHORT);
+    showPrismToast({
+      title: 'App cache cleared',
+      variant: 'emerald',
+      icon: 'broom',
+    });
   }, []);
 
   const confirmClearWebViewData = useCallback(() => {
@@ -265,6 +275,10 @@ export default function DataManagement({navigation}: Props) {
             onPress={confirmClearWatchProgress}
           />
         </SettingsSection>
+
+        <View style={{marginBottom: 22}}>
+          <OneTapBackupCard />
+        </View>
 
         <SettingsSection title="Backup & Cache">
           <SettingsRow

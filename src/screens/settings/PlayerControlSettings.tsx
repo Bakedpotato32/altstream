@@ -7,6 +7,7 @@ import PlayerControlArrangement from '../../components/PlayerControlArrangement'
 import AppText from '../../components/ui/Text';
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import {TVFocusable, TVFocusGuide} from '../../components/tv';
+import {AmbientMeshBackground, PrismGlassCard} from '../../components/ui';
 import {GestureHandlerRootView} from 'react-native-gesture-handler';
 import type {PlayerControl} from '../../components/PlayerControlBar';
 import {PLAYER_CONTROL_IDS} from '../../lib/player/controlLayout';
@@ -53,8 +54,9 @@ export default function PlayerControlSettings({navigation}: Props) {
     return () => sub.remove();
   }, [navigation]));
   return (
-    <GestureHandlerRootView style={{flex: 1}}>
-      <TVFocusGuide autoFocus style={{flex: 1, backgroundColor: colors.background, padding: 20}}>
+    <GestureHandlerRootView style={{flex: 1, backgroundColor: '#F8FAFC'}}>
+      <AmbientMeshBackground variant="sky" />
+      <TVFocusGuide autoFocus style={{flex: 1, backgroundColor: 'transparent', padding: 20}}>
         <View style={{flexDirection: 'row', alignItems: 'center', marginBottom: 12}}>
           <TVFocusable ref={backRef} onLayout={() => { const handle = findNodeHandle(backRef.current); if (handle) setBackHandle(handle); }}
             nextFocusDown={entryHandle} hasTVPreferredFocus={isTV} accessibilityLabel="Go back"

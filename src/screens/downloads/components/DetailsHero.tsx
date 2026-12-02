@@ -137,7 +137,7 @@ export default function DetailsHero({
       </View>
 
       {synopsis ? (
-        <View className="bg-m3-background px-5 pt-3">
+        <View className="px-5 pt-3">
           <View className="mb-7">
             <Text
               className="mb-2 text-xl font-bold"

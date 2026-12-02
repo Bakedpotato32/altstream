@@ -67,8 +67,10 @@ import {
   ALTSTREAM_GRADIENTS,
   ALTSTREAM_SHADOWS,
 } from './ui/altstreamTheme';
-import BouncyPressable from './ui/BouncyPressable';
-import {HeroGlassSkeleton} from './ui/GlassSkeleton';
+import {AmbientMeshBackground} from './ui/AmbientMeshBackground';
+import {FluidPressable} from './ui/FluidPressable';
+import {PrismGlassCard} from './ui/PrismGlassCard';
+import {PrismHeroSkeleton} from './ui/PrismSkeleton';
 import {sanitizeRating} from './MediaPosterCard';
 import type {DiscoveryItem} from '../lib/discovery';
 
@@ -179,8 +181,10 @@ const HeroTopButton = React.forwardRef<
           focusBorderColor={focusBorderColor}
           style={{
             alignItems: 'center',
-            backgroundColor: filled ? '#282828' : 'rgba(0, 0, 0, 0.45)',
-            borderColor: filled ? '#404040' : 'rgba(255, 255, 255, 0.15)',
+            backgroundColor: filled
+              ? 'rgba(255, 255, 255, 0.90)'
+              : 'rgba(255, 255, 255, 0.68)',
+            borderColor: 'rgba(255, 255, 255, 0.95)',
             borderRadius: 24,
             borderWidth: 1,
             height: 48,
@@ -192,7 +196,7 @@ const HeroTopButton = React.forwardRef<
             <MaterialCommunityIcons
               name={icon}
               size={28}
-              color={filled ? '#FFFFFF' : focused ? '#FFFFFF' : iconColor}
+              color={filled || focused ? '#0EA5E9' : iconColor}
             />
           )}
         </TVFocusable>
@@ -200,13 +204,14 @@ const HeroTopButton = React.forwardRef<
     }
 
     return (
-      <BouncyPressable
+      <FluidPressable
         onLayout={onLayout}
         accessibilityLabel={label}
         accessibilityRole="button"
         disabled={disabled}
         onPress={onPress}
         pressScale={0.92}
+        sheenBorderRadius={24}
         style={{
           backgroundColor: filled ? ALTSTREAM_GLASS.surfaceElevated : ALTSTREAM_GLASS.surface,
           borderRadius: 24,
@@ -224,7 +229,7 @@ const HeroTopButton = React.forwardRef<
           size={filled ? 24 : 26}
           color={filled ? ALTSTREAM_COLORS.accents.sky : ALTSTREAM_COLORS.text.primary}
         />
-      </BouncyPressable>
+      </FluidPressable>
     );
   },
 );
@@ -666,20 +671,20 @@ const Hero = memo(
     }, [currentDiscovery, hero, heroData, navigation, onSelectDiscoveryItem, provider.value]);
 
     if (isLoading && !imageUri && !isTV) {
-      return <HeroGlassSkeleton />;
+      return <PrismHeroSkeleton />;
     }
 
     return (
       <GestureDetector gesture={swipeGesture}>
         <View
           style={{
-            backgroundColor: isTV ? colors.surfaceContainerLow : '#0F172A',
+            backgroundColor: isTV ? colors.surfaceContainerLow : '#E0F2FE',
             borderRadius: isTV ? 0 : 28,
             borderBottomLeftRadius: 28,
             borderBottomRightRadius: 28,
             borderWidth: isTV ? 0 : 1.5,
-            borderColor: isTV ? 'transparent' : 'rgba(255, 255, 255, 0.92)',
-            height: isTV ? HERO_HEIGHT : 412,
+            borderColor: isTV ? 'transparent' : 'rgba(255, 255, 255, 0.94)',
+            height: isTV ? HERO_HEIGHT : 418,
             marginTop: isTV ? 0 : 2,
             marginHorizontal: isTV ? 0 : 16,
             overflow: 'hidden',
@@ -687,18 +692,18 @@ const Hero = memo(
           }}>
           <Animated.View style={[{position: 'absolute', inset: 0}, dragStyle]}>
             {!imageUri ? (
-              <View
-                style={{
-                  flex: 1,
-                  backgroundColor: isTV ? colors.surfaceContainerHighest : '#1E293B',
-                }}
+              <LinearGradient
+                colors={['#E0F2FE', '#D1FAE5', '#FEF3C7']}
+                start={{x: 0, y: 0}}
+                end={{x: 1, y: 1}}
+                style={{flex: 1}}
               />
             ) : !artworkReady ? (
-              <View
-                style={{
-                  flex: 1,
-                  backgroundColor: isTV ? colors.surfaceContainerHighest : '#1E293B',
-                }}
+              <LinearGradient
+                colors={['#E0F2FE', '#F8FAFC', '#D1FAE5']}
+                start={{x: 0, y: 0}}
+                end={{x: 1, y: 1}}
+                style={{flex: 1}}
               />
             ) : (
               <Animated.Image
@@ -974,17 +979,27 @@ const Hero = memo(
                 entering={FadeIn.duration(350)}
                 style={{alignItems: 'center', width: '100%'}}>
                 {heroData?.logo && !logoFailed ? (
-                  <Image
-                    source={{uri: heroData.logo}}
-                    onError={() => setLogoFailed(true)}
-                    resizeMode="contain"
-                    resizeMethod="resize"
-                    style={
-                      posterLike
-                        ? {height: 58, width: 200}
-                        : {height: 88, width: 260}
-                    }
-                  />
+                  <View
+                    style={{
+                      backgroundColor: 'rgba(15, 23, 42, 0.30)',
+                      borderRadius: 18,
+                      borderWidth: 1,
+                      borderColor: 'rgba(255, 255, 255, 0.24)',
+                      paddingHorizontal: 14,
+                      paddingVertical: 8,
+                    }}>
+                    <Image
+                      source={{uri: heroData.logo}}
+                      onError={() => setLogoFailed(true)}
+                      resizeMode="contain"
+                      resizeMethod="resize"
+                      style={
+                        posterLike
+                          ? {height: 54, width: 196}
+                          : {height: 80, width: 248}
+                      }
+                    />
+                  </View>
                 ) : heroData?.title || hero?.title ? (
                   <AppText
                     numberOfLines={posterLike ? 1 : 2}
@@ -1085,20 +1100,21 @@ const Hero = memo(
                   Watch now
                 </Button>
               ) : (
-                <BouncyPressable
+                <FluidPressable
                   onPress={openDetails}
                   hapticPreset="lightTap"
+                  sheenBorderRadius={999}
                   accessibilityRole="button"
                   accessibilityLabel="Watch now"
                   style={{
                     borderRadius: 999,
                     overflow: 'hidden',
                     borderWidth: 1,
-                    borderColor: 'rgba(255, 255, 255, 0.6)',
+                    borderColor: 'rgba(255, 255, 255, 0.65)',
                     ...ALTSTREAM_SHADOWS.sky,
                   }}>
                   <LinearGradient
-                    colors={[...ALTSTREAM_GRADIENTS.ocean.colors]}
+                    colors={['#0EA5E9', '#10B981']}
                     start={{x: 0, y: 0}}
                     end={{x: 1, y: 0}}
                     style={{
@@ -1116,7 +1132,7 @@ const Hero = memo(
                       Watch Now
                     </AppText>
                   </LinearGradient>
-                </BouncyPressable>
+                </FluidPressable>
               )}
               {showHeroLibraryButton && (
                 isTV ? (
@@ -1130,9 +1146,10 @@ const Hero = memo(
                     nextFocusUp={topFocusNode}
                   />
                 ) : (
-                  <BouncyPressable
+                  <FluidPressable
                     onPress={toggleLibrary}
                     hapticPreset="softSelect"
+                    sheenBorderRadius={999}
                     accessibilityRole="button"
                     accessibilityLabel={inLibrary ? 'Saved to Library' : 'Add to Library'}
                     style={{
@@ -1168,9 +1185,9 @@ const Hero = memo(
                           : ALTSTREAM_COLORS.text.primary,
                         fontWeight: '800',
                       }}>
-                      {inLibrary ? 'Listed' : 'List'}
+                      {inLibrary ? 'Listed' : '+ List'}
                     </AppText>
-                  </BouncyPressable>
+                  </FluidPressable>
                 )
               )}
             </View>
@@ -1228,104 +1245,114 @@ const Hero = memo(
               setSuggestions([]);
             }}>
             <SafeAreaView
-              style={{flex: 1, backgroundColor: colors.background}}
+              style={{flex: 1, backgroundColor: '#F8FAFC'}}
               edges={['top', 'left', 'right']}>
+              <AmbientMeshBackground variant="warm" />
               <View
                 style={{
-                  flexDirection: 'row',
-                  alignItems: 'center',
                   paddingHorizontal: 16,
-                  paddingTop: 8,
+                  paddingTop: 10,
                   paddingBottom: 10,
-                  gap: 8,
                 }}>
-                {isTV ? (
-                  <TVFocusable
-                    accessibilityLabel="Close search"
-                    accessibilityRole="button"
-                    hasTVPreferredFocus={true}
-                    borderRadius={22}
-                    focusScale={1.1}
-                    onPress={() => {
-                      setSearchActive(false);
-                      setSearchText('');
-                      setSuggestions([]);
-                    }}
+                <PrismGlassCard accent="sky" radius={24} elevation="medium">
+                  <View
                     style={{
+                      flexDirection: 'row',
                       alignItems: 'center',
-                      borderRadius: 22,
-                      height: 44,
-                      justifyContent: 'center',
-                      width: 44,
+                      paddingHorizontal: 10,
+                      paddingVertical: 6,
+                      gap: 8,
                     }}>
-                    <MaterialCommunityIcons
-                      name="arrow-left"
-                      size={26}
-                      color={colors.onSurface}
-                    />
-                  </TVFocusable>
-                ) : (
-                  <Pressable
-                    accessibilityLabel="Close search"
-                    accessibilityRole="button"
-                    onPress={() => {
-                      setSearchActive(false);
-                      setSearchText('');
-                      setSuggestions([]);
-                    }}
-                    style={({pressed}) => ({
-                      alignItems: 'center',
-                      height: 48,
-                      justifyContent: 'center',
-                      opacity: pressed ? 0.62 : 1,
-                      width: 44,
-                    })}>
-                    <MaterialCommunityIcons
-                      name="arrow-left"
-                      size={26}
-                      color={colors.onSurface}
-                    />
-                  </Pressable>
-                )}
+                    {isTV ? (
+                      <TVFocusable
+                        accessibilityLabel="Close search"
+                        accessibilityRole="button"
+                        hasTVPreferredFocus={true}
+                        borderRadius={22}
+                        focusScale={1.1}
+                        onPress={() => {
+                          setSearchActive(false);
+                          setSearchText('');
+                          setSuggestions([]);
+                        }}
+                        style={{
+                          alignItems: 'center',
+                          borderRadius: 22,
+                          height: 44,
+                          justifyContent: 'center',
+                          width: 44,
+                        }}>
+                        <MaterialCommunityIcons
+                          name="arrow-left"
+                          size={24}
+                          color="#0F172A"
+                        />
+                      </TVFocusable>
+                    ) : (
+                      <FluidPressable
+                        accessibilityLabel="Close search"
+                        accessibilityRole="button"
+                        onPress={() => {
+                          setSearchActive(false);
+                          setSearchText('');
+                          setSuggestions([]);
+                        }}
+                        sheenBorderRadius={20}
+                        style={{
+                          alignItems: 'center',
+                          height: 40,
+                          justifyContent: 'center',
+                          width: 40,
+                          borderRadius: 20,
+                        }}>
+                        <MaterialCommunityIcons
+                          name="arrow-left"
+                          size={24}
+                          color="#0F172A"
+                        />
+                      </FluidPressable>
+                    )}
 
-                <View style={{flex: 1}}>
-                  <SearchField
-                    ref={searchFieldRef}
-                    value={searchText}
-                    onChangeText={handleTextChange}
-                    onSubmit={submitProviderSearch}
-                    onClear={() => {
-                      suppressSuggestionsRef.current = false;
-                      setSearchText('');
-                      setSuggestions([]);
-                    }}
-                    placeholder={`Search in ${provider.display_name}...`}
-                  />
-                </View>
+                    <View style={{flex: 1}}>
+                      <SearchField
+                        ref={searchFieldRef}
+                        value={searchText}
+                        onChangeText={handleTextChange}
+                        onSubmit={submitProviderSearch}
+                        onClear={() => {
+                          suppressSuggestionsRef.current = false;
+                          setSearchText('');
+                          setSuggestions([]);
+                        }}
+                        placeholder={`Search in ${provider.display_name}...`}
+                      />
+                    </View>
 
-                {isTV && searchText.length > 0 && (
-                  <Pressable
-                    accessibilityLabel="Clear search"
-                    accessibilityRole="button"
-                    onPress={() => {
-                      suppressSuggestionsRef.current = false;
-                      setSearchText('');
-                      setSuggestions([]);
-                    }}
-                    style={({pressed}) => ({
-                      alignItems: 'center',
-                      height: 48,
-                      justifyContent: 'center',
-                      opacity: pressed ? 0.62 : 1,
-                      width: 36,
-                    })}>
-                    <MaterialCommunityIcons
-                      name="close"
-                      size={22}
-                      color={colors.onSurfaceVariant}
-                    />
-                  </Pressable>
-                )}
+                    {isTV && searchText.length > 0 && (
+                      <Pressable
+                        accessibilityLabel="Clear search"
+                        accessibilityRole="button"
+                        onPress={() => {
+                          suppressSuggestionsRef.current = false;
+                          setSearchText('');
+                          setSuggestions([]);
+                        }}
+                        style={({pressed}) => ({
+                          alignItems: 'center',
+                          height: 48,
+                          justifyContent: 'center',
+                          opacity: pressed ? 0.62 : 1,
+                          width: 36,
+                        })}>
+                        <MaterialCommunityIcons
+                          name="close"
+                          size={22}
+                          color={colors.onSurfaceVariant}
+                        />
+                      </Pressable>
+                    )}
+                  </View>
+                </PrismGlassCard>
               </View>
 
               {/* Real-time Search Suggestions */}

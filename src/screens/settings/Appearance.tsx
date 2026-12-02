@@ -12,6 +12,7 @@ import SettingsRow from '../../components/ui/SettingsRow';
 import SettingsSection from '../../components/ui/SettingsSection';
 import SettingsSwitchRow from '../../components/ui/SettingsSwitchRow';
 import AppText from '../../components/ui/Text';
+import {AmbientMeshBackground} from '../../components/ui';
 import {useM3Colors} from '../../theme/M3PaletteContext';
 import {TVFocusable, TVFocusGuide} from '../../components/tv';
 import {settingsStorage} from '../../lib/storage';
@@ -71,12 +72,13 @@ const Appearance = ({navigation}: Props) => {
   );
 
   return (
-    <TVFocusGuide autoFocus={true} trapFocusRight={true} style={{flex: 1}}>
+    <TVFocusGuide autoFocus={true} trapFocusRight={true} style={{flex: 1, backgroundColor: '#F8FAFC'}}>
+      <AmbientMeshBackground variant="sky" />
       <SettingsSearchScrollView
         focusable={false}
         accessible={false}
         searchFallback={glassTabBar ? undefined : glassSettingsSearchFallback}
-        style={{backgroundColor: colors.background}}
+        style={{flex: 1, backgroundColor: 'transparent'}}
         contentContainerStyle={{padding: 20, paddingBottom: 40 + floatingTabBarInset}}
         showsVerticalScrollIndicator={false}>
         <View

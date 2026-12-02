@@ -4,7 +4,6 @@ import {
 } from '../components/metadata/MetadataPicker';
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import LibraryIcon from '../components/library/LibraryIcon';
-import {Host, Switch} from '@expo/ui/jetpack-compose';
 import React, {useEffect, useRef, useState} from 'react';
 import {
   ActivityIndicator,
@@ -13,8 +12,10 @@ import {
   Modal,
   Platform,
   ScrollView,
+  Switch,
   View,
 } from 'react-native';
+import {AmbientMeshBackground, PrismGlassCard} from '../components/ui';
 import type {NativeStackScreenProps} from '@react-navigation/native-stack';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
 import type {WatchListStackParamList} from '../App';
@@ -54,7 +55,6 @@ function ImportReview({
   focusEpoch: number;
 }) {
   const colors = useM3Colors();
-  const hostTheme = useM3HostTheme();
   const [useMetadataTitles, setUseMetadataTitles] = useState(
     title.useMetadataTitles,
   );
@@ -195,22 +195,14 @@ function ImportReview({
           <View
             pointerEvents={isTV ? 'none' : 'auto'}
             importantForAccessibility={isTV ? 'no-hide-descendants' : 'auto'}
-            style={{width: 52, height: 48}}>
-            <Host matchContents {...hostTheme} style={{width: 52, height: 48}}>
-              <Switch
-                enabled={!isTV}
-                value={useMetadataTitles}
-                onCheckedChange={setUseMetadataTitles}
-                colors={{
-                  checkedTrackColor: colors.primary,
-                  checkedThumbColor: colors.onPrimary,
-                  checkedBorderColor: colors.primary,
-                  uncheckedTrackColor: colors.surfaceContainerHighest,
-                  uncheckedThumbColor: colors.outline,
-                  uncheckedBorderColor: colors.outline,
-                }}
-              />
-            </Host>
+            style={{justifyContent: 'center'}}>
+            <Switch
+              disabled={isTV}
+              value={useMetadataTitles}
+              onValueChange={setUseMetadataTitles}
+              trackColor={{false: 'rgba(15, 23, 42, 0.14)', true: '#10B981'}}
+              thumbColor={useMetadataTitles ? '#FFFFFF' : '#F8FAFC'}
+            />
           </View>
         </TVFocusable>
         <View style={{gap: 14}}>
@@ -417,12 +409,13 @@ export default function LocalContent({
     <View
       style={{
         flex: 1,
-        backgroundColor: colors.background,
+        backgroundColor: '#F8FAFC',
         paddingTop: insets.top + 16,
         paddingHorizontal: 20,
         paddingBottom: insets.bottom + 20,
         gap: 24,
       }}>
+      <AmbientMeshBackground variant="mint" />
       {review.length === 0 && (
         <TVFocusGuide autoFocus trapFocusRight style={{flex: 1, gap: 24}}>
           <View style={{flexDirection: 'row', alignItems: 'center', gap: 16}}>
@@ -557,11 +550,12 @@ export default function LocalContent({
           behavior={Platform.OS === 'ios' ? 'padding' : undefined}
           style={{
             flex: 1,
-            backgroundColor: colors.background,
+            backgroundColor: '#F8FAFC',
             paddingTop: insets.top + 16,
             paddingHorizontal: 20,
             paddingBottom: insets.bottom + 16,
           }}>
+          <AmbientMeshBackground variant="mint" />
           {review[index] && (
             <ImportReview
               key={review[index].id}

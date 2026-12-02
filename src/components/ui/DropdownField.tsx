@@ -20,6 +20,7 @@ import {
   ALTSTREAM_SHADOWS,
 } from './altstreamTheme';
 import {BouncyPressable} from './BouncyPressable';
+import {PrismDropdown} from './PrismDropdown';
 
 interface DropdownFieldProps<T> {
   options: readonly T[];
@@ -291,72 +292,20 @@ const MobileDropdownField = <T,>({
   showFullOptionLabels = false,
   style,
   disabled = false,
-}: DropdownFieldProps<T>) => {
-  const [expanded, setExpanded] = useState(false);
-
-  const {selectedKey, selectedLabel} = useMemo(
-    () => resolveSelected(options, value, getKey, getLabel, placeholder),
-    [options, value, getKey, getLabel, placeholder],
-  );
-
-  useEffect(() => {
-    if (disabled) {
-      setExpanded(false);
-    }
-  }, [disabled]);
-
-  const modalTitle =
-    placeholder && placeholder !== 'Select' ? placeholder : 'Select Option';
-
-  return (
-    <View style={style}>
-      <BouncyPressable
-        onPress={() => {
-          if (!disabled) {
-            setExpanded(true);
-          }
-        }}
-        disabled={disabled}
-        hapticPreset="lightTap"
-        style={[styles.triggerBase, disabled && styles.triggerDisabled]}>
-        <LinearGradient
-          colors={['rgba(255, 255, 255, 0.92)', 'rgba(240, 249, 255, 0.82)']}
-          start={{x: 0, y: 0}}
-          end={{x: 1, y: 1}}
-          style={StyleSheet.absoluteFill}
-        />
-        <Text
-          numberOfLines={showFullOptionLabels ? undefined : 1}
-          style={[
-            styles.triggerText,
-            !value && styles.triggerPlaceholder,
-          ]}>
-          {selectedLabel}
-        </Text>
-        <View style={styles.chevronBadge}>
-          <MaterialCommunityIcons
-            name={expanded ? 'chevron-up' : 'chevron-down'}
-            size={18}
-            color={ALTSTREAM_COLORS.accents.skyDeep}
-          />
-        </View>
-      </BouncyPressable>
-
-      <DropdownPickerModal
-        visible={expanded}
-        onClose={() => setExpanded(false)}
-        options={options}
-        selectedKey={selectedKey}
-        getKey={getKey}
-        getLabel={getLabel}
-        onChange={onChange}
-        modalTitle={modalTitle}
-        showFullOptionLabels={showFullOptionLabels}
-        tvMode={false}
-      />
-    </View>
-  );
-};
+}: DropdownFieldProps<T>) => (
+  <PrismDropdown
+    options={options}
+    value={value}
+    getKey={getKey}
+    getLabel={getLabel}
+    onChange={onChange}
+    placeholder={placeholder}
+    showFullOptionLabels={showFullOptionLabels}
+    style={style}
+    disabled={disabled}
+    accent="sky"
+  />
+);
 
 const styles = StyleSheet.create({
   triggerBase: {

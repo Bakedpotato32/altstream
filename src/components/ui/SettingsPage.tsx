@@ -3,10 +3,10 @@ import {FlatList, View} from 'react-native';
 import {isTV} from '../../lib/tv';
 import {SettingsSearchScrollView, useSettingsSearchTarget} from './SettingsSearchTarget';
 import SettingsSection from './SettingsSection';
-import Surface from './Surface';
 import AppText from './Text';
 import {scheduleDeferredRender} from '../../lib/performance/idleWork';
 import {useFloatingTabBarInset} from '../navigation/FloatingTabBarInsetContext';
+import {AmbientMeshBackground} from './AmbientMeshBackground';
 
 // React.Children does not descend into fragments: flatten them explicitly so
 // platform/conditional groups do not mount a whole section as one list row.
@@ -34,48 +34,68 @@ const SettingsPage = ({children, searchFallback}: {
   const items = flattenSettingsChildren(children);
   if (isTV || searchTarget) {
     return (
-      <SettingsSearchScrollView searchFallback={searchFallback} focusable={false} accessible={false}
-        className="h-full w-full bg-m3-background"
-        showsVerticalScrollIndicator={false}
-        contentContainerStyle={{paddingBottom: 40 + floatingTabBarInset, paddingTop: 20}}>
-        <View style={{paddingHorizontal: 20}}>{items}</View>
-      </SettingsSearchScrollView>
+      <View style={{flex: 1, backgroundColor: '#F8FAFC'}}>
+        <AmbientMeshBackground variant="sky" />
+        <SettingsSearchScrollView searchFallback={searchFallback} focusable={false} accessible={false}
+          style={{flex: 1, backgroundColor: 'transparent'}}
+          showsVerticalScrollIndicator={false}
+          contentContainerStyle={{paddingBottom: 40 + floatingTabBarInset, paddingTop: 20}}>
+          <View style={{paddingHorizontal: 20}}>{items}</View>
+        </SettingsSearchScrollView>
+      </View>
     );
   }
   const rows = items.flatMap<React.ReactNode>(item => {
     if (!React.isValidElement<{title: string; children: React.ReactNode}>(item) || item.type !== SettingsSection) return [item];
     const sectionRows = flattenSettingsChildren(item.props.children);
     return [
-      <AppText key={String(item.key) + ':title'} role="labelLarge" className="mb-3 text-m3-on-surface-variant">{item.props.title}</AppText>,
+      <AppText
+        key={String(item.key) + ':title'}
+        role="labelLarge"
+        style={{color: '#475569', fontWeight: '700', marginBottom: 10, marginLeft: 4}}>
+        {item.props.title}
+      </AppText>,
       ...sectionRows.map((child, index) => (
-        <Surface key={String(item.key) + ':row:' + index} level="low"
+        <View
+          key={String(item.key) + ':row:' + index}
           style={{
             overflow: 'hidden',
-            borderTopLeftRadius: index === 0 ? 28 : 0,
-            borderTopRightRadius: index === 0 ? 28 : 0,
-            borderBottomLeftRadius: index === sectionRows.length - 1 ? 28 : 0,
-            borderBottomRightRadius: index === sectionRows.length - 1 ? 28 : 0,
-            marginBottom: index === sectionRows.length - 1 ? 24 : 0,
-          }}>{child}</Surface>
+            backgroundColor: 'rgba(255, 255, 255, 0.78)',
+            borderColor: 'rgba(255, 255, 255, 0.95)',
+            borderLeftWidth: 1,
+            borderRightWidth: 1,
+            borderTopWidth: index === 0 ? 1 : 0,
+            borderBottomWidth: index === sectionRows.length - 1 ? 1 : 0,
+            borderTopLeftRadius: index === 0 ? 24 : 0,
+            borderTopRightRadius: index === 0 ? 24 : 0,
+            borderBottomLeftRadius: index === sectionRows.length - 1 ? 24 : 0,
+            borderBottomRightRadius: index === sectionRows.length - 1 ? 24 : 0,
+            marginBottom: index === sectionRows.length - 1 ? 22 : 0,
+          }}>
+          {child}
+        </View>
       )),
     ];
   });
   return (
-    <FlatList
-      className="flex-1 w-full bg-m3-background"
-      data={ready ? rows : rows.slice(0, 4)}
-      renderItem={({item}) => <>{item}</>}
-      keyExtractor={(item, index) =>
-        React.isValidElement(item) && item.key !== null ? String(item.key) : String(index)
-      }
-      initialNumToRender={4}
-      maxToRenderPerBatch={1}
-      updateCellsBatchingPeriod={50}
-      windowSize={3}
-      removeClippedSubviews={false}
-      showsVerticalScrollIndicator={false}
-      contentContainerStyle={{paddingHorizontal: 20, paddingBottom: 40 + floatingTabBarInset, paddingTop: 20}}
-    />
+    <View style={{flex: 1, backgroundColor: '#F8FAFC'}}>
+      <AmbientMeshBackground variant="sky" />
+      <FlatList
+        style={{flex: 1, backgroundColor: 'transparent'}}
+        data={ready ? rows : rows.slice(0, 4)}
+        renderItem={({item}) => <>{item}</>}
+        keyExtractor={(item, index) =>
+          React.isValidElement(item) && item.key !== null ? String(item.key) : String(index)
+        }
+        initialNumToRender={4}
+        maxToRenderPerBatch={1}
+        updateCellsBatchingPeriod={50}
+        windowSize={3}
+        removeClippedSubviews={false}
+        showsVerticalScrollIndicator={false}
+        contentContainerStyle={{paddingHorizontal: 20, paddingBottom: 40 + floatingTabBarInset, paddingTop: 20}}
+      />
+    </View>
   );
 };
 export default SettingsPage;

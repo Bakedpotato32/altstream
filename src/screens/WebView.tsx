@@ -5,6 +5,7 @@ import {
   ToastAndroid,
 } from 'react-native';
 import ScreenSafeArea from '../components/ui/ScreenSafeArea';
+import {AmbientMeshBackground, PrismGlassCard} from '../components/ui';
 import React, {useEffect, useRef, useState} from 'react';
 import {WebView} from 'react-native-webview';
 import {NativeStackScreenProps} from '@react-navigation/native-stack';
@@ -65,37 +66,42 @@ const Webview = ({route, navigation}: Props) => {
   }
 
   return (
-    <ScreenSafeArea className="h-full w-full bg-m3-background">
-      <View className="mt-6 h-16 w-full flex-row items-center justify-between bg-m3-surface-container px-4">
-        <AppText role="titleLargeEmphasized" className="text-m3-on-surface">
-          Web
-        </AppText>
-        <View className="flex-row items-center gap-2">
-          <IconButton
-            disabled={!canGoBack}
-            icon="arrow-left"
-            label="Go back"
-            onPress={() => webViewRef.current?.goBack()}
-          />
-          <IconButton
-            disabled={!canGoForward}
-            icon="arrow-right"
-            label="Go forward"
-            onPress={() => webViewRef.current?.goForward()}
-          />
-          <IconButton
-            icon="open-in-new"
-            label="Open in browser"
-            onPress={openExternally}
-          />
-          <IconButton
-            icon="close"
-            label="Close web view"
-            onPress={() => {
-              navigation.goBack();
-            }}
-          />
-        </View>
+    <ScreenSafeArea style={{flex: 1, backgroundColor: '#F8FAFC'}}>
+      <AmbientMeshBackground variant="sky" />
+      <View style={{paddingHorizontal: 14, paddingTop: 10, paddingBottom: 8}}>
+        <PrismGlassCard accent="sky" radius={20} elevation="soft">
+          <View className="h-14 w-full flex-row items-center justify-between px-4">
+            <AppText role="titleLargeEmphasized" style={{color: '#0F172A', fontWeight: '800'}}>
+              Web
+            </AppText>
+            <View className="flex-row items-center gap-2">
+              <IconButton
+                disabled={!canGoBack}
+                icon="arrow-left"
+                label="Go back"
+                onPress={() => webViewRef.current?.goBack()}
+              />
+              <IconButton
+                disabled={!canGoForward}
+                icon="arrow-right"
+                label="Go forward"
+                onPress={() => webViewRef.current?.goForward()}
+              />
+              <IconButton
+                icon="open-in-new"
+                label="Open in browser"
+                onPress={openExternally}
+              />
+              <IconButton
+                icon="close"
+                label="Close web view"
+                onPress={() => {
+                  navigation.goBack();
+                }}
+              />
+            </View>
+          </View>
+        </PrismGlassCard>
       </View>
       {link ? (
         <WebView

@@ -7,7 +7,7 @@ import {MpvSubtitleCustomizer} from '../../components/player/MpvSubtitleCustomiz
 import {MpvSubtitlePreviewCard} from '../../components/player/MpvSubtitleOverlay';
 import {getMpvGlassTokens, MPV_PALETTE} from '../../components/player/mpvTheme';
 import {TVFocusable, TVFocusGuide} from '../../components/tv';
-import {AmbientCanvas, BouncyPressable, GlassSurface} from '../../components/ui';
+import {AmbientMeshBackground, FluidPressable, PrismGlassCard} from '../../components/ui';
 import {ALTSTREAM_COLORS} from '../../components/ui/altstreamTheme';
 import {SettingsSearchScrollView} from '../../components/ui/SettingsSearchTarget';
 import AppText from '../../components/ui/Text';
@@ -60,7 +60,7 @@ const SubtitlePreference = ({navigation}: any) => {
       trapFocusRight={true}
       trapFocusDown={true}
       style={{flex: 1, backgroundColor: '#F8FAFC'}}>
-      <AmbientCanvas />
+      <AmbientMeshBackground variant="sky" />
       <SettingsSearchScrollView
         focusable={false}
         accessible={false}
@@ -73,70 +73,74 @@ const SubtitlePreference = ({navigation}: any) => {
           gap: 14,
         }}>
         {/* Frosted Light Glass Header */}
-        <GlassSurface
-          variant="elevated"
-          style={{
-            flexDirection: 'row',
-            alignItems: 'center',
-            gap: 12,
-            paddingHorizontal: 14,
-            paddingVertical: 12,
-            borderRadius: 20,
-          }}>
-          {isTV ? (
-            <TVFocusable
-              hasTVPreferredFocus={true}
-              accessibilityLabel="Go back"
-              accessibilityRole="button"
-              onPress={() => navigation.goBack()}
-              borderRadius={20}
-              style={{
-                width: 40,
-                height: 40,
-                alignItems: 'center',
-                justifyContent: 'center',
-                borderRadius: 20,
-                backgroundColor: ALTSTREAM_COLORS.accents.skySoft,
-              }}>
-              <MaterialCommunityIcons
-                name="arrow-left"
-                size={22}
-                color={MPV_PALETTE.sky}
-              />
-            </TVFocusable>
-          ) : (
-            <BouncyPressable
-              accessibilityLabel="Go back"
-              accessibilityRole="button"
-              onPress={() => navigation.goBack()}
-              style={{
-                width: 40,
-                height: 40,
-                alignItems: 'center',
-                justifyContent: 'center',
-                borderRadius: 20,
-                backgroundColor: ALTSTREAM_COLORS.accents.skySoft,
-              }}>
-              <MaterialCommunityIcons
-                name="arrow-left"
-                size={22}
-                color={MPV_PALETTE.sky}
-              />
-            </BouncyPressable>
-          )}
-          <View style={{flex: 1}}>
-            <AppText
-              role="titleLargeEmphasized"
-              style={{color: ALTSTREAM_COLORS.text.primary}}>
-              Subtitle Preferences
-            </AppText>
-            <AppText
-              role="bodySmall"
-              style={{color: ALTSTREAM_COLORS.text.secondary, marginTop: 2}}>
-              Synced live with the in-player MPV Subtitles Studio
-            </AppText>
+        <PrismGlassCard
+          accent="sky"
+          radius={22}
+          elevation="soft">
+          <View
+            style={{
+              flexDirection: 'row',
+              alignItems: 'center',
+              gap: 12,
+              paddingHorizontal: 14,
+              paddingVertical: 12,
+            }}>
+            {isTV ? (
+              <TVFocusable
+                hasTVPreferredFocus={true}
+                accessibilityLabel="Go back"
+                accessibilityRole="button"
+                onPress={() => navigation.goBack()}
+                borderRadius={20}
+                style={{
+                  width: 40,
+                  height: 40,
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  borderRadius: 20,
+                  backgroundColor: ALTSTREAM_COLORS.accents.skySoft,
+                }}>
+                <MaterialCommunityIcons
+                  name="arrow-left"
+                  size={22}
+                  color={MPV_PALETTE.sky}
+                />
+              </TVFocusable>
+            ) : (
+              <FluidPressable
+                accessibilityLabel="Go back"
+                accessibilityRole="button"
+                sheenBorderRadius={20}
+                onPress={() => navigation.goBack()}
+                style={{
+                  width: 40,
+                  height: 40,
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  borderRadius: 20,
+                  backgroundColor: ALTSTREAM_COLORS.accents.skySoft,
+                }}>
+                <MaterialCommunityIcons
+                  name="arrow-left"
+                  size={22}
+                  color={MPV_PALETTE.sky}
+                />
+              </FluidPressable>
+            )}
+            <View style={{flex: 1}}>
+              <AppText
+                role="titleLargeEmphasized"
+                style={{color: ALTSTREAM_COLORS.text.primary}}>
+                Subtitle Preferences
+              </AppText>
+              <AppText
+                role="bodySmall"
+                style={{color: ALTSTREAM_COLORS.text.secondary, marginTop: 2}}>
+                Synced live with the in-player MPV Subtitles Studio
+              </AppText>
+            </View>
           </View>
-        </GlassSurface>
+        </PrismGlassCard>
 
         {/* Live WYSIWYG Preview Stage */}
         <MpvSubtitlePreviewCard prefs={prefs} tokens={lightTokens} />

@@ -10,11 +10,11 @@ import {AnimatedTabIcon, type AnimatedTabIconName} from './AnimatedTabIcon';
 import {GLASS_BAR_PADDING} from './FloatingTabBarInsetContext';
 
 export const TAB_ACCENT_COLORS: Record<AnimatedTabIconName, string> = {
-  home: ALTSTREAM_COLORS.accents.sky,
-  search: ALTSTREAM_COLORS.accents.coral,
-  watchlist: ALTSTREAM_COLORS.accents.emerald,
-  download: ALTSTREAM_COLORS.accents.amber,
-  settings: ALTSTREAM_COLORS.accents.cyan,
+  home: '#0EA5E9', // Sky Blue
+  search: '#F43F5E', // Coral Red
+  watchlist: '#10B981', // Emerald
+  download: '#F59E0B', // Golden Orange
+  settings: '#06B6D4', // Cyan
 };
 
 export interface GlassTabItem {
@@ -49,14 +49,17 @@ export const GlassTabBarItem = React.memo(function GlassTabBarItem({
   const contentOpacityStyle = useAnimatedStyle(() => {
     const focus = Math.max(0, 1 - Math.abs(position.get() - index));
     return {
-      opacity: 0.56 + 0.44 * focus,
+      opacity: 0.62 + 0.38 * focus,
     };
   });
 
-  const contentScaleStyle = useAnimatedStyle(() => {
+  const contentLiftStyle = useAnimatedStyle(() => {
     const focus = Math.max(0, 1 - Math.abs(position.get() - index));
     return {
-      transform: [{scale: 0.96 + 0.06 * focus}],
+      transform: [
+        {translateY: -2 * focus},
+        {scale: 0.96 + 0.08 * focus},
+      ],
     };
   });
 
@@ -73,7 +76,7 @@ export const GlassTabBarItem = React.memo(function GlassTabBarItem({
       accessibilityActions={[{name: 'activate'}]}
       onAccessibilityAction={handleAccessibilityActivate}
       style={[styles.tabItem, showLabels && styles.tabItemWithLabel]}>
-      <Animated.View style={[styles.itemContent, contentOpacityStyle, contentScaleStyle]}>
+      <Animated.View style={[styles.itemContent, contentOpacityStyle, contentLiftStyle]}>
         <AnimatedTabIcon
           name={item.icon}
           active={isFocused}

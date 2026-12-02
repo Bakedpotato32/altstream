@@ -22,6 +22,7 @@ import {TVFocusable} from '../../../components/tv';
 import {isTV} from '../../../lib/tv/constants';
 import {AddSourceModal} from './AddSourceModal';
 import {SourcePickerModal} from './SourcePickerModal';
+import {PrismGlassCard} from '../../../components/ui';
 
 const RAW_GITHUB_PREFIX = 'https://raw.githubusercontent.com/';
 const INVALID_SOURCE_MESSAGE =
@@ -173,7 +174,7 @@ const ProviderSourceManager = ({
       </Text>
       <View className="flex-row items-stretch gap-2">
         {/* Active source selector card */}
-        <View className="flex-1" style={{overflow: isTV ? 'visible' : 'hidden'}}>
+        <PrismGlassCard accent="sky" radius={20} elevation="soft" style={{flex: 1}}>
           <TVFocusable
             accessibilityRole="button"
             accessibilityLabel="Select provider source"
@@ -184,38 +185,32 @@ const ProviderSourceManager = ({
               height: 64,
               flexDirection: 'row',
               alignItems: 'center',
-              paddingHorizontal: 16,
-              backgroundColor: colors.surfaceContainerHigh,
-              borderColor: colors.outlineVariant,
-              borderRadius: 20,
-              borderWidth: 1,
+              paddingHorizontal: 14,
             }}>
             <View
               className="h-10 w-10 items-center justify-center"
               style={{
                 backgroundColor: '#E0F2FE',
-                borderColor: colors.outlineVariant,
-                borderRadius: 15,
+                borderColor: 'rgba(14, 165, 233, 0.28)',
+                borderRadius: 20,
                 borderWidth: 1,
               }}>
               <MaterialCommunityIcons
                 name="source-repository"
                 size={20}
-                color={colors.primary}
+                color="#0284C7"
               />
             </View>
             <View className="ml-3 flex-1">
               <Text
                 className="text-xs font-medium"
-                style={{color: colors.onSurfaceVariant}}>
+                style={{color: '#475569'}}>
                 Active source
               </Text>
               <Text
                 className="mt-0.5 text-base font-bold"
                 style={{
-                  color: defaultSource
-                    ? colors.onSurface
-                    : colors.onSurfaceVariant,
+                  color: '#0F172A',
                 }}
                 numberOfLines={1}>
                 {defaultSource?.author || 'Add a provider source'}
@@ -224,31 +219,28 @@ const ProviderSourceManager = ({
             <MaterialIcons
               name="expand-more"
               size={24}
-              color={colors.onSurfaceVariant}
+              color="#475569"
             />
           </TVFocusable>
-        </View>
+        </PrismGlassCard>
 
         {/* Plus button to add a source */}
-        <TVFocusable
-          accessibilityRole="button"
-          accessibilityLabel="Add provider source"
-          onPress={() => setShowAddDialog(true)}
-          borderRadius={20}
-          focusScale={1.08}
-          style={{
-            height: 64,
-            width: 64,
-            alignItems: 'center',
-            justifyContent: 'center',
-            backgroundColor: '#E0F2FE',
-            // TV keeps a faint resting outline; focus adds its own border.
-            borderColor: colors.outlineVariant,
-            borderRadius: 20,
-            borderWidth: 1,
-          }}>
-          <MaterialCommunityIcons name="plus" size={28} color={primary} />
-        </TVFocusable>
+        <PrismGlassCard accent="emerald" radius={20} elevation="soft">
+          <TVFocusable
+            accessibilityRole="button"
+            accessibilityLabel="Add provider source"
+            onPress={() => setShowAddDialog(true)}
+            borderRadius={20}
+            focusScale={1.08}
+            style={{
+              height: 64,
+              width: 64,
+              alignItems: 'center',
+              justifyContent: 'center',
+            }}>
+            <MaterialCommunityIcons name="plus" size={28} color="#059669" />
+          </TVFocusable>
+        </PrismGlassCard>
       </View>
 
       <SourcePickerModal

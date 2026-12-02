@@ -19,6 +19,8 @@ import useAppDialogStore, {
   type GlobalAppDialog,
 } from '../../lib/zustand/appDialogStore';
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
+import {AmbientMeshBackground} from '../../components/ui';
+import {CreatorKaranCard} from './components/CreatorKaranCard';
 import {useM3Colors} from '../../theme/M3PaletteContext';
 import {TVFocusable, TVFocusGuide} from '../../components/tv';
 import {isTV} from '../../lib/tv';
@@ -378,11 +380,12 @@ const About = ({navigation}: any) => {
   );
 
   return (
-    <TVFocusGuide autoFocus={true} trapFocusRight={true} trapFocusDown={true} style={{flex: 1}}>
+    <TVFocusGuide autoFocus={true} trapFocusRight={true} trapFocusDown={true} style={{flex: 1, backgroundColor: '#F8FAFC'}}>
+      <AmbientMeshBackground variant="sky" />
       <SettingsSearchScrollView
         focusable={false}
         accessible={false}
-        style={{flex: 1, backgroundColor: colors.background}}
+        style={{flex: 1, backgroundColor: 'transparent'}}
         contentContainerStyle={{padding: 20, paddingBottom: 40}}
         showsVerticalScrollIndicator={false}>
         <View className="mb-7">
@@ -504,6 +507,10 @@ const About = ({navigation}: any) => {
             />
           </SettingsSection>
         )}
+
+        <View style={{marginTop: 4, marginBottom: 24}}>
+          <CreatorKaranCard />
+        </View>
       </SettingsSearchScrollView>
       {!isPlayStore && channelChooserOpen && (
         <SettingsChoiceDialog

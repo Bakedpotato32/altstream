@@ -17,10 +17,17 @@ import {
   ALTSTREAM_COLORS,
   ALTSTREAM_GRADIENTS,
   ALTSTREAM_SHADOWS,
-  AmbientCanvas,
-  BouncyPressable,
-  GlassSurface,
+  AmbientMeshBackground,
+  FluidPressable,
+  PrismGlassCard,
 } from '../../components/ui';
+import useHomeRowsStore, {
+  applyHomeRowCustomization,
+} from '../../lib/zustand/homeRowsStore';
+import {
+  HomeRowEditorSheet,
+  type HomeRowDescriptor,
+} from '../../components/home/HomeRowEditorSheet';
 import {FlashList} from '@shopify/flash-list';
 import Slider from '../../components/Slider';
 import {useBrowsingProvider, useVisibleInstalledProviders} from '../../lib/hooks/useVisibleProviders';
@@ -99,6 +106,8 @@ const Home = ({navigation}: Props) => {
   const [manualRefreshing, setManualRefreshing] = useState(false);
   const [isAtTop, setIsAtTop] = useState(true);
   const [heroVisible, setHeroVisible] = useState(true);
+  const [rowEditorVisible, setRowEditorVisible] = useState(false);
+  const rowConfig = useHomeRowsStore(state => state.config);
   const showContinueWatching = useNavigationPreferencesStore(
     state => state.showContinueWatching,
   );
@@ -241,7 +250,7 @@ const Home = ({navigation}: Props) => {
     [navigation],
   );
 
-  const rows = useMemo<HomeRow[]>(() => {
+  const rawRows = useMemo<HomeRow[]>(() => {
     if (isDiscoveryActive) {
       if (discoveryLoading) {
         return ['Trending Now', 'Popular Movies', 'Popular Series'].map(
@@ -302,6 +311,23 @@ const Home = ({navigation}: Props) => {
     skeletonCatalog,
   ]);
 
+  const rows = useMemo(
+    () =>
+      isLoading
+        ? rawRows
+        : applyHomeRowCustomization(rawRows, rowConfig).visible,
+    [isLoading, rawRows, rowConfig],
+  );
+
+  const editorRowDescriptors = useMemo<HomeRowDescriptor[]>(
+    () =>
+      rawRows.map(r => ({
+        id: r.filter || r.title,
+        title: r.title,
+      })),
+    [rawRows],
+  );
+
   const staged = useStagedHomeRows(
     rows,
     isDiscoveryActive
@@ -360,18 +386,32 @@ const Home = ({navigation}: Props) => {
     }
 
     return (
-      <View className="m-4 min-h-64 flex-1 items-center justify-center rounded-3xl bg-m3-error-container p-4">
+      <PrismGlassCard
+        accent="coral"
+        radius={24}
+        style={{
+          margin: 16,
+          minHeight: 190,
+          alignItems: 'center',
+          justifyContent: 'center',
+          padding: 20,
+        }}>
+        <MaterialCommunityIcons
+          name="alert-circle-outline"
+          size={30}
+          color="#E11D48"
+        />
         <AppText
           role="titleMediumEmphasized"
-          className="text-center text-m3-on-error-container">
+          style={{color: '#0F172A', fontWeight: '800', marginTop: 8, textAlign: 'center'}}>
           {error?.message || 'Failed to load content'}
         </AppText>
         <AppText
           role="bodyMedium"
-          className="mt-1 text-center text-m3-on-error-container">
-          Pull to refresh and try again
+          style={{color: '#475569', marginTop: 4, textAlign: 'center'}}>
+          Pull down to refresh and try again
         </AppText>
-      </View>
+      </PrismGlassCard>
     );
   }, [discoveryData.length, error, isDiscoveryActive, isLoading, homeData.length]);
 
@@ -380,22 +420,37 @@ const Home = ({navigation}: Props) => {
     !isDiscoveryActive &&
     (!installedProviders || installedProviders.length === 0 || !provider?.value)
   ) {
-    return <ScrollView style={{flex: 1, backgroundColor: ALTSTREAM_COLORS.canvas.alabaster}} contentContainerStyle={{flexGrow: 1, paddingTop: isTV ? 12 : 32, paddingBottom: isTV ? 0 : floatingTabBarInset}}>
-      {showContinueWatching && <ContinueWatching localOnly />}
-      <View style={{flex: 1, minHeight: 400}}>
-        {hasInstalledProviders && installedProviders.length === 0 ? (
-          <AppText role="bodyLarge" style={{padding: 20, color: colors.onSurfaceVariant}}>
-            Your installed providers are hidden. Change the 18+ provider setting in Preferences.
-          </AppText>
-        ) : <Tutorial />}
+    return (
+      <View style={{flex: 1, backgroundColor: ALTSTREAM_COLORS.canvas.alabaster}}>
+        <AmbientMeshBackground variant="sky" />
+        <ScrollView
+          style={{flex: 1}}
+          contentContainerStyle={{
+            flexGrow: 1,
+            paddingTop: isTV ? 12 : Math.max(insets.top + 16, 32),
+            paddingBottom: isTV ? 0 : floatingTabBarInset,
+          }}>
+          {showContinueWatching && <ContinueWatching localOnly />}
+          <View style={{flex: 1, minHeight: 400}}>
+            {hasInstalledProviders && installedProviders.length === 0 ? (
+              <PrismGlassCard accent="orange" radius={24} style={{margin: 20, padding: 20}}>
+                <AppText role="bodyLarge" style={{color: ALTSTREAM_COLORS.text.primary, fontWeight: '600'}}>
+                  Your installed providers are hidden. Change the 18+ provider setting in Preferences.
+                </AppText>
+              </PrismGlassCard>
+            ) : (
+              <Tutorial />
+            )}
+          </View>
+        </ScrollView>
       </View>
-    </ScrollView>;
+    );
   }
 
   return (
     <QueryErrorBoundary>
       <View style={{flex: 1, backgroundColor: ALTSTREAM_COLORS.canvas.alabaster}}>
-        <AmbientCanvas />
+        <AmbientMeshBackground />
         <StatusBarScrim visible={statusBarScrimVisible} />
           <Drawer
             open={!isTV && isDrawerOpen}
@@ -408,7 +463,7 @@ const Home = ({navigation}: Props) => {
             onGestureCancel={endDrawerGesture}
             drawerPosition="left"
             drawerType="front"
-            drawerStyle={{width: 200, backgroundColor: 'transparent'}}
+            drawerStyle={{width: 268, backgroundColor: 'transparent'}}
             swipeEdgeWidth={disableDrawer ? 0 : 70}
             swipeEnabled={!disableDrawer && !isTV}
             renderDrawerContent={() =>
@@ -459,192 +514,219 @@ const Home = ({navigation}: Props) => {
                         paddingTop: insets.top + 8,
                         paddingBottom: 12,
                       }}>
-                      <GlassSurface
-                        tone="elevated"
+                      <PrismGlassCard
+                        accent="sky"
                         radius={24}
-                        shadowTone="sky"
-                        contentStyle={{
-                          flexDirection: 'row',
-                          alignItems: 'center',
-                          justifyContent: 'space-between',
-                          paddingHorizontal: 14,
-                          paddingVertical: 10,
-                        }}>
-                        <View style={{flexDirection: 'row', alignItems: 'center', gap: 9}}>
-                          <LinearGradient
-                            colors={[...ALTSTREAM_GRADIENTS.ocean.colors]}
-                            start={{x: 0, y: 0}}
-                            end={{x: 1, y: 1}}
-                            style={{
-                              width: 32,
-                              height: 32,
-                              borderRadius: 11,
-                              alignItems: 'center',
-                              justifyContent: 'center',
-                            }}>
-                            <MaterialCommunityIcons name="play" size={18} color="#FFFFFF" />
-                          </LinearGradient>
-                          <View style={{flexDirection: 'row', alignItems: 'baseline'}}>
-                            <AppText
-                              role="titleMediumEmphasized"
+                        elevation="medium">
+                        <View
+                          style={{
+                            flexDirection: 'row',
+                            alignItems: 'center',
+                            justifyContent: 'space-between',
+                            paddingHorizontal: 14,
+                            paddingVertical: 10,
+                          }}>
+                          <View style={{flexDirection: 'row', alignItems: 'center', gap: 9}}>
+                            <LinearGradient
+                              colors={[...ALTSTREAM_GRADIENTS.emeraldSky.colors]}
+                              start={{x: 0, y: 0}}
+                              end={{x: 1, y: 1}}
                               style={{
-                                color: ALTSTREAM_COLORS.text.primary,
-                                fontWeight: '800',
-                                letterSpacing: -0.3,
-                              }}>
-                              Alt
-                            </AppText>
-                            <AppText
-                              role="titleMediumEmphasized"
-                              style={{
-                                color: ALTSTREAM_COLORS.accents.sky,
-                                fontWeight: '800',
-                                letterSpacing: -0.3,
-                              }}>
-                              Stream
-                            </AppText>
-                          </View>
-                        </View>
-
-                        <View style={{flexDirection: 'row', alignItems: 'center', gap: 6}}>
-                          {discoveryAvailable && (
-                            <BouncyPressable
-                              onPress={() =>
-                                setHomeSourceMode(
-                                  isDiscoveryActive ? 'providers' : 'discovery',
-                                )
-                              }
-                              hapticPreset="softSelect"
-                              accessibilityRole="button"
-                              accessibilityLabel={
-                                isDiscoveryActive
-                                  ? 'Switch to Providers mode'
-                                  : 'Switch to Discovery mode'
-                              }
-                              style={{
-                                flexDirection: 'row',
+                                width: 32,
+                                height: 32,
+                                borderRadius: 11,
                                 alignItems: 'center',
-                                gap: 6,
-                                paddingHorizontal: 11,
-                                paddingVertical: 7,
-                                borderRadius: 999,
-                                backgroundColor: isDiscoveryActive
-                                  ? discoveryMode === 'tmdb'
-                                    ? ALTSTREAM_COLORS.accents.skySoft
-                                    : ALTSTREAM_COLORS.accents.emeraldSoft
-                                  : 'rgba(15, 23, 42, 0.06)',
-                                borderWidth: 1,
-                                borderColor: isDiscoveryActive
-                                  ? discoveryMode === 'tmdb'
-                                    ? 'rgba(14, 165, 233, 0.36)'
-                                    : 'rgba(16, 185, 129, 0.36)'
-                                  : 'rgba(15, 23, 42, 0.10)',
+                                justifyContent: 'center',
                               }}>
-                              <View
-                                style={{
-                                  width: 7,
-                                  height: 7,
-                                  borderRadius: 4,
-                                  backgroundColor: isDiscoveryActive
-                                    ? discoveryMode === 'tmdb'
-                                      ? ALTSTREAM_COLORS.accents.sky
-                                      : ALTSTREAM_COLORS.accents.emerald
-                                    : ALTSTREAM_COLORS.accents.amber,
-                                }}
-                              />
+                              <MaterialCommunityIcons name="play" size={18} color="#FFFFFF" />
+                            </LinearGradient>
+                            <View style={{flexDirection: 'row', alignItems: 'baseline'}}>
                               <AppText
-                                role="labelSmall"
-                                numberOfLines={1}
-                                style={{
-                                  color: isDiscoveryActive
-                                    ? discoveryMode === 'tmdb'
-                                      ? ALTSTREAM_COLORS.accents.skyDeep
-                                      : ALTSTREAM_COLORS.accents.emeraldDeep
-                                    : ALTSTREAM_COLORS.text.primary,
-                                  fontWeight: '800',
-                                }}>
-                                {isDiscoveryActive
-                                  ? discoveryMode === 'tmdb'
-                                    ? 'TMDB Discovery'
-                                    : 'AIO Discovery'
-                                  : 'Providers'}
-                              </AppText>
-                            </BouncyPressable>
-                          )}
-                          {!disableDrawer && !isDiscoveryActive && (
-                            <BouncyPressable
-                              onPress={openDrawer}
-                              hapticPreset="lightTap"
-                              accessibilityRole="button"
-                              accessibilityLabel="Switch content provider"
-                              style={{
-                                flexDirection: 'row',
-                                alignItems: 'center',
-                                gap: 6,
-                                maxWidth: 148,
-                                paddingHorizontal: 12,
-                                paddingVertical: 7,
-                                borderRadius: 999,
-                                backgroundColor: 'rgba(14, 165, 233, 0.11)',
-                                borderWidth: 1,
-                                borderColor: 'rgba(14, 165, 233, 0.28)',
-                              }}>
-                              <View
-                                style={{
-                                  width: 8,
-                                  height: 8,
-                                  borderRadius: 4,
-                                  backgroundColor: ALTSTREAM_COLORS.accents.emerald,
-                                }}
-                              />
-                              <AppText
-                                role="labelMedium"
-                                numberOfLines={1}
+                                role="titleMediumEmphasized"
                                 style={{
                                   color: ALTSTREAM_COLORS.text.primary,
-                                  fontWeight: '700',
-                                  flexShrink: 1,
+                                  fontWeight: '800',
+                                  letterSpacing: -0.3,
                                 }}>
-                                {provider?.display_name || 'Providers'}
+                                Alt
                               </AppText>
+                              <AppText
+                                role="titleMediumEmphasized"
+                                style={{
+                                  color: ALTSTREAM_COLORS.accents.sky,
+                                  fontWeight: '800',
+                                  letterSpacing: -0.3,
+                                }}>
+                                Stream
+                              </AppText>
+                            </View>
+                          </View>
+
+                          <View style={{flexDirection: 'row', alignItems: 'center', gap: 6}}>
+                            {discoveryAvailable && (
+                              <FluidPressable
+                                onPress={() =>
+                                  setHomeSourceMode(
+                                    isDiscoveryActive ? 'providers' : 'discovery',
+                                  )
+                                }
+                                hapticPreset="softSelect"
+                                sheenBorderRadius={999}
+                                accessibilityRole="button"
+                                accessibilityLabel={
+                                  isDiscoveryActive
+                                    ? 'Switch to Providers mode'
+                                    : 'Switch to Discovery mode'
+                                }
+                                style={{
+                                  flexDirection: 'row',
+                                  alignItems: 'center',
+                                  gap: 5,
+                                  paddingHorizontal: 10,
+                                  paddingVertical: 7,
+                                  borderRadius: 999,
+                                  backgroundColor: isDiscoveryActive
+                                    ? discoveryMode === 'tmdb'
+                                      ? ALTSTREAM_COLORS.accents.skySoft
+                                      : ALTSTREAM_COLORS.accents.emeraldSoft
+                                    : 'rgba(15, 23, 42, 0.06)',
+                                  borderWidth: 1,
+                                  borderColor: isDiscoveryActive
+                                    ? discoveryMode === 'tmdb'
+                                      ? 'rgba(14, 165, 233, 0.36)'
+                                      : 'rgba(16, 185, 129, 0.36)'
+                                    : 'rgba(15, 23, 42, 0.10)',
+                                }}>
+                                <View
+                                  style={{
+                                    width: 7,
+                                    height: 7,
+                                    borderRadius: 4,
+                                    backgroundColor: isDiscoveryActive
+                                      ? discoveryMode === 'tmdb'
+                                        ? ALTSTREAM_COLORS.accents.sky
+                                        : ALTSTREAM_COLORS.accents.emerald
+                                      : ALTSTREAM_COLORS.accents.amber,
+                                  }}
+                                />
+                                <AppText
+                                  role="labelSmall"
+                                  numberOfLines={1}
+                                  style={{
+                                    color: isDiscoveryActive
+                                      ? discoveryMode === 'tmdb'
+                                        ? ALTSTREAM_COLORS.accents.skyDeep
+                                        : ALTSTREAM_COLORS.accents.emeraldDeep
+                                      : ALTSTREAM_COLORS.text.primary,
+                                    fontWeight: '800',
+                                  }}>
+                                  {isDiscoveryActive
+                                    ? 'Discovery'
+                                    : 'Providers'}
+                                </AppText>
+                              </FluidPressable>
+                            )}
+                            {!disableDrawer && !isDiscoveryActive && (
+                              <FluidPressable
+                                onPress={openDrawer}
+                                hapticPreset="lightTap"
+                                sheenBorderRadius={999}
+                                accessibilityRole="button"
+                                accessibilityLabel="Switch content provider"
+                                style={{
+                                  flexDirection: 'row',
+                                  alignItems: 'center',
+                                  gap: 5,
+                                  maxWidth: 120,
+                                  paddingHorizontal: 10,
+                                  paddingVertical: 7,
+                                  borderRadius: 999,
+                                  backgroundColor: 'rgba(14, 165, 233, 0.11)',
+                                  borderWidth: 1,
+                                  borderColor: 'rgba(14, 165, 233, 0.28)',
+                                }}>
+                                <View
+                                  style={{
+                                    width: 7,
+                                    height: 7,
+                                    borderRadius: 4,
+                                    backgroundColor: ALTSTREAM_COLORS.accents.emerald,
+                                  }}
+                                />
+                                <AppText
+                                  role="labelMedium"
+                                  numberOfLines={1}
+                                  style={{
+                                    color: ALTSTREAM_COLORS.text.primary,
+                                    fontWeight: '700',
+                                    flexShrink: 1,
+                                  }}>
+                                  {provider?.display_name || 'Providers'}
+                                </AppText>
+                                <MaterialCommunityIcons
+                                  name="chevron-down"
+                                  size={15}
+                                  color={ALTSTREAM_COLORS.accents.skyDeep}
+                                />
+                              </FluidPressable>
+                            )}
+
+                            <FluidPressable
+                              onPress={() => setRowEditorVisible(true)}
+                              hapticPreset="lightTap"
+                              sheenBorderRadius={19}
+                              accessibilityRole="button"
+                              accessibilityLabel="Customize Home rows"
+                              style={{
+                                width: 36,
+                                height: 36,
+                                borderRadius: 18,
+                                alignItems: 'center',
+                                justifyContent: 'center',
+                                backgroundColor: 'rgba(207, 250, 254, 0.86)',
+                                borderWidth: 1,
+                                borderColor: 'rgba(6, 182, 212, 0.34)',
+                                ...ALTSTREAM_SHADOWS.soft,
+                              }}>
                               <MaterialCommunityIcons
-                                name="chevron-down"
-                                size={16}
+                                name="tune-variant"
+                                size={18}
+                                color="#0E7490"
+                              />
+                            </FluidPressable>
+
+                            <FluidPressable
+                              onPress={() => {
+                                if (isDiscoveryActive) {
+                                  (navigation.getParent() as any)?.navigate('SearchStack');
+                                } else {
+                                  setSearchRequestKey(k => k + 1);
+                                }
+                              }}
+                              hapticPreset="lightTap"
+                              sheenBorderRadius={19}
+                              accessibilityRole="button"
+                              accessibilityLabel={'Search in ' + (provider?.display_name || 'provider')}
+                              style={{
+                                width: 36,
+                                height: 36,
+                                borderRadius: 18,
+                                alignItems: 'center',
+                                justifyContent: 'center',
+                                backgroundColor: 'rgba(255, 255, 255, 0.92)',
+                                borderWidth: 1,
+                                borderColor: 'rgba(14, 165, 233, 0.24)',
+                                ...ALTSTREAM_SHADOWS.soft,
+                              }}>
+                              <MaterialCommunityIcons
+                                name="magnify"
+                                size={19}
                                 color={ALTSTREAM_COLORS.accents.skyDeep}
                               />
-                            </BouncyPressable>
-                          )}
-
-                          <BouncyPressable
-                            onPress={() => {
-                              if (isDiscoveryActive) {
-                                (navigation.getParent() as any)?.navigate('SearchStack');
-                              } else {
-                                setSearchRequestKey(k => k + 1);
-                              }
-                            }}
-                            hapticPreset="lightTap"
-                            accessibilityRole="button"
-                            accessibilityLabel={'Search in ' + (provider?.display_name || 'provider')}
-                            style={{
-                              width: 38,
-                              height: 38,
-                              borderRadius: 19,
-                              alignItems: 'center',
-                              justifyContent: 'center',
-                              backgroundColor: 'rgba(255, 255, 255, 0.92)',
-                              borderWidth: 1,
-                              borderColor: 'rgba(14, 165, 233, 0.24)',
-                              ...ALTSTREAM_SHADOWS.soft,
-                            }}>
-                            <MaterialCommunityIcons
-                              name="magnify"
-                              size={20}
-                              color={ALTSTREAM_COLORS.accents.skyDeep}
-                            />
-                          </BouncyPressable>
+                            </FluidPressable>
+                          </View>
                         </View>
-                      </GlassSurface>
+                      </PrismGlassCard>
                     </View>
                   )}
                   <HeroOptimized
@@ -697,6 +779,12 @@ const Home = ({navigation}: Props) => {
               </View>
             </Modal>
           ) : null}
+
+          <HomeRowEditorSheet
+            visible={rowEditorVisible}
+            onClose={() => setRowEditorVisible(false)}
+            rows={editorRowDescriptors}
+          />
       </View>
     </QueryErrorBoundary>
   );

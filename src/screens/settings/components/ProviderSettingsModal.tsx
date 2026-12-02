@@ -482,7 +482,7 @@ export const ProviderSettingsModal: React.FC<ProviderSettingsModalProps> = ({
         <Animated.View
           style={{
             opacity: overlayOpacity,
-            backgroundColor: 'rgba(0, 0, 0, 0.6)',
+            backgroundColor: 'rgba(15, 23, 42, 0.34)',
             bottom: 0,
             left: 0,
             position: 'absolute',
@@ -506,7 +506,9 @@ export const ProviderSettingsModal: React.FC<ProviderSettingsModalProps> = ({
           <Animated.View
             style={{
               transform: [{ translateY: sheetOffset }],
-              backgroundColor: colors.surfaceContainer,
+              backgroundColor: 'rgba(255, 255, 255, 0.94)',
+              borderColor: 'rgba(255, 255, 255, 0.98)',
+              borderWidth: 1,
               borderTopLeftRadius: 28,
               borderTopRightRadius: 28,
               maxHeight: sheetMaxHeight,

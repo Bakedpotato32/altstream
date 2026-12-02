@@ -30,6 +30,7 @@ import {useM3Colors} from '../../theme/M3PaletteContext';
 import {readableOnColor} from '../../theme/seeds';
 import {TVFocusable} from '../tv';
 import AppText from '../ui/Text';
+import {PrismGlassCard} from '../ui';
 import LibraryIcon from './LibraryIcon';
 
 interface LibraryCollectionDialogProps {
@@ -626,7 +627,7 @@ const LibraryCollectionDialog = ({
       <View
         style={{
           alignItems: 'center',
-          backgroundColor: 'rgba(0, 0, 0, 0.62)',
+          backgroundColor: 'rgba(15, 23, 42, 0.34)',
           flex: 1,
           justifyContent: 'center',
           paddingBottom: Platform.OS === 'android' ? keyboardHeight : 0,
@@ -645,18 +646,17 @@ const LibraryCollectionDialog = ({
             }
           }}
         />
-        <View
+        <PrismGlassCard
+          accent="emerald"
+          elevation="floating"
+          radius={28}
           style={{
-            backgroundColor: colors.surfaceContainerHigh,
-            borderColor: colors.outlineVariant,
-            borderRadius: 28,
-            borderWidth: isTV ? 1 : 0,
             maxHeight: maxDialogHeight,
             padding: isTV ? 28 : 22,
             width: dialogWidth,
           }}>
           {view === 'pick' ? renderPicker() : renderEditor()}
-        </View>
+        </PrismGlassCard>
       </View>
     </Modal>
   );

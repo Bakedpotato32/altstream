@@ -11,7 +11,8 @@ import {
   ALTSTREAM_GLASS,
   ALTSTREAM_GRADIENTS,
   ALTSTREAM_SHADOWS,
-  BouncyPressable,
+  FluidPressable,
+  PrismGlassCard,
 } from './ui';
 import ReactNativeHapticFeedback, {
   HapticFeedbackTypes,
@@ -71,10 +72,11 @@ const ContinueWatchingCard = ({
   if (!isTV) {
     const roundedProgress = Math.max(4, Math.round(progress));
     return (
-      <BouncyPressable
+      <FluidPressable
         onPress={() => onOpen(item)}
         onLongPress={() => onLongPress(item)}
         hapticPreset="lightTap"
+        sheenBorderRadius={20}
         accessibilityRole="button"
         accessibilityLabel={`Continue watching ${item.title}`}
         style={{
@@ -88,7 +90,7 @@ const ContinueWatchingCard = ({
           overflow: 'hidden',
           ...ALTSTREAM_SHADOWS.soft,
         }}>
-        <View style={{width: '100%', aspectRatio: 16 / 9, backgroundColor: '#E2E8F0'}}>
+        <View style={{width: '100%', aspectRatio: 16 / 9, backgroundColor: '#E0F2FE'}}>
           {landscapeImage ? (
             <Image
               source={{uri: landscapeImage}}
@@ -97,11 +99,37 @@ const ContinueWatchingCard = ({
             />
           ) : null}
           <LinearGradient
-            colors={['rgba(15, 23, 42, 0.02)', 'rgba(15, 23, 42, 0.65)']}
+            colors={['rgba(15, 23, 42, 0.02)', 'rgba(15, 23, 42, 0.62)']}
             start={{x: 0, y: 0}}
             end={{x: 0, y: 1}}
             style={{position: 'absolute', inset: 0}}
           />
+          {episodeTitle ? (
+            <View
+              style={{
+                position: 'absolute',
+                top: 8,
+                left: 8,
+                maxWidth: 168,
+                paddingHorizontal: 8,
+                paddingVertical: 3,
+                borderRadius: 999,
+                backgroundColor: 'rgba(255, 255, 255, 0.90)',
+                borderWidth: 1,
+                borderColor: 'rgba(255, 255, 255, 0.98)',
+              }}>
+              <AppText
+                role="labelSmall"
+                numberOfLines={1}
+                style={{
+                  color: ALTSTREAM_COLORS.accents.skyDeep,
+                  fontWeight: '800',
+                  fontSize: 10.5,
+                }}>
+                {episodeTitle}
+              </AppText>
+            </View>
+          ) : null}
           {selectionMode ? (
             <View
               style={{
@@ -191,7 +219,7 @@ const ContinueWatchingCard = ({
               marginTop: 4,
             }}>
             <LinearGradient
-              colors={[...ALTSTREAM_GRADIENTS.emeraldSky.colors]}
+              colors={['#0EA5E9', '#10B981']}
               start={{x: 0, y: 0}}
               end={{x: 1, y: 0}}
               style={{
@@ -202,7 +230,7 @@ const ContinueWatchingCard = ({
             />
           </View>
         </View>
-      </BouncyPressable>
+      </FluidPressable>
     );
   }
 
@@ -440,12 +468,22 @@ const ContinueWatching = ({localOnly = false}: {localOnly?: boolean}) => {
             </AppText>
           </View>
         ) : (
-          <AppText
-            role="titleLargeEmphasized"
-            numberOfLines={1}
-            style={{color: colors.onBackground, flex: 1}}>
-            Continue watching
-          </AppText>
+          <View style={{flexDirection: 'row', alignItems: 'center', gap: 9, flex: 1}}>
+            <View
+              style={{
+                width: 5,
+                height: 20,
+                borderRadius: 3,
+                backgroundColor: ALTSTREAM_COLORS.accents.sky,
+              }}
+            />
+            <AppText
+              role="titleLargeEmphasized"
+              numberOfLines={1}
+              style={{color: ALTSTREAM_COLORS.text.primary, fontWeight: '800', flex: 1}}>
+              Continue watching
+            </AppText>
+          </View>
         )}
 
         {/* Delete button where the see all button appears in slider */}

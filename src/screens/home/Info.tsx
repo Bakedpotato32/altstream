@@ -30,7 +30,7 @@ import Button from '../../components/ui/Button';
 import AppText from '../../components/ui/Text';
 import {
   ALTSTREAM_COLORS,
-  AmbientCanvas,
+  AmbientMeshBackground,
 } from '../../components/ui';
 import {QueryErrorBoundary} from '../../components/ErrorBoundary';
 import SeasonList from '../../components/SeasonList';
@@ -438,7 +438,7 @@ export default function Info({route, navigation}: Props): React.JSX.Element {
     <QueryErrorBoundary>
       <M3PaletteContext.Provider value={detailColors}>
         <View style={{backgroundColor: ALTSTREAM_COLORS.canvas.alabaster, flex: 1}}>
-          <AmbientCanvas
+          <AmbientMeshBackground
             washColors={titleAmbientTint.washColors}
             orbTopColor={titleAmbientTint.orbTopColor}
             orbMidColor={titleAmbientTint.orbMidColor}

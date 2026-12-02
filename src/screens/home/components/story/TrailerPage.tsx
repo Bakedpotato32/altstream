@@ -61,7 +61,7 @@ export const TrailerPage: React.FC<TrailerPageProps> = ({
   <head>
     <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1" />
     <style>
-      html, body { width: 100%; height: 100%; margin: 0; padding: 0; background: #000; display: flex; align-items: center; justify-content: center; overflow: hidden; }
+      html, body { width: 100%; height: 100%; margin: 0; padding: 0; background: #0F172A; display: flex; align-items: center; justify-content: center; overflow: hidden; }
       video { width: 100%; height: 100%; object-fit: contain; }
     </style>
   </head>
@@ -74,7 +74,7 @@ export const TrailerPage: React.FC<TrailerPageProps> = ({
   <head>
     <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1" />
     <style>
-      html, body, iframe { width: 100%; height: 100%; margin: 0; padding: 0; border: 0; overflow: hidden; background: #000; }
+      html, body, iframe { width: 100%; height: 100%; margin: 0; padding: 0; border: 0; overflow: hidden; background: #0F172A; }
     </style>
   </head>
   <body>
@@ -165,8 +165,8 @@ export const TrailerPage: React.FC<TrailerPageProps> = ({
         onTouchStart={event => event.stopPropagation()}
         style={{
           aspectRatio: 16 / 9,
-          backgroundColor: '#000000',
-          borderColor: colors.outlineVariant,
+          backgroundColor: '#0F172A',
+          borderColor: 'rgba(255, 255, 255, 0.92)',
           borderRadius: 24,
           borderWidth: 1,
           overflow: 'hidden',
@@ -184,7 +184,7 @@ export const TrailerPage: React.FC<TrailerPageProps> = ({
             originWhitelist={['https://*', 'http://*']}
             setSupportMultipleWindows={false}
             source={{ baseUrl: `${youtubeOrigin}/`, html: playerHtml }}
-            style={{ backgroundColor: '#000000', flex: 1 }}
+            style={{ backgroundColor: '#0F172A', flex: 1 }}
             thirdPartyCookiesEnabled
           />
         ) : (

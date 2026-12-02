@@ -173,12 +173,19 @@ export const AddSourceModal: React.FC<AddSourceModalProps> = ({
         />
         <View
           style={{
-            backgroundColor: colors.surfaceContainerHigh,
+            backgroundColor: 'rgba(255, 255, 255, 0.94)',
+            borderColor: 'rgba(255, 255, 255, 0.98)',
+            borderWidth: 1.5,
             borderRadius: 28,
             maxWidth: 420,
             overflow: 'hidden',
             padding: 24,
             width: 340,
+            shadowColor: '#0EA5E9',
+            shadowOffset: {width: 0, height: 14},
+            shadowOpacity: 0.16,
+            shadowRadius: 28,
+            elevation: 10,
           }}>
           <View className="flex-row items-center justify-between mb-3">
             <Text

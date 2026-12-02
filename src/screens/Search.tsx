@@ -11,11 +11,11 @@ import {
   ALTSTREAM_BORDERS,
   ALTSTREAM_COLORS,
   ALTSTREAM_GLASS,
-  AmbientCanvas,
-  BouncyPressable,
-  GlassCard,
-  GlassSurface,
-  SearchGridGlassSkeleton,
+  AmbientMeshBackground,
+  FluidPressable,
+  PrismGlassCard,
+  PrismPill,
+  PrismPosterGridSkeleton,
 } from '../components/ui';
 import MediaPosterCard, {
   formatDiscoveryCornerTag,
@@ -85,6 +85,13 @@ const SearchResultItem = memo(
         borderRadius={18}
         onPress={handlePress}
         onFocus={onFocus}
+        peekPayload={{
+          title: item.Title,
+          poster: posterUri,
+          year: item.Year,
+          mediaType: item.Type,
+          link: item.imdbID || item.Title,
+        }}
       />
     );
   },
@@ -494,6 +501,18 @@ const Search = () => {
           borderRadius={18}
           onPress={() => navigation.navigate('DiscoveryDetails', {item})}
           onFocus={() => scrollGridToItemIndex(listRef, index)}
+          peekPayload={{
+            title: item.title,
+            poster: item.poster,
+            backdrop: item.backdrop || item.poster,
+            year: item.year,
+            rating: item.rating,
+            mediaType: item.mediaType,
+            overview: item.overview,
+            link: item.id,
+            provider: item.source,
+            discoveryItem: item,
+          }}
         />
       ),
     [gridCardWidth, navigation, scrollGridToItemIndex],
@@ -517,7 +536,7 @@ const Search = () => {
   return (
     <ScreenSafeArea style={{flex: 1, backgroundColor: ALTSTREAM_COLORS.canvas.alabaster}}>
       <StatusBar style="dark" />
-      <AmbientCanvas variant="warm" />
+      <AmbientMeshBackground variant="coral" />
       {/* Title Section */}
       <HeaderContainer
         {...(!isTV ? {entering: FadeInDown.duration(300)} : {})}
@@ -594,11 +613,12 @@ const Search = () => {
                 </AppText>
               </TVFocusable>
             ) : (
-              <BouncyPressable
+              <FluidPressable
                 onPress={() =>
                   setHomeSourceMode(isDiscoverySearch ? 'providers' : 'discovery')
                 }
                 hapticPreset="softSelect"
+                sheenBorderRadius={999}
                 accessibilityRole="button"
                 accessibilityLabel="Toggle Discovery or Classic Search"
                 style={{
@@ -639,7 +659,7 @@ const Search = () => {
                       : 'Discovery · AIO'
                     : 'Classic Search'}
                 </AppText>
-              </BouncyPressable>
+              </FluidPressable>
             ))}
         </View>
         {isTV ? (
@@ -670,55 +690,58 @@ const Search = () => {
             )}
           </View>
         ) : (
-          <GlassSurface
-            tone="elevated"
+          <PrismGlassCard
+            accent="coral"
             radius={22}
-            shadowTone="coral"
-            style={{marginBottom: 12}}
-            contentStyle={{
-              flexDirection: 'row',
-              alignItems: 'center',
-              paddingHorizontal: 8,
-              paddingVertical: 4,
-              gap: 6,
-            }}>
-            <View style={{flex: 1}}>
-              <SearchField
-                ref={searchFieldRef}
-                value={searchText}
-                onChangeText={handleTextChange}
-                onSubmit={handleSearch}
-                onClear={handleClear}
-                placeholder="Search movies, series & anime..."
-                nextFocusDown={firstItemNode}
-                onNodeHandle={setSearchFieldNode}
-              />
-            </View>
-            {searchText.length > 0 && (
-              <BouncyPressable
-                onPress={handleClear}
-                hapticPreset="lightTap"
-                accessibilityRole="button"
-                accessibilityLabel="Clear search"
-                style={{
-                  width: 34,
-                  height: 34,
-                  borderRadius: 17,
-                  backgroundColor: ALTSTREAM_COLORS.accents.coralSoft,
-                  borderWidth: 1,
-                  borderColor: 'rgba(244, 63, 94, 0.25)',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  marginRight: 4,
-                }}>
-                <MaterialCommunityIcons
-                  name="close"
-                  size={17}
-                  color={ALTSTREAM_COLORS.accents.coralDeep}
+            elevation="soft"
+            style={{marginBottom: 12}}>
+            <View
+              style={{
+                flexDirection: 'row',
+                alignItems: 'center',
+                paddingHorizontal: 8,
+                paddingVertical: 4,
+                gap: 6,
+              }}>
+              <View style={{flex: 1}}>
+                <SearchField
+                  ref={searchFieldRef}
+                  value={searchText}
+                  onChangeText={handleTextChange}
+                  onSubmit={handleSearch}
+                  onClear={handleClear}
+                  placeholder="Search movies, series & anime..."
+                  nextFocusDown={firstItemNode}
+                  onNodeHandle={setSearchFieldNode}
                 />
-              </BouncyPressable>
-            )}
-          </GlassSurface>
+              </View>
+              {searchText.length > 0 && (
+                <FluidPressable
+                  onPress={handleClear}
+                  hapticPreset="lightTap"
+                  sheenBorderRadius={17}
+                  accessibilityRole="button"
+                  accessibilityLabel="Clear search"
+                  style={{
+                    width: 34,
+                    height: 34,
+                    borderRadius: 17,
+                    backgroundColor: ALTSTREAM_COLORS.accents.coralSoft,
+                    borderWidth: 1,
+                    borderColor: 'rgba(244, 63, 94, 0.25)',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    marginRight: 4,
+                  }}>
+                  <MaterialCommunityIcons
+                    name="close"
+                    size={17}
+                    color={ALTSTREAM_COLORS.accents.coralDeep}
+                  />
+                </FluidPressable>
+              )}
+            </View>
+          </PrismGlassCard>
         )}
 
         {/* Quick Genre Filter Pills */}
@@ -732,12 +755,12 @@ const Search = () => {
               const selected = activeQuickGenre === genre;
               const palette =
                 idx % 4 === 0
-                  ? {bg: ALTSTREAM_COLORS.accents.skySoft, border: ALTSTREAM_COLORS.accents.sky, text: ALTSTREAM_COLORS.accents.skyDeep}
+                  ? {accent: 'sky' as const, bg: ALTSTREAM_COLORS.accents.skySoft, border: ALTSTREAM_COLORS.accents.sky, text: ALTSTREAM_COLORS.accents.skyDeep}
                   : idx % 4 === 1
-                    ? {bg: ALTSTREAM_COLORS.accents.coralSoft, border: ALTSTREAM_COLORS.accents.coral, text: ALTSTREAM_COLORS.accents.coralDeep}
+                    ? {accent: 'coral' as const, bg: ALTSTREAM_COLORS.accents.coralSoft, border: ALTSTREAM_COLORS.accents.coral, text: ALTSTREAM_COLORS.accents.coralDeep}
                     : idx % 4 === 2
-                      ? {bg: ALTSTREAM_COLORS.accents.emeraldSoft, border: ALTSTREAM_COLORS.accents.emerald, text: ALTSTREAM_COLORS.accents.emeraldDeep}
-                      : {bg: ALTSTREAM_COLORS.accents.amberSoft, border: ALTSTREAM_COLORS.accents.amber, text: ALTSTREAM_COLORS.accents.amberDeep};
+                      ? {accent: 'emerald' as const, bg: ALTSTREAM_COLORS.accents.emeraldSoft, border: ALTSTREAM_COLORS.accents.emerald, text: ALTSTREAM_COLORS.accents.emeraldDeep}
+                      : {accent: 'orange' as const, bg: ALTSTREAM_COLORS.accents.amberSoft, border: ALTSTREAM_COLORS.accents.amber, text: ALTSTREAM_COLORS.accents.amberDeep};
 
               const onGenrePress = () => {
                 if (hasHubBackend) {
@@ -789,31 +812,13 @@ const Search = () => {
               }
 
               return (
-                <BouncyPressable
+                <PrismPill
                   key={genre}
+                  label={genre}
+                  accent={palette.accent}
+                  active={selected}
                   onPress={onGenrePress}
-                  hapticPreset="softSelect"
-                  style={{
-                    paddingHorizontal: 13,
-                    paddingVertical: 7,
-                    borderRadius: 999,
-                    backgroundColor: selected
-                      ? palette.bg
-                      : ALTSTREAM_GLASS.surfaceElevated,
-                    borderWidth: 1,
-                    borderColor: selected
-                      ? palette.border
-                      : ALTSTREAM_BORDERS.subtleSlate,
-                  }}>
-                  <AppText
-                    role="labelMedium"
-                    style={{
-                      color: selected ? palette.text : ALTSTREAM_COLORS.text.secondary,
-                      fontWeight: selected ? '800' : '600',
-                    }}>
-                    {genre}
-                  </AppText>
-                </BouncyPressable>
+                />
               );
             })}
           </ScrollView>
@@ -830,7 +835,7 @@ const Search = () => {
                   <ActivityIndicator size="large" color={ALTSTREAM_COLORS.accents.sky} />
                 </View>
               ) : (
-                <SearchGridGlassSkeleton cardWidth={gridCardWidth} />
+                <PrismPosterGridSkeleton cardWidth={gridCardWidth} />
               )
             ) : discoveryResults.length > 0 ? (
               <TVFocusGuide trapFocusLeft={false} trapFocusRight={true} autoFocus={false} style={{flex: 1}}>
@@ -888,9 +893,10 @@ const Search = () => {
                   style={{color: ALTSTREAM_COLORS.text.primary, textAlign: 'center'}}>
                   No discovery matches for "{searchText.trim()}"
                 </AppText>
-                <BouncyPressable
+                <FluidPressable
                   onPress={() => handleSearch(searchText)}
                   hapticPreset="lightTap"
+                  sheenBorderRadius={999}
                   style={{
                     marginTop: 14,
                     paddingHorizontal: 16,
@@ -905,7 +911,7 @@ const Search = () => {
                     style={{color: ALTSTREAM_COLORS.accents.skyDeep, fontWeight: '700'}}>
                     Search installed providers directly
                   </AppText>
-                </BouncyPressable>
+                </FluidPressable>
               </View>
             )
           ) : showSuggestions ? (
@@ -999,7 +1005,7 @@ const Search = () => {
                             </AppText>
                           </TVFocusable>
                         ) : (
-                          <BouncyPressable onPress={clearHistory} hapticPreset="lightTap">
+                          <FluidPressable onPress={clearHistory} hapticPreset="lightTap">
                             <AppText
                               role="labelSmall"
                               style={{
@@ -1008,7 +1014,7 @@ const Search = () => {
                               }}>
                               Clear
                             </AppText>
-                          </BouncyPressable>
+                          </FluidPressable>
                         )}
                       </View>
                       <ScrollView
@@ -1075,7 +1081,7 @@ const Search = () => {
                               </>
                             ) : (
                               <>
-                                <BouncyPressable
+                                <FluidPressable
                                   onPress={() => {
                                     setSearchText(term);
                                     if (!isDiscoverySearch) {
@@ -1091,8 +1097,8 @@ const Search = () => {
                                     }}>
                                     {term}
                                   </AppText>
-                                </BouncyPressable>
-                                <BouncyPressable
+                                </FluidPressable>
+                                <FluidPressable
                                   onPress={() => removeHistoryItem(term)}
                                   hitSlop={6}
                                   hapticPreset="lightTap">
@@ -1101,7 +1107,7 @@ const Search = () => {
                                     size={14}
                                     color={ALTSTREAM_COLORS.text.muted}
                                   />
-                                </BouncyPressable>
+                                </FluidPressable>
                               </>
                             )}
                           </View>
@@ -1150,7 +1156,7 @@ const Search = () => {
               ListEmptyComponent={
                 hasHubBackend ? (
                   hubLoading ? (
-                    <SearchGridGlassSkeleton cardWidth={gridCardWidth} />
+                    <PrismPosterGridSkeleton cardWidth={gridCardWidth} />
                   ) : hubError ? (
                     <View style={{paddingHorizontal: 18, paddingTop: 12}}>
                       <View
@@ -1192,13 +1198,13 @@ const Search = () => {
             <AnimatedContainer
               entering={FadeInDown.duration(300)}
               className="items-center justify-center flex-1 px-8">
-              <GlassCard tone="sky" shadowTone="sky" radius={28} padding={28} style={{marginBottom: 20}}>
+              <PrismGlassCard accent="sky" radius={28} elevation="sky" style={{padding: 28, marginBottom: 20}}>
                 <MaterialCommunityIcons
                   name="magnify"
                   size={32}
                   color={ALTSTREAM_COLORS.accents.sky}
                 />
-              </GlassCard>
+              </PrismGlassCard>
               <AppText
                 role="bodyLarge"
                 className="text-center text-m3-on-surface">

@@ -16,6 +16,7 @@ import {useM3Colors} from '../../../theme/M3PaletteContext';
 import DownloadProgressBar from './DownloadProgressBar';
 import DownloadConnectionsPanel from './DownloadConnectionsPanel';
 import useDownloadConnectionsStore from '../../../lib/zustand/downloadConnectionsStore';
+import {FluidPressable, PrismGlassCard} from '../../../components/ui';
 
 const statusLabels: Record<DownloadStatus, string> = {
   queued: 'Queued',
@@ -75,14 +76,11 @@ const CurrentDownloadRow = ({
   const showDetails = expanded && details && item.totalBytes > 0;
 
   return (
-    <View
-      className="mb-3 p-3"
-      style={{
-        backgroundColor: colors.surfaceContainerHigh,
-        borderColor: colors.outlineVariant,
-        borderRadius: 20,
-        borderWidth: 1,
-      }}>
+    <PrismGlassCard
+      accent={failed ? 'coral' : 'orange'}
+      radius={22}
+      elevation="soft"
+      style={{marginBottom: 12, padding: 14}}>
       <TVFocusable
         testID={`download-details-${item.id}`}
         accessibilityRole="button"
@@ -314,7 +312,9 @@ const CurrentDownloadRow = ({
             focusBorderColor="#FFFFFF"
             style={{
               alignItems: 'center',
-              backgroundColor: colors.errorContainer,
+              backgroundColor: 'rgba(255, 228, 230, 0.94)',
+              borderColor: 'rgba(244, 63, 94, 0.35)',
+              borderWidth: 1,
               borderRadius: 14,
               flexDirection: 'row',
               paddingHorizontal: 12,
@@ -323,18 +323,18 @@ const CurrentDownloadRow = ({
             <MaterialCommunityIcons
               name="close"
               size={18}
-              color={colors.onErrorContainer}
+              color="#E11D48"
             />
             <Text
               className="ml-1 text-sm font-medium"
               numberOfLines={1}
-              style={{color: colors.onErrorContainer}}>
+              style={{color: '#E11D48', fontWeight: '700'}}>
               Cancel
             </Text>
           </TVFocusable>
         )}
       </View>
-    </View>
+    </PrismGlassCard>
   );
 };
 

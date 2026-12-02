@@ -1,6 +1,12 @@
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import {useWindowDimensions, View} from 'react-native';
 import {FlatList} from 'react-native-gesture-handler';
+import Svg, {
+  Defs,
+  LinearGradient as SvgLinearGradient,
+  Stop,
+  Text as SvgText,
+} from 'react-native-svg';
 import React, {
   memo,
   useCallback,
@@ -18,7 +24,9 @@ import {useNavigation} from '@react-navigation/native';
 import {HomeStackParamList} from '../App';
 import useContentStore from '../lib/zustand/contentStore';
 import useNavigationPreferencesStore from '../lib/zustand/navigationPreferencesStore';
-import useTitlePreviewStore from '../lib/zustand/titlePreviewStore';
+import useTitlePreviewStore, {
+  type TitlePeekPayload,
+} from '../lib/zustand/titlePreviewStore';
 import ReactNativeHapticFeedback from 'react-native-haptic-feedback';
 import {settingsStorage} from '../lib/storage';
 import {
@@ -26,7 +34,7 @@ import {
   type ResolvedPostPreview,
 } from '../lib/providers/postPreview';
 import SkeletonLoader from './Skeleton';
-import {PosterRailGlassSkeleton} from './ui/GlassSkeleton';
+import {PrismPosterRailSkeleton} from './ui/PrismSkeleton';
 import MediaPosterCard, {parseAspectRatio} from './MediaPosterCard';
 import {useM3Colors} from '../theme/M3PaletteContext';
 import {isTV} from '../lib/tv/constants';
@@ -101,7 +109,7 @@ const SliderPosterItem = memo(
     item: Post;
     enableHoldPreview: boolean;
     onPressItem: (item: Post) => void;
-    onPreviewStart: (item: Post, preview: ResolvedPostPreview) => number;
+    onPreviewStart: (item: Post, preview: ResolvedPostPreview | null) => number;
     onPreviewRelease: (sessionId: number) => void;
   }) => {
     const ratio = parseAspectRatio(item.aspectRatio, 2 / 3);
@@ -112,9 +120,6 @@ const SliderPosterItem = memo(
     );
     const activeSessionIdRef = useRef<number | null>(null);
     const handleLongPress = useCallback(() => {
-      if (!preview) {
-        return;
-      }
       activeSessionIdRef.current = onPreviewStart(item, preview);
     }, [item, onPreviewStart, preview]);
     const handleTouchRelease = useCallback(() => {
@@ -150,14 +155,19 @@ const SliderPosterItem = memo(
         borderRadius={item.borderRadius}
         cornerTag={item.cornerTag || item.tag}
         onPress={handlePress}
-        onLongPress={preview ? handleLongPress : undefined}
+        onLongPress={handleLongPress}
         onTouchRelease={preview ? handleTouchRelease : undefined}
       />
     );
   },
 );
 
-const RANK_ACCENTS = ['#0EA5E9', '#10B981', '#F59E0B', '#F43F5E'] as const;
+const RANK_GRADIENTS: readonly [string, string][] = [
+  ['#0EA5E9', '#10B981'],
+  ['#F43F5E', '#F59E0B'],
+  ['#06B6D4', '#0EA5E9'],
+  ['#F59E0B', '#10B981'],
+];
 
 const Slider = ({
   isLoading,
@@ -288,23 +298,34 @@ const Slider = ({
   );
 
   const handlePreviewStart = useCallback(
-    (item: Post, preview: ResolvedPostPreview) => {
+    (item: Post, preview: ResolvedPostPreview | null) => {
       if (settingsStorage.isHapticFeedbackEnabled()) {
-        ReactNativeHapticFeedback.trigger('effectClick', {
+        ReactNativeHapticFeedback.trigger('impactMedium', {
           enableVibrateFallback: true,
           ignoreAndroidSystemSettings: false,
         });
       }
-      const dismissOnRelease =
-        !isTV &&
-        useNavigationPreferencesStore.getState().holdPreviewOnlyWhileHolding;
+      const matchedDiscovery = discoveryMap.get(item.link);
+      const peek: TitlePeekPayload = {
+        title: matchedDiscovery?.title || item.title,
+        poster: matchedDiscovery?.poster || item.image,
+        backdrop: matchedDiscovery?.backdrop || item.image,
+        year: matchedDiscovery?.year || item.tag,
+        rating: matchedDiscovery?.rating || item.cornerTag,
+        mediaType: matchedDiscovery?.mediaType,
+        overview: matchedDiscovery?.overview,
+        link: item.link,
+        provider: item.provider || providerValue || fallbackProviderValue,
+        discoveryItem: matchedDiscovery,
+      };
       return useTitlePreviewStore.getState().showPreview({
-        preview,
-        dismissOnRelease,
+        preview: preview ?? undefined,
+        peek,
+        dismissOnRelease: false,
         onOpenDetails: () => handleItemPress(item),
       });
     },
-    [handleItemPress],
+    [discoveryMap, fallbackProviderValue, handleItemPress, providerValue],
   );
 
   const handlePreviewRelease = useCallback((sessionId: number) => {
@@ -333,12 +354,14 @@ const Slider = ({
       if (!ranked || isSearch || isTV) {
         return card;
       }
-      const rankColor = RANK_ACCENTS[index % RANK_ACCENTS.length];
+      const [gradStart, gradEnd] = RANK_GRADIENTS[index % RANK_GRADIENTS.length];
+      const gradId = `prism-rank-grad-${index}`;
       const isDoubleDigit = index + 1 >= 10;
+      const svgWidth = isDoubleDigit ? 66 : 48;
       return (
         <View
           style={{
-            paddingLeft: isDoubleDigit ? 28 : 20,
+            paddingLeft: isDoubleDigit ? 30 : 22,
             position: 'relative',
             overflow: 'visible',
           }}>
@@ -347,24 +370,39 @@ const Slider = ({
             pointerEvents="none"
             style={{
               position: 'absolute',
-              left: 0,
-              bottom: 24,
+              left: -2,
+              bottom: 18,
               zIndex: 30,
             }}>
-            <AppText
-              allowFontScaling={false}
-              style={{
-                fontSize: isDoubleDigit ? 46 : 54,
-                lineHeight: isDoubleDigit ? 48 : 56,
-                fontWeight: '900',
-                letterSpacing: -2,
-                color: rankColor,
-                textShadowColor: 'rgba(255, 255, 255, 0.96)',
-                textShadowOffset: {width: 0, height: 0},
-                textShadowRadius: 5,
-              }}>
-              {index + 1}
-            </AppText>
+            <Svg width={svgWidth} height={62} viewBox={`0 0 ${svgWidth} 62`}>
+              <Defs>
+                <SvgLinearGradient id={gradId} x1="0" y1="0" x2="1" y2="1">
+                  <Stop offset="0" stopColor={gradStart} stopOpacity="1" />
+                  <Stop offset="1" stopColor={gradEnd} stopOpacity="1" />
+                </SvgLinearGradient>
+              </Defs>
+              <SvgText
+                x={svgWidth / 2}
+                y={52}
+                fontSize={isDoubleDigit ? 44 : 54}
+                fontWeight="900"
+                textAnchor="middle"
+                stroke="rgba(255, 255, 255, 0.96)"
+                strokeWidth={5}
+                strokeLinejoin="round"
+                fill={`url(#${gradId})`}>
+                {index + 1}
+              </SvgText>
+              <SvgText
+                x={svgWidth / 2}
+                y={52}
+                fontSize={isDoubleDigit ? 44 : 54}
+                fontWeight="900"
+                textAnchor="middle"
+                fill={`url(#${gradId})`}>
+                {index + 1}
+              </SvgText>
+            </Svg>
           </View>
         </View>
       );
@@ -521,7 +559,7 @@ const Slider = ({
             ))}
           </View>
         ) : (
-          <PosterRailGlassSkeleton count={skeletonCount} />
+          <PrismPosterRailSkeleton count={skeletonCount} />
         )
       ) : (
         <FlatList

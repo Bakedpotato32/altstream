@@ -37,15 +37,26 @@ import useDownloadsStore, {
 import useLocalContentStore from '../../lib/zustand/localContentStore';
 import {useShallow} from 'zustand/react/shallow';
 import {useM3Colors} from '../../theme/M3PaletteContext';
+import DownloadsEmptyState from './components/DownloadsEmptyState';
 import CurrentDownloadsSection from '../settings/components/CurrentDownloadsSection';
 import MissingDownloadsSection from '../settings/components/MissingDownloadsSection';
-import DownloadsEmptyState from './components/DownloadsEmptyState';
-import {ALTSTREAM_COLORS, AmbientCanvas} from '../../components/ui';
+import {useFloatingTabBarInset} from '../../components/navigation/FloatingTabBarInsetContext';
+import {deleteDownloadedMediaGroups} from './utils/deleteDownloadGroups';
+import RNFS from '@dr.pogodin/react-native-fs';
+import LinearGradient from 'react-native-linear-gradient';
+import {formatDownloadBytes} from '../../lib/downloadFormatting';
+import {useIsOffline} from '../../lib/hooks/useIsOffline';
+import {
+  ALTSTREAM_COLORS,
+  AmbientMeshBackground,
+  FluidPressable,
+  PrismGlassCard,
+  PrismPill,
+  haptics,
+} from '../../components/ui';
 import LibrarySegmentedTabs, {setPendingLibrarySegment} from '../../components/library/LibrarySegmentedTabs';
 import DownloadsSelectionBottomBar from './components/DownloadsSelectionBottomBar';
 import DownloadsSelectionHeader from './components/DownloadsSelectionHeader';
-import {useFloatingTabBarInset} from '../../components/navigation/FloatingTabBarInsetContext';
-import {deleteDownloadedMediaGroups} from './utils/deleteDownloadGroups';
 
 const Downloads = () => {
   const insets = useSafeAreaInsets();
@@ -76,6 +87,27 @@ const Downloads = () => {
   );
   const [isSelectionModeActive, setIsSelectionModeActive] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
+  const {isOffline, recheck: recheckConnectivity} = useIsOffline();
+  const [fsInfo, setFsInfo] = useState<{totalSpace: number; freeSpace: number} | null>(null);
+
+  useEffect(() => {
+    RNFS.getFSInfo()
+      .then(info => {
+        if (info && Number.isFinite(info.totalSpace) && info.totalSpace > 0) {
+          setFsInfo({totalSpace: info.totalSpace, freeSpace: info.freeSpace});
+        }
+      })
+      .catch(() => {});
+  }, [completed.length]);
+
+  const totalDownloadedBytes = useMemo(
+    () =>
+      completed.reduce(
+        (sum, item) => sum + (item.totalBytes || item.downloadedBytes || 0),
+        0,
+      ),
+    [completed],
+  );
 
   const selectButtonRef = useRef<View>(null);
   const firstCardRef = useRef<View>(null);
@@ -326,7 +358,7 @@ const Downloads = () => {
         ? [currentDownloadActionRef]
         : hasCards ? [firstCardRef] : [exploreButtonRef]}
       style={{flex: 1, backgroundColor: ALTSTREAM_COLORS.canvas.alabaster, paddingTop: isTV ? 0 : insets.top}}>
-      <AmbientCanvas variant="warm" />
+      <AmbientMeshBackground variant="warm" />
       <StatusBar style="dark" />
 
       {isSelectionMode ? (
@@ -419,16 +451,134 @@ const Downloads = () => {
                 ) : null}
               </View>
               {!isTV && (
-                <View style={{marginBottom: 14}}>
+                <View style={{marginBottom: 14, gap: 10}}>
                   <LibrarySegmentedTabs
                     activeTab="downloads"
+                    segments={['watchlist', 'history', 'progress', 'downloads']}
                     onSelectTab={tab => {
-                      if (tab === 'watchlist' || tab === 'history') {
+                      if (tab === 'watchlist' || tab === 'history' || tab === 'progress') {
                         setPendingLibrarySegment(tab);
                         (navigation.getParent() as any)?.navigate('WatchListStack');
                       }
                     }}
                   />
+
+                  {isOffline && (
+                    <PrismGlassCard accent="coral" radius={20} elevation="soft">
+                      <View
+                        style={{
+                          flexDirection: 'row',
+                          alignItems: 'center',
+                          gap: 10,
+                          paddingHorizontal: 14,
+                          paddingVertical: 11,
+                        }}>
+                        <View
+                          style={{
+                            width: 34,
+                            height: 34,
+                            borderRadius: 12,
+                            backgroundColor: 'rgba(255, 228, 230, 0.96)',
+                            borderWidth: 1,
+                            borderColor: 'rgba(244, 63, 94, 0.35)',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                          }}>
+                          <MaterialCommunityIcons
+                            name="wifi-off"
+                            size={18}
+                            color="#E11D48"
+                          />
+                        </View>
+                        <View style={{flex: 1}}>
+                          <AppText
+                            role="labelLarge"
+                            style={{color: '#0F172A', fontWeight: '800'}}>
+                            Offline Mode
+                          </AppText>
+                          <AppText
+                            role="labelSmall"
+                            style={{color: '#475569'}}>
+                            No connection • Downloaded & local files remain ready
+                          </AppText>
+                        </View>
+                        <PrismPill
+                          label="Retry"
+                          icon="refresh"
+                          accent="coral"
+                          onPress={() => {
+                            haptics.lightTap();
+                            recheckConnectivity();
+                          }}
+                        />
+                      </View>
+                    </PrismGlassCard>
+                  )}
+
+                  {/* Storage Usage Bar Card */}
+                  <PrismGlassCard accent="orange" radius={22} elevation="soft">
+                    <View style={{paddingHorizontal: 14, paddingVertical: 12, gap: 8}}>
+                      <View
+                        style={{
+                          flexDirection: 'row',
+                          alignItems: 'center',
+                          justifyContent: 'space-between',
+                        }}>
+                        <View style={{flexDirection: 'row', alignItems: 'center', gap: 8}}>
+                          <MaterialCommunityIcons
+                            name="harddisk"
+                            size={18}
+                            color="#D97706"
+                          />
+                          <AppText
+                            role="labelLarge"
+                            style={{color: '#0F172A', fontWeight: '800'}}>
+                            Offline Storage
+                          </AppText>
+                        </View>
+                        <AppText
+                          role="labelSmall"
+                          style={{color: '#D97706', fontWeight: '800'}}>
+                          {formatDownloadBytes(totalDownloadedBytes)} used
+                          {fsInfo ? ` • ${formatDownloadBytes(fsInfo.freeSpace)} free` : ''}
+                        </AppText>
+                      </View>
+                      <View
+                        style={{
+                          height: 8,
+                          borderRadius: 999,
+                          backgroundColor: 'rgba(15, 23, 42, 0.08)',
+                          overflow: 'hidden',
+                        }}>
+                        <LinearGradient
+                          colors={['#0EA5E9', '#F59E0B']}
+                          start={{x: 0, y: 0}}
+                          end={{x: 1, y: 0}}
+                          style={{
+                            height: '100%',
+                            borderRadius: 999,
+                            width: `${
+                              fsInfo && fsInfo.totalSpace > 0
+                                ? Math.min(
+                                    100,
+                                    Math.max(
+                                      totalDownloadedBytes > 0 ? 6 : 2,
+                                      Math.round(
+                                        ((fsInfo.totalSpace - fsInfo.freeSpace) /
+                                          fsInfo.totalSpace) *
+                                          100,
+                                      ),
+                                    ),
+                                  )
+                                : totalDownloadedBytes > 0
+                                  ? 18
+                                  : 4
+                            }%`,
+                          }}
+                        />
+                      </View>
+                    </View>
+                  </PrismGlassCard>
                 </View>
               )}
               <CurrentDownloadsSection
@@ -452,6 +602,10 @@ const Downloads = () => {
           const isTopRow = index < columns;
           const isLastItem = index === groups.length - 1;
           const isRightmostInRow = (index + 1) % columns === 0;
+          const groupBytes = item.items.reduce(
+            (sum, entry) => sum + (entry.totalBytes || entry.downloadedBytes || 0),
+            0,
+          );
 
           return (
             <MediaPosterCard
@@ -460,11 +614,12 @@ const Downloads = () => {
               title={item.title}
               poster={item.poster}
               width={cardWidth}
+              badge={item.items.length > 1 ? `${item.items.length} ep` : '1 file'}
               selected={selectedGroupIds.has(item.id)}
               selectionMode={isSelectionMode}
               subtitle={`${item.items.length} ${
-                item.items.length === 1 ? 'Download' : 'Downloads'
-              }`}
+                item.items.length === 1 ? 'Episode' : 'Episodes'
+              }${groupBytes > 0 ? ` • ${formatDownloadBytes(groupBytes)}` : ''}`}
               hasTVPreferredFocus={isTV && screenFocused && !isSelectionMode && index === 0}
               nextFocusUp={
                 isTopRow ? (selectButtonNode ?? undefined) : undefined

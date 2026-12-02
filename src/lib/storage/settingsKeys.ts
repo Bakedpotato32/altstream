@@ -76,6 +76,8 @@ export enum SettingsKeys {
 
   // Provider list order picked in the provider drawer
   PROVIDER_ORDER = 'providerOrder',
+  SKIP_OFFLINE_PROVIDERS = 'skipOfflineProviders',
+  HOME_ROWS_CONFIG = 'homeRowsConfig',
 
   // Download settings
   DOWNLOAD_LOCATION = 'downloadLocation',

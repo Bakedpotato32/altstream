@@ -43,6 +43,7 @@ import ProviderTestProgressDialog, {
 } from '../../components/ProviderTestProgressDialog';
 import ProviderSettingsModal from './components/ProviderSettingsModal';
 import type {ProviderDiagnosticProgress} from '../../lib/services/providerDiagnostics';
+import {AmbientMeshBackground} from '../../components/ui';
 import AppText from '../../components/ui/Text';
 import {useM3Colors} from '../../theme/M3PaletteContext';
 import {TVFocusable, TVFocusGuide} from '../../components/tv';
@@ -657,8 +658,9 @@ const Extensions = ({navigation, route}: Props) => {
   );
 
   return (
-    <TVFocusGuide autoFocus={true} trapFocusRight={true} trapFocusDown={true} style={{flex: 1}}>
-      <View style={{flex: 1, height: '100%', width: '100%', backgroundColor: colors.background, paddingTop: isTV ? 40 : 20}}>
+    <TVFocusGuide autoFocus={true} trapFocusRight={true} trapFocusDown={true} style={{flex: 1, backgroundColor: '#F8FAFC'}}>
+      <AmbientMeshBackground variant="sky" />
+      <View style={{flex: 1, height: '100%', width: '100%', backgroundColor: 'transparent', paddingTop: isTV ? 40 : 20}}>
 
         <View className="flex-row items-center justify-between px-4 pb-4 pt-2">
           <TVFocusable
