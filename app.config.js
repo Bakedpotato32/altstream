@@ -126,7 +126,7 @@ module.exports = () => {
               enable: true,
               reset: false,
               include: ANDROID_ABIS,
-              universalApk: true,
+              universalApk: ANDROID_ABIS.length > 1,
             },
           },
           buildVariants: {

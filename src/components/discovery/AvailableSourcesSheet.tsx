@@ -1,0 +1,754 @@
+import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
+import React, {useCallback, useEffect, useMemo, useRef, useState} from 'react';
+import {
+  ActivityIndicator,
+  FlatList,
+  Image,
+  Modal,
+  Pressable,
+  ScrollView,
+  TextInput,
+  View,
+} from 'react-native';
+import LinearGradient from 'react-native-linear-gradient';
+import {
+  ALTSTREAM_BORDERS,
+  ALTSTREAM_COLORS,
+  ALTSTREAM_GLASS,
+  ALTSTREAM_GRADIENTS,
+  ALTSTREAM_SHADOWS,
+  BouncyPressable,
+} from '../ui';
+import AppText from '../ui/Text';
+import {
+  buildSearchQueries,
+  normalizeTitle,
+  scoreProviderMatch,
+  type DiscoveryItem,
+  type MatchedProviderPost,
+} from '../../lib/discovery';
+import {useVisibleInstalledProviders} from '../../lib/hooks/useVisibleProviders';
+import {providerOrderKey} from '../../lib/providerOrder';
+import type {Post} from '../../lib/providers/types';
+import {runProviderSearches} from '../../lib/search/runProviderSearches';
+import {providerManager} from '../../lib/services/ProviderManager';
+import type {ProviderExtension} from '../../lib/storage/extensionStorage';
+import useDiscoveryStore from '../../lib/zustand/discoveryStore';
+
+export interface AvailableSourcesSheetProps {
+  visible: boolean;
+  item: DiscoveryItem;
+  onClose: () => void;
+  onSelectMatch: (match: MatchedProviderPost) => void;
+}
+
+type ProviderStatus = 'queued' | 'searching' | 'done' | 'empty' | 'error';
+
+interface ProviderStatusEntry {
+  key: string;
+  name: string;
+  priority: boolean;
+  status: ProviderStatus;
+  count: number;
+  error?: string;
+}
+
+const QUALITY_BADGES: Record<
+  MatchedProviderPost['matchQuality'],
+  {label: string; bg: string; border: string; text: string}
+> = {
+  year: {
+    label: 'Exact + Year',
+    bg: ALTSTREAM_COLORS.accents.emeraldSoft,
+    border: 'rgba(16, 185, 129, 0.35)',
+    text: ALTSTREAM_COLORS.accents.emeraldDeep,
+  },
+  exact: {
+    label: 'Exact Title',
+    bg: ALTSTREAM_COLORS.accents.emeraldSoft,
+    border: 'rgba(16, 185, 129, 0.35)',
+    text: ALTSTREAM_COLORS.accents.emeraldDeep,
+  },
+  good: {
+    label: 'Strong Match',
+    bg: ALTSTREAM_COLORS.accents.skySoft,
+    border: 'rgba(14, 165, 233, 0.35)',
+    text: ALTSTREAM_COLORS.accents.skyDeep,
+  },
+  partial: {
+    label: 'Match',
+    bg: ALTSTREAM_COLORS.accents.amberSoft,
+    border: 'rgba(245, 158, 11, 0.35)',
+    text: ALTSTREAM_COLORS.accents.amberDeep,
+  },
+};
+
+export const AvailableSourcesSheet: React.FC<AvailableSourcesSheetProps> = ({
+  visible,
+  item,
+  onClose,
+  onSelectMatch,
+}) => {
+  const installedProviders = useVisibleInstalledProviders();
+  const priorityProviderKeys = useDiscoveryStore(
+    state => state.priorityProviderKeys,
+  );
+
+  const orderedProviders = useMemo(() => {
+    const rank = new Map(priorityProviderKeys.map((k, idx) => [k, idx]));
+    return [...installedProviders].sort((a, b) => {
+      const rankA = rank.get(providerOrderKey(a));
+      const rankB = rank.get(providerOrderKey(b));
+      if (rankA !== undefined && rankB !== undefined) return rankA - rankB;
+      if (rankA !== undefined) return -1;
+      if (rankB !== undefined) return 1;
+      return a.display_name.localeCompare(b.display_name);
+    });
+  }, [installedProviders, priorityProviderKeys]);
+
+  const [manualOpen, setManualOpen] = useState(false);
+  const [manualQuery, setManualQuery] = useState(item.title);
+  const [activeQuery, setActiveQuery] = useState(item.title);
+  const [matches, setMatches] = useState<MatchedProviderPost[]>([]);
+  const [statuses, setStatuses] = useState<ProviderStatusEntry[]>([]);
+  const [isSearching, setIsSearching] = useState(false);
+  const abortRef = useRef<AbortController | null>(null);
+  const runTokenRef = useRef(0);
+
+  const startSearch = useCallback(
+    (queryOverride?: string) => {
+      if (abortRef.current) {
+        abortRef.current.abort();
+      }
+      const controller = new AbortController();
+      abortRef.current = controller;
+      const runToken = runTokenRef.current + 1;
+      runTokenRef.current = runToken;
+
+      const isManualRun = typeof queryOverride === 'string' && queryOverride.trim().length > 0;
+      const cleanManual = (queryOverride ?? '').trim();
+      const queries = isManualRun ? [cleanManual] : buildSearchQueries(item);
+      setActiveQuery(queries[0] || item.title);
+      setMatches([]);
+
+      const prioritySet = new Set(priorityProviderKeys);
+      setStatuses(
+        orderedProviders.map(p => ({
+          key: providerOrderKey(p),
+          name: p.display_name,
+          priority: prioritySet.has(providerOrderKey(p)),
+          status: 'searching',
+          count: 0,
+        })),
+      );
+
+      if (orderedProviders.length === 0) {
+        setIsSearching(false);
+        return;
+      }
+
+      setIsSearching(true);
+      const rank = new Map(priorityProviderKeys.map((k, idx) => [k, idx]));
+
+      const searchOneProvider = async (
+        provider: ProviderExtension,
+        signal: AbortSignal,
+      ): Promise<Post[]> => {
+        const primary = queries[0] || item.title;
+        let posts = await providerManager.getSearchPosts({
+          searchQuery: primary,
+          page: 1,
+          providerValue: provider.value,
+          signal,
+        });
+
+        // For anime or international titles, try originalTitle/alt fallback if primary has no match
+        if (!isManualRun && queries.length > 1) {
+          const hasMatch = posts.some(p => scoreProviderMatch(item, p) !== null);
+          if (!hasMatch && !signal.aborted) {
+            const altPosts = await providerManager
+              .getSearchPosts({
+                searchQuery: queries[1],
+                page: 1,
+                providerValue: provider.value,
+                signal,
+              })
+              .catch(() => [] as Post[]);
+            if (altPosts.length > 0) {
+              posts = [...posts, ...altPosts];
+            }
+          }
+        }
+        return posts;
+      };
+
+      runProviderSearches({
+        providers: orderedProviders,
+        concurrency: 4,
+        timeoutMs: 8000,
+        signal: controller.signal,
+        search: searchOneProvider,
+        onSettled: (provider, outcome) => {
+          if (runTokenRef.current !== runToken) return;
+          const pKey = providerOrderKey(provider);
+
+          if ('error' in outcome) {
+            setStatuses(prev =>
+              prev.map(s =>
+                s.key === pKey
+                  ? {...s, status: 'error', error: outcome.error}
+                  : s,
+              ),
+            );
+            return;
+          }
+
+          const seenLinks = new Set<string>();
+          const scored: MatchedProviderPost[] = [];
+          const manualNormalized = normalizeTitle(cleanManual);
+
+          for (const post of outcome.posts) {
+            if (!post?.link || seenLinks.has(post.link)) continue;
+            seenLinks.add(post.link);
+
+            const match = scoreProviderMatch(item, post);
+            if (match) {
+              scored.push({
+                providerKey: pKey,
+                providerValue: provider.value,
+                providerName: provider.display_name,
+                providerIcon: provider.icon,
+                post,
+                score: match.score + (prioritySet.has(pKey) ? 15 : 0),
+                matchQuality: match.matchQuality,
+                matchedQuery: queries[0] || item.title,
+              });
+            } else if (
+              isManualRun &&
+              manualNormalized &&
+              normalizeTitle(post.title).includes(manualNormalized)
+            ) {
+              scored.push({
+                providerKey: pKey,
+                providerValue: provider.value,
+                providerName: provider.display_name,
+                providerIcon: provider.icon,
+                post,
+                score: 48 + (prioritySet.has(pKey) ? 15 : 0),
+                matchQuality: 'partial',
+                matchedQuery: cleanManual,
+              });
+            }
+          }
+
+          setStatuses(prev =>
+            prev.map(s =>
+              s.key === pKey
+                ? {
+                    ...s,
+                    status: scored.length > 0 ? 'done' : 'empty',
+                    count: scored.length,
+                  }
+                : s,
+            ),
+          );
+
+          if (scored.length > 0) {
+            setMatches(prev => {
+              const next = [...prev, ...scored];
+              next.sort((a, b) => {
+                if (b.score !== a.score) return b.score - a.score;
+                const rA = rank.get(a.providerKey) ?? 9999;
+                const rB = rank.get(b.providerKey) ?? 9999;
+                return rA - rB;
+              });
+              return next;
+            });
+          }
+        },
+      })
+        .catch(() => {})
+        .then(() => {
+          if (runTokenRef.current === runToken) {
+            setIsSearching(false);
+          }
+        });
+    },
+    [item, orderedProviders, priorityProviderKeys],
+  );
+
+  useEffect(() => {
+    if (visible) {
+      setManualOpen(false);
+      setManualQuery(item.title);
+      startSearch();
+    } else if (abortRef.current) {
+      abortRef.current.abort();
+      abortRef.current = null;
+    }
+    return () => {
+      if (abortRef.current) {
+        abortRef.current.abort();
+        abortRef.current = null;
+      }
+    };
+  }, [visible, item.id, startSearch]);
+
+  const totalCount = orderedProviders.length;
+  const completedCount = statuses.filter(
+    s => s.status === 'done' || s.status === 'empty' || s.status === 'error',
+  ).length;
+  const progressPercent =
+    totalCount > 0 ? Math.round((completedCount / totalCount) * 100) : 100;
+
+  return (
+    <Modal
+      visible={visible}
+      transparent
+      animationType="slide"
+      onRequestClose={onClose}>
+      <View
+        style={{
+          flex: 1,
+          backgroundColor: 'rgba(15, 23, 42, 0.36)',
+          justifyContent: 'flex-end',
+        }}>
+        <Pressable style={{flex: 1}} onPress={onClose} />
+        <View
+          style={{
+            maxHeight: '84%',
+            minHeight: '52%',
+            borderTopLeftRadius: 28,
+            borderTopRightRadius: 28,
+            backgroundColor: 'rgba(248, 250, 252, 0.97)',
+            borderWidth: 1,
+            borderColor: ALTSTREAM_BORDERS.hairlineWhite,
+            borderBottomWidth: 0,
+            overflow: 'hidden',
+            ...ALTSTREAM_SHADOWS.sky,
+          }}>
+          <LinearGradient
+            colors={['rgba(224, 242, 254, 0.72)', 'rgba(255, 255, 255, 0.96)', 'rgba(236, 253, 245, 0.78)']}
+            start={{x: 0, y: 0}}
+            end={{x: 1, y: 1}}
+            style={{position: 'absolute', inset: 0}}
+          />
+
+          {/* Grab handle */}
+          <View style={{alignItems: 'center', paddingTop: 10, paddingBottom: 6}}>
+            <View
+              style={{
+                width: 40,
+                height: 4,
+                borderRadius: 2,
+                backgroundColor: 'rgba(15, 23, 42, 0.16)',
+              }}
+            />
+          </View>
+
+          {/* Header */}
+          <View
+            style={{
+              paddingHorizontal: 18,
+              paddingBottom: 12,
+              gap: 10,
+            }}>
+            <View
+              style={{
+                flexDirection: 'row',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                gap: 10,
+              }}>
+              <View style={{flex: 1}}>
+                <AppText
+                  role="titleMediumEmphasized"
+                  style={{color: ALTSTREAM_COLORS.text.primary, fontWeight: '800'}}>
+                  Available Sources
+                </AppText>
+                <AppText
+                  role="labelSmall"
+                  numberOfLines={1}
+                  style={{color: ALTSTREAM_COLORS.text.secondary, marginTop: 2}}>
+                  {isSearching
+                    ? `Searching ${completedCount}/${totalCount} providers for "${activeQuery}"`
+                    : `${matches.length} source${matches.length === 1 ? '' : 's'} matched across ${totalCount} providers`}
+                </AppText>
+              </View>
+
+              <BouncyPressable
+                onPress={() => setManualOpen(prev => !prev)}
+                hapticPreset="lightTap"
+                accessibilityRole="button"
+                accessibilityLabel="Manual Search"
+                style={{
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  gap: 5,
+                  paddingHorizontal: 12,
+                  paddingVertical: 7,
+                  borderRadius: 999,
+                  backgroundColor: manualOpen
+                    ? ALTSTREAM_COLORS.accents.skySoft
+                    : ALTSTREAM_GLASS.surfaceElevated,
+                  borderWidth: 1,
+                  borderColor: manualOpen
+                    ? ALTSTREAM_COLORS.accents.sky
+                    : ALTSTREAM_BORDERS.subtleSlate,
+                }}>
+                <MaterialCommunityIcons
+                  name="magnify"
+                  size={15}
+                  color={ALTSTREAM_COLORS.accents.skyDeep}
+                />
+                <AppText
+                  role="labelMedium"
+                  style={{
+                    color: ALTSTREAM_COLORS.accents.skyDeep,
+                    fontWeight: '700',
+                  }}>
+                  Manual Search
+                </AppText>
+              </BouncyPressable>
+
+              <BouncyPressable
+                onPress={onClose}
+                hapticPreset="lightTap"
+                accessibilityRole="button"
+                accessibilityLabel="Close Available Sources"
+                style={{
+                  width: 34,
+                  height: 34,
+                  borderRadius: 17,
+                  backgroundColor: ALTSTREAM_GLASS.surfaceElevated,
+                  borderWidth: 1,
+                  borderColor: ALTSTREAM_BORDERS.subtleSlate,
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                }}>
+                <MaterialCommunityIcons
+                  name="close"
+                  size={18}
+                  color={ALTSTREAM_COLORS.text.primary}
+                />
+              </BouncyPressable>
+            </View>
+
+            {/* Manual Search Input Bar */}
+            {manualOpen ? (
+              <View
+                style={{
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  gap: 8,
+                  backgroundColor: ALTSTREAM_GLASS.surfaceElevated,
+                  borderRadius: 18,
+                  borderWidth: 1,
+                  borderColor: ALTSTREAM_BORDERS.sky,
+                  paddingLeft: 12,
+                  paddingRight: 6,
+                  paddingVertical: 5,
+                }}>
+                <TextInput
+                  value={manualQuery}
+                  onChangeText={setManualQuery}
+                  onSubmitEditing={() => startSearch(manualQuery)}
+                  placeholder="Edit search query across providers..."
+                  placeholderTextColor={ALTSTREAM_COLORS.text.muted}
+                  autoFocus
+                  returnKeyType="search"
+                  style={{
+                    flex: 1,
+                    color: ALTSTREAM_COLORS.text.primary,
+                    fontSize: 13,
+                    paddingVertical: 6,
+                  }}
+                />
+                <BouncyPressable
+                  onPress={() => startSearch(manualQuery)}
+                  hapticPreset="lightTap"
+                  style={{
+                    borderRadius: 999,
+                    overflow: 'hidden',
+                  }}>
+                  <LinearGradient
+                    colors={[...ALTSTREAM_GRADIENTS.ocean.colors]}
+                    start={{x: 0, y: 0}}
+                    end={{x: 1, y: 0}}
+                    style={{
+                      paddingHorizontal: 14,
+                      paddingVertical: 7,
+                    }}>
+                    <AppText
+                      role="labelMedium"
+                      style={{color: '#FFFFFF', fontWeight: '800'}}>
+                      Search
+                    </AppText>
+                  </LinearGradient>
+                </BouncyPressable>
+              </View>
+            ) : null}
+
+            {/* Progress Bar */}
+            <View
+              style={{
+                height: 6,
+                width: '100%',
+                borderRadius: 999,
+                backgroundColor: 'rgba(15, 23, 42, 0.08)',
+                overflow: 'hidden',
+              }}>
+              <LinearGradient
+                colors={[...ALTSTREAM_GRADIENTS.emeraldSky.colors]}
+                start={{x: 0, y: 0}}
+                end={{x: 1, y: 0}}
+                style={{
+                  height: '100%',
+                  width: `${Math.max(6, progressPercent)}%`,
+                  borderRadius: 999,
+                }}
+              />
+            </View>
+
+            {/* Live Provider Status Strip */}
+            {statuses.length > 0 ? (
+              <ScrollView
+                horizontal
+                showsHorizontalScrollIndicator={false}
+                contentContainerStyle={{gap: 6}}>
+                {statuses.map(st => {
+                  const chipBg =
+                    st.status === 'done'
+                      ? ALTSTREAM_COLORS.accents.emeraldSoft
+                      : st.status === 'error'
+                        ? ALTSTREAM_COLORS.accents.coralSoft
+                        : st.status === 'searching'
+                          ? ALTSTREAM_COLORS.accents.skySoft
+                          : 'rgba(15, 23, 42, 0.06)';
+                  const chipColor =
+                    st.status === 'done'
+                      ? ALTSTREAM_COLORS.accents.emeraldDeep
+                      : st.status === 'error'
+                        ? ALTSTREAM_COLORS.accents.coralDeep
+                        : st.status === 'searching'
+                          ? ALTSTREAM_COLORS.accents.skyDeep
+                          : ALTSTREAM_COLORS.text.muted;
+                  return (
+                    <View
+                      key={st.key}
+                      style={{
+                        flexDirection: 'row',
+                        alignItems: 'center',
+                        gap: 5,
+                        paddingHorizontal: 10,
+                        paddingVertical: 4,
+                        borderRadius: 999,
+                        backgroundColor: chipBg,
+                      }}>
+                      {st.priority ? (
+                        <MaterialCommunityIcons
+                          name="star"
+                          size={12}
+                          color={ALTSTREAM_COLORS.accents.amber}
+                        />
+                      ) : null}
+                      {st.status === 'searching' ? (
+                        <ActivityIndicator size="small" color={chipColor} />
+                      ) : null}
+                      <AppText
+                        role="labelSmall"
+                        style={{color: chipColor, fontWeight: '700'}}>
+                        {st.name}
+                        {st.status === 'done' ? ` (${st.count})` : ''}
+                        {st.status === 'error' ? ' (timeout)' : ''}
+                      </AppText>
+                    </View>
+                  );
+                })}
+              </ScrollView>
+            ) : null}
+          </View>
+
+          {/* Matched Results */}
+          <FlatList
+            data={matches}
+            keyExtractor={m => `${m.providerKey}:${m.post.link}`}
+            showsVerticalScrollIndicator={false}
+            contentContainerStyle={{
+              paddingHorizontal: 18,
+              paddingBottom: 28,
+              gap: 10,
+            }}
+            ListEmptyComponent={
+              <View style={{alignItems: 'center', paddingVertical: 32, gap: 10}}>
+                {isSearching ? (
+                  <>
+                    <ActivityIndicator
+                      size="large"
+                      color={ALTSTREAM_COLORS.accents.sky}
+                    />
+                    <AppText
+                      role="bodyMedium"
+                      style={{
+                        color: ALTSTREAM_COLORS.text.secondary,
+                        textAlign: 'center',
+                      }}>
+                      Matching "{activeQuery}" across your installed providers...
+                    </AppText>
+                  </>
+                ) : totalCount === 0 ? (
+                  <AppText
+                    role="bodyMedium"
+                    style={{
+                      color: ALTSTREAM_COLORS.text.secondary,
+                      textAlign: 'center',
+                    }}>
+                    No installed providers found. Install providers in Settings → Provider Manager.
+                  </AppText>
+                ) : (
+                  <AppText
+                    role="bodyMedium"
+                    style={{
+                      color: ALTSTREAM_COLORS.text.secondary,
+                      textAlign: 'center',
+                    }}>
+                    No automatic matches found. Tap "Manual Search" above to refine the title.
+                  </AppText>
+                )}
+              </View>
+            }
+            renderItem={({item: match}) => {
+              const badge = QUALITY_BADGES[match.matchQuality];
+              return (
+                <BouncyPressable
+                  onPress={() => onSelectMatch(match)}
+                  hapticPreset="lightTap"
+                  accessibilityRole="button"
+                  accessibilityLabel={`Open ${match.post.title} from ${match.providerName}`}
+                  style={{
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    gap: 12,
+                    padding: 10,
+                    borderRadius: 20,
+                    backgroundColor: ALTSTREAM_GLASS.surfaceElevated,
+                    borderWidth: 1,
+                    borderColor: ALTSTREAM_BORDERS.hairlineWhite,
+                    ...ALTSTREAM_SHADOWS.soft,
+                  }}>
+                  <View
+                    style={{
+                      width: 54,
+                      height: 76,
+                      borderRadius: 12,
+                      backgroundColor: '#E2E8F0',
+                      overflow: 'hidden',
+                    }}>
+                    {match.post.image ? (
+                      <Image
+                        source={{uri: match.post.image}}
+                        resizeMode="cover"
+                        style={{width: '100%', height: '100%'}}
+                      />
+                    ) : (
+                      <View
+                        style={{
+                          flex: 1,
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                        }}>
+                        <MaterialCommunityIcons
+                          name="filmstrip"
+                          size={22}
+                          color={ALTSTREAM_COLORS.text.muted}
+                        />
+                      </View>
+                    )}
+                  </View>
+
+                  <View style={{flex: 1, gap: 5}}>
+                    <AppText
+                      role="titleSmall"
+                      numberOfLines={2}
+                      style={{
+                        color: ALTSTREAM_COLORS.text.primary,
+                        fontWeight: '700',
+                      }}>
+                      {match.post.title}
+                    </AppText>
+                    <View
+                      style={{
+                        flexDirection: 'row',
+                        flexWrap: 'wrap',
+                        alignItems: 'center',
+                        gap: 6,
+                      }}>
+                      <View
+                        style={{
+                          flexDirection: 'row',
+                          alignItems: 'center',
+                          gap: 4,
+                          paddingHorizontal: 8,
+                          paddingVertical: 3,
+                          borderRadius: 999,
+                          backgroundColor: ALTSTREAM_COLORS.accents.cyanSoft,
+                        }}>
+                        <MaterialCommunityIcons
+                          name="server-network"
+                          size={12}
+                          color={ALTSTREAM_COLORS.accents.cyanDeep}
+                        />
+                        <AppText
+                          role="labelSmall"
+                          style={{
+                            color: ALTSTREAM_COLORS.accents.cyanDeep,
+                            fontWeight: '800',
+                          }}>
+                          {match.providerName}
+                        </AppText>
+                      </View>
+
+                      <View
+                        style={{
+                          paddingHorizontal: 8,
+                          paddingVertical: 3,
+                          borderRadius: 999,
+                          backgroundColor: badge.bg,
+                          borderWidth: 1,
+                          borderColor: badge.border,
+                        }}>
+                        <AppText
+                          role="labelSmall"
+                          style={{color: badge.text, fontWeight: '700'}}>
+                          {badge.label}
+                        </AppText>
+                      </View>
+                    </View>
+                  </View>
+
+                  <View
+                    style={{
+                      width: 34,
+                      height: 34,
+                      borderRadius: 17,
+                      backgroundColor: ALTSTREAM_COLORS.accents.skySoft,
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                    }}>
+                    <MaterialCommunityIcons
+                      name="play"
+                      size={19}
+                      color={ALTSTREAM_COLORS.accents.skyDeep}
+                    />
+                  </View>
+                </BouncyPressable>
+              );
+            }}
+          />
+        </View>
+      </View>
+    </Modal>
+  );
+};
+
+export default AvailableSourcesSheet;

@@ -1,4 +1,4 @@
-import {View, FlatList, Keyboard, useWindowDimensions} from 'react-native';
+import {View, FlatList, Keyboard, useWindowDimensions, ActivityIndicator} from 'react-native';
 import {StatusBar} from 'expo-status-bar';
 import {
   ALTSTREAM_COLORS,
@@ -8,6 +8,9 @@ import {
   GlassSurface,
 } from '../components/ui';
 import MediaPosterCard from '../components/MediaPosterCard';
+import {searchDiscoveryCatalog, type DiscoveryItem} from '../lib/discovery';
+import type {DiscoveryMode} from '../lib/storage';
+import useDiscoveryStore from '../lib/zustand/discoveryStore';
 import React, {useState, useEffect, useCallback, memo, useRef} from 'react';
 import {useNavigation} from '@react-navigation/native';
 import type {BottomTabNavigationProp} from '@react-navigation/bottom-tabs';
@@ -158,6 +161,13 @@ const Search = () => {
     MMKV.getArray<string>('searchHistory') || [],
   );
   const [searchResults, setSearchResults] = useState<OMDBResult[]>([]);
+  const [discoveryResults, setDiscoveryResults] = useState<DiscoveryItem[]>([]);
+  const [discoverySearching, setDiscoverySearching] = useState(false);
+  const discoveryMode = useDiscoveryStore(state => state.mode);
+  const homeSourceMode = useDiscoveryStore(state => state.homeSourceMode);
+  const setHomeSourceMode = useDiscoveryStore(state => state.setHomeSourceMode);
+  const discoveryAvailable = discoveryMode !== 'off';
+  const isDiscoverySearch = discoveryAvailable && homeSourceMode === 'discovery';
   const searchFieldRef = useRef<SearchFieldRef>(null);
   const focusAfterTabResetRef = useRef(false);
   const focusAfterHistoryDeleteRef = useRef(false);
@@ -217,6 +227,10 @@ const Search = () => {
   // Debounced IMDb search suggestions (spelling completer). The timers live
   // in effects so the screen stays compatible with React Compiler.
   useEffect(() => {
+    if (isDiscoverySearch) {
+      setSuggestions([]);
+      return;
+    }
     let cancelled = false;
     const timer = setTimeout(async () => {
       const clean = searchText.trim();
@@ -233,10 +247,59 @@ const Search = () => {
       cancelled = true;
       clearTimeout(timer);
     };
-  }, [searchText]);
+  }, [isDiscoverySearch, searchText]);
+
+  // Debounced Unified Discovery Search (TMDB / AIOMetadata)
+  useEffect(() => {
+    if (!isDiscoverySearch) {
+      setDiscoveryResults([]);
+      setDiscoverySearching(false);
+      return;
+    }
+    const clean = searchText.trim();
+    if (clean.length < 2) {
+      setDiscoveryResults([]);
+      setDiscoverySearching(false);
+      return;
+    }
+    let cancelled = false;
+    const controller = new AbortController();
+    setDiscoverySearching(true);
+    const timer = setTimeout(() => {
+      searchDiscoveryCatalog(
+        discoveryMode as Exclude<DiscoveryMode, 'off'>,
+        clean,
+        controller.signal,
+      )
+        .then(items => {
+          if (!cancelled) {
+            setDiscoveryResults(items.slice(0, 30));
+          }
+        })
+        .catch(() => {
+          if (!cancelled) {
+            setDiscoveryResults([]);
+          }
+        })
+        .then(() => {
+          if (!cancelled) {
+            setDiscoverySearching(false);
+          }
+        });
+    }, 300);
+    return () => {
+      cancelled = true;
+      controller.abort();
+      clearTimeout(timer);
+    };
+  }, [discoveryMode, isDiscoverySearch, searchText]);
 
   // Debounced OMDB search
   useEffect(() => {
+    if (isDiscoverySearch) {
+      setSearchResults([]);
+      return;
+    }
     let cancelled = false;
     const timer = setTimeout(async () => {
       if (searchText.length >= 2) {
@@ -269,7 +332,7 @@ const Search = () => {
       cancelled = true;
       clearTimeout(timer);
     };
-  }, [searchText]);
+  }, [isDiscoverySearch, searchText]);
 
   const handleTextChange = useCallback((text: string) => {
     suppressSuggestionsRef.current = false;
@@ -383,8 +446,23 @@ const Search = () => {
     [],
   );
 
+  const renderDiscoveryResult = useCallback(
+    ({item}: {item: DiscoveryItem}) => (
+      <MediaPosterCard
+        title={item.title}
+        subtitle={item.year}
+        poster={item.poster}
+        cornerTag={item.rating ? `★ ${item.rating}` : item.mediaType.toUpperCase()}
+        width={isTV ? 160 : gridCardWidth}
+        borderRadius={18}
+        onPress={() => navigation.navigate('DiscoveryDetails', {item})}
+      />
+    ),
+    [gridCardWidth, navigation],
+  );
+
   const showSuggestions =
-    searchText.trim().length >= 2 && suggestions.length > 0;
+    !isDiscoverySearch && searchText.trim().length >= 2 && suggestions.length > 0;
 
   return (
     <ScreenSafeArea style={{flex: 1, backgroundColor: ALTSTREAM_COLORS.canvas.alabaster}}>
@@ -394,20 +472,76 @@ const Search = () => {
       <HeaderContainer
         {...(!isTV ? {entering: FadeInDown.duration(300)} : {})}
         className="px-4 pt-5">
-        <View style={{flexDirection: 'row', alignItems: 'center', gap: 9, marginBottom: 14}}>
-          <View
-            style={{
-              width: 5,
-              height: 20,
-              borderRadius: 3,
-              backgroundColor: ALTSTREAM_COLORS.accents.coral,
-            }}
-          />
-          <AppText
-            role="titleLargeEmphasized"
-            style={{color: ALTSTREAM_COLORS.text.primary, fontWeight: '800'}}>
-            Search
-          </AppText>
+        <View
+          style={{
+            flexDirection: 'row',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            marginBottom: 14,
+          }}>
+          <View style={{flexDirection: 'row', alignItems: 'center', gap: 9}}>
+            <View
+              style={{
+                width: 5,
+                height: 20,
+                borderRadius: 3,
+                backgroundColor: ALTSTREAM_COLORS.accents.coral,
+              }}
+            />
+            <AppText
+              role="titleLargeEmphasized"
+              style={{color: ALTSTREAM_COLORS.text.primary, fontWeight: '800'}}>
+              Search
+            </AppText>
+          </View>
+          {discoveryAvailable && (
+            <BouncyPressable
+              onPress={() =>
+                setHomeSourceMode(isDiscoverySearch ? 'providers' : 'discovery')
+              }
+              hapticPreset="softSelect"
+              accessibilityRole="button"
+              accessibilityLabel="Toggle Discovery or Classic Search"
+              style={{
+                flexDirection: 'row',
+                alignItems: 'center',
+                gap: 6,
+                paddingHorizontal: 11,
+                paddingVertical: 6,
+                borderRadius: 999,
+                backgroundColor: isDiscoverySearch
+                  ? ALTSTREAM_COLORS.accents.emeraldSoft
+                  : ALTSTREAM_COLORS.accents.skySoft,
+                borderWidth: 1,
+                borderColor: isDiscoverySearch
+                  ? 'rgba(16, 185, 129, 0.35)'
+                  : 'rgba(14, 165, 233, 0.35)',
+              }}>
+              <MaterialCommunityIcons
+                name={isDiscoverySearch ? 'compass' : 'television-classic'}
+                size={14}
+                color={
+                  isDiscoverySearch
+                    ? ALTSTREAM_COLORS.accents.emeraldDeep
+                    : ALTSTREAM_COLORS.accents.skyDeep
+                }
+              />
+              <AppText
+                role="labelSmall"
+                style={{
+                  color: isDiscoverySearch
+                    ? ALTSTREAM_COLORS.accents.emeraldDeep
+                    : ALTSTREAM_COLORS.accents.skyDeep,
+                  fontWeight: '800',
+                }}>
+                {isDiscoverySearch
+                  ? discoveryMode === 'tmdb'
+                    ? 'Discovery · TMDB'
+                    : 'Discovery · AIO'
+                  : 'Classic Search'}
+              </AppText>
+            </BouncyPressable>
+          )}
         </View>
         {isTV ? (
           <View className="flex-row items-center space-x-3 mb-3">
@@ -492,7 +626,58 @@ const Search = () => {
       {/* Search Content */}
       <View className="flex-1">
         <View className="flex-1">
-          {showSuggestions ? (
+          {isDiscoverySearch && searchText.trim().length >= 2 ? (
+            discoverySearching && discoveryResults.length === 0 ? (
+              <View className="flex-1 items-center justify-center">
+                <ActivityIndicator size="large" color={ALTSTREAM_COLORS.accents.sky} />
+                <AppText
+                  role="bodyMedium"
+                  style={{color: ALTSTREAM_COLORS.text.secondary, marginTop: 10}}>
+                  Searching unified discovery catalog...
+                </AppText>
+              </View>
+            ) : discoveryResults.length > 0 ? (
+              <TVFocusGuide trapFocusLeft={true} trapFocusRight={true} autoFocus={false} style={{flex: 1}}>
+                <FlatList
+                  key={isTV ? 'tv-discovery-grid' : 'mobile-discovery-grid-3'}
+                  data={discoveryResults}
+                  numColumns={isTV ? 4 : 3}
+                  columnWrapperStyle={{gap: 11, paddingHorizontal: 16, marginBottom: 14}}
+                  keyExtractor={item => item.id}
+                  renderItem={renderDiscoveryResult}
+                  contentContainerStyle={{paddingTop: 8, paddingBottom: 28 + floatingTabBarInset}}
+                  showsVerticalScrollIndicator={false}
+                  keyboardShouldPersistTaps="handled"
+                />
+              </TVFocusGuide>
+            ) : (
+              <View className="flex-1 items-center justify-center px-8">
+                <AppText
+                  role="bodyLarge"
+                  style={{color: ALTSTREAM_COLORS.text.primary, textAlign: 'center'}}>
+                  No discovery matches for "{searchText.trim()}"
+                </AppText>
+                <BouncyPressable
+                  onPress={() => handleSearch(searchText)}
+                  hapticPreset="lightTap"
+                  style={{
+                    marginTop: 14,
+                    paddingHorizontal: 16,
+                    paddingVertical: 10,
+                    borderRadius: 999,
+                    backgroundColor: ALTSTREAM_COLORS.accents.skySoft,
+                    borderWidth: 1,
+                    borderColor: 'rgba(14, 165, 233, 0.35)',
+                  }}>
+                  <AppText
+                    role="labelLarge"
+                    style={{color: ALTSTREAM_COLORS.accents.skyDeep, fontWeight: '700'}}>
+                    Search installed providers directly
+                  </AppText>
+                </BouncyPressable>
+              </View>
+            )
+          ) : showSuggestions ? (
             <View style={{flex: 1}}>
               <SearchSuggestions
                 suggestions={suggestions}

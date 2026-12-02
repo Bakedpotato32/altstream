@@ -11,6 +11,9 @@ type SearchEntry = {
 };
 
 const entries: SearchEntry[] = [
+  {label: 'Unified Discovery', page: 'Discovery', route: 'DiscoverySettings', keywords: 'tmdb aiometadata stremio manifest discovery priority providers'},
+  {label: 'AIOMetadata Manifest URL', page: 'Discovery', route: 'DiscoverySettings', keywords: 'stremio manifest json addon catalog'},
+  {label: 'Priority Providers', page: 'Discovery', route: 'DiscoverySettings', keywords: 'star order search providers streams'},
   {label: 'DNS', page: 'Network', route: 'Settings', keywords: 'dns over https doh network'},
   {label: 'Provider Manager', page: 'Provider tools', route: 'Extensions', keywords: 'extensions install sources repositories'},
   {label: 'Followed shows', page: 'Updates', route: 'FollowedShows', keywords: 'subscribe follow episode notifications bell schedule'},

@@ -68,12 +68,15 @@ import {
   ALTSTREAM_SHADOWS,
 } from './ui/altstreamTheme';
 import BouncyPressable from './ui/BouncyPressable';
+import type {DiscoveryItem} from '../lib/discovery';
 
 interface HeroProps {
   isDrawerOpen: boolean;
   isVisible?: boolean;
   onOpenDrawer: () => void;
   searchRequestKey?: number;
+  discoveryItems?: DiscoveryItem[];
+  onSelectDiscoveryItem?: (item: DiscoveryItem) => void;
 }
 
 const IMAGE_COLOR_FALLBACK = '#FFFFFF';
@@ -224,7 +227,14 @@ const HeroTopButton = React.forwardRef<
 );
 
 const Hero = memo(
-  ({isDrawerOpen, isVisible = true, onOpenDrawer, searchRequestKey}: HeroProps) => {
+  ({
+    isDrawerOpen,
+    isVisible = true,
+    onOpenDrawer,
+    searchRequestKey,
+    discoveryItems,
+    onSelectDiscoveryItem,
+  }: HeroProps) => {
     const colors = useM3Colors();
     const insets = useSafeAreaInsets();
     const [logoFailed, setLogoFailed] = useState(false);
@@ -289,19 +299,84 @@ const Hero = memo(
     ]);
 
     const provider = useBrowsingProvider();
-    const heroes = useHeroStore(state => state.heroes);
+    const storeHeroes = useHeroStore(state => state.heroes);
     const isFocused = useIsFocused();
     const appActive = useAppActive();
+    const isDiscoveryMode = Boolean(discoveryItems && discoveryItems.length > 0);
+    const [discoveryIdx, setDiscoveryIdx] = useState(0);
+    const heroPaused =
+      searchActive || !!libraryItem || isDrawerOpen || !isVisible || !isFocused || !appActive;
+
+    useEffect(() => {
+      if (!isDiscoveryMode || !discoveryItems || discoveryItems.length <= 1 || heroPaused) {
+        return;
+      }
+      const timer = setInterval(() => {
+        setDiscoveryIdx(prev => (prev + 1) % discoveryItems.length);
+      }, 7500);
+      return () => clearInterval(timer);
+    }, [discoveryItems, heroPaused, isDiscoveryMode]);
+
+    useEffect(() => {
+      setDiscoveryIdx(0);
+    }, [discoveryItems?.length]);
+
     const {
-      post: hero,
-      activeIndex,
-      readyLinks,
-      step,
+      post: providerHero,
+      activeIndex: providerActiveIndex,
+      readyLinks: providerReadyLinks,
+      step: providerStep,
     } = useHeroRotation(
-      heroes,
+      isDiscoveryMode ? [] : storeHeroes,
       provider.value,
-      searchActive || !!libraryItem || isDrawerOpen || !isVisible || !isFocused || !appActive,
+      isDiscoveryMode || heroPaused,
     );
+
+    const currentDiscovery = isDiscoveryMode
+      ? discoveryItems![discoveryIdx % discoveryItems!.length]
+      : undefined;
+    const hero = currentDiscovery
+      ? {
+          link: currentDiscovery.id,
+          title: currentDiscovery.title,
+          image: currentDiscovery.backdrop || currentDiscovery.poster || '',
+        }
+      : providerHero;
+    const heroes = useMemo(
+      () =>
+        isDiscoveryMode && discoveryItems
+          ? discoveryItems.map(d => ({
+              link: d.id,
+              title: d.title,
+              image: d.backdrop || d.poster || '',
+            }))
+          : storeHeroes,
+      [discoveryItems, isDiscoveryMode, storeHeroes],
+    );
+    const activeIndex =
+      isDiscoveryMode && discoveryItems
+        ? discoveryIdx % discoveryItems.length
+        : providerActiveIndex;
+    const readyLinks = useMemo(
+      () =>
+        isDiscoveryMode && discoveryItems
+          ? discoveryItems.map(d => d.id)
+          : providerReadyLinks,
+      [discoveryItems, isDiscoveryMode, providerReadyLinks],
+    );
+    const step = useCallback(
+      (delta: number) => {
+        if (isDiscoveryMode && discoveryItems && discoveryItems.length > 0) {
+          setDiscoveryIdx(
+            prev => (prev + delta + discoveryItems.length) % discoveryItems.length,
+          );
+          return;
+        }
+        providerStep(delta);
+      },
+      [discoveryItems, isDiscoveryMode, providerStep],
+    );
+
     const navigation =
       useNavigation<NativeStackNavigationProp<HomeStackParamList>>();
 
@@ -338,14 +413,31 @@ const Hero = memo(
       opacity: 1 - Math.min(Math.abs(dragX.get()) / 300, 0.35),
       transform: [{translateX: dragX.get()}],
     }));
-    const {data: heroData} = useHeroMetadata(
-      hero?.link || '',
+    const {data: rawHeroData} = useHeroMetadata(
+      isDiscoveryMode ? '' : hero?.link || '',
       provider.value,
     );
+    const heroData = useMemo(
+      () =>
+        currentDiscovery
+          ? {
+              title: currentDiscovery.title,
+              poster: currentDiscovery.poster,
+              background: currentDiscovery.backdrop,
+              image: currentDiscovery.backdrop || currentDiscovery.poster,
+              logo: currentDiscovery.logo,
+              rating: currentDiscovery.rating,
+              type: currentDiscovery.mediaType,
+              genre: currentDiscovery.genres,
+            }
+          : rawHeroData,
+      [currentDiscovery, rawHeroData],
+    );
 
-    const showHeroLibraryButton = useNavigationPreferencesStore(
+    const showHeroLibraryPref = useNavigationPreferencesStore(
       state => state.showHeroLibraryButton,
     );
+    const showHeroLibraryButton = !isDiscoveryMode && showHeroLibraryPref;
     const showHamburgerMenu = useNavigationPreferencesStore(
       state => state.showHamburgerMenu ?? true,
     );
@@ -549,6 +641,10 @@ const Hero = memo(
       [heroData, posterLike],
     );
     const openDetails = useCallback(() => {
+      if (currentDiscovery && onSelectDiscoveryItem) {
+        onSelectDiscoveryItem(currentDiscovery);
+        return;
+      }
       if (!hero?.link) {
         return;
       }
@@ -557,7 +653,7 @@ const Hero = memo(
         provider: provider.value,
         poster: heroData?.poster || heroData?.image || heroData?.background,
       });
-    }, [hero, heroData, navigation, provider.value]);
+    }, [currentDiscovery, hero, heroData, navigation, onSelectDiscoveryItem, provider.value]);
 
     return (
       <GestureDetector gesture={swipeGesture}>

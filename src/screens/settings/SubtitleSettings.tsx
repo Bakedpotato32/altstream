@@ -33,7 +33,7 @@ const COLOR_OPTIONS = [
   {color: '#FFFF00', name: 'Yellow'},
   {color: '#00FFFF', name: 'Cyan'},
   {color: '#00FF00', name: 'Green'},
-  {color: '#FF00FF', name: 'Magenta'},
+  {color: '#F43F5E', name: 'Coral'},
   {color: '#FFD700', name: 'Gold'},
   {color: '#CCCCCC', name: 'Light Gray'},
 ] as const;
@@ -72,7 +72,7 @@ const EDGE_COLOR_OPTIONS = [
   {color: '#555555', name: 'Medium Gray'},
   {color: '#FFFFFF', name: 'White'},
   {color: '#FF0000', name: 'Red'},
-  {color: '#0000FF', name: 'Blue'},
+  {color: '#0EA5E9', name: 'Sky Blue'},
   {color: '#FFFF00', name: 'Yellow'},
 ] as const;
 
@@ -322,7 +322,7 @@ const SubtitlePreference = ({navigation}: any) => {
                 left: 0,
                 right: 0,
                 bottom: 0,
-                backgroundColor: previewBg === 'dark' ? '#12131a' : '#ffffff',
+                backgroundColor: previewBg === 'dark' ? '#0F172A' : '#ffffff',
               }}>
               <View
                 style={{
@@ -344,12 +344,12 @@ const SubtitlePreference = ({navigation}: any) => {
                   <MaterialCommunityIcons
                     name="play-circle-outline"
                     size={16}
-                    color={previewBg === 'dark' ? 'white' : '#12131a'}
+                    color={previewBg === 'dark' ? 'white' : '#0F172A'}
                   />
                   <AppText
                     className="text-xs font-semibold tracking-wider"
                     style={{
-                      color: previewBg === 'dark' ? 'white' : '#12131a',
+                      color: previewBg === 'dark' ? 'white' : '#0F172A',
                     }}>
                     LIVE PREVIEW
                   </AppText>

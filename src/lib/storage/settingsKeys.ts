@@ -87,6 +87,9 @@ export enum SettingsKeys {
   // Metadata services
   TMDB_API_KEY = 'tmdbApiKey',
   TMDB_API_KEY_REVISION = 'tmdbApiKeyRevision',
+  DISCOVERY_MODE = 'discoveryMode',
+  AIOMETADATA_MANIFEST_URL = 'aioMetadataManifestUrl',
+  DISCOVERY_PRIORITY_PROVIDERS = 'discoveryPriorityProviders',
 
   // DNS over HTTPS
   DOH_ENABLED = 'dohEnabled',

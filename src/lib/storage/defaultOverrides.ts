@@ -24,6 +24,8 @@ const BLOCKED_SETTINGS = new Set<string>([
   SettingsKeys.DOH_CUSTOM_URL,
   SettingsKeys.TMDB_API_KEY,
   SettingsKeys.TMDB_API_KEY_REVISION,
+  SettingsKeys.AIOMETADATA_MANIFEST_URL,
+  SettingsKeys.DISCOVERY_PRIORITY_PROVIDERS,
   SettingsKeys.DOWNLOAD_LOCATION,
   SettingsKeys.SETTINGS_SEARCH_HISTORY,
   SettingsKeys.PROVIDER_ORDER,

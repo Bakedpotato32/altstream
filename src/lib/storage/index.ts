@@ -21,7 +21,7 @@ export {
   PLAYBACK_SPEED_STEP,
   PLAYER_RESIZE_MODES,
 } from './SettingsStorage';
-export type {SettingsKeys, PlayerResizeMode} from './SettingsStorage';
+export type {SettingsKeys, PlayerResizeMode, DiscoveryMode} from './SettingsStorage';
 
 // Export WatchListStorage
 export {

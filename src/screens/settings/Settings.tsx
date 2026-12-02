@@ -200,12 +200,20 @@ import Constants from 'expo-constants';
 import {searchSettings} from './settingsSearch';
 import {scheduleDeferredRender} from '../../lib/performance/idleWork';
 import {useFloatingTabBarInset} from '../../components/navigation/FloatingTabBarInsetContext';
+import useDiscoveryStore from '../../lib/zustand/discoveryStore';
 type Props = NativeStackScreenProps<SettingsStackParamList, 'Settings'>;
 
 const Settings = ({navigation}: Props) => {
   const [searchQuery, setSearchQuery] = React.useState('');
   const [searchFocused, setSearchFocused] = React.useState(false);
   const [belowFoldReady, setBelowFoldReady] = React.useState(isTV);
+  const discoveryMode = useDiscoveryStore(state => state.mode);
+  const discoveryDescription =
+    discoveryMode === 'tmdb'
+      ? 'Active: TMDB API catalogs & multi-provider matching'
+      : discoveryMode === 'aiometadata'
+        ? 'Active: AIOMetadata manifest & multi-provider matching'
+        : 'Off (Classic Provider) — configure TMDB or AIOMetadata';
   const followedShowsCount = useFollowedShowsStore(state => state.shows.length);
   const followedUpdateInterval = useFollowedShowsStore(
     state => state.updateInterval,
@@ -500,6 +508,16 @@ const Settings = ({navigation}: Props) => {
                     </ScrollView>
                   </GlassSurface>
                 </View>
+                <SettingsSection title="Discovery">
+                  <SettingsRow
+                    title="Unified Discovery"
+                    description={discoveryDescription}
+                    icon="compass-outline"
+                    divider={false}
+                    onPress={() => navigation.navigate('DiscoverySettings')}
+                  />
+                </SettingsSection>
+
                 <SettingsSection title="Provider tools">
                   <SettingsRow
                     ref={providerManagerRowRef}

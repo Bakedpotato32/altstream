@@ -1,3 +1,7 @@
+import {useQuery} from '@tanstack/react-query';
+import {getDiscoveryHomeCatalogs, type DiscoveryItem} from '../../lib/discovery';
+import type {DiscoveryMode} from '../../lib/storage';
+import useDiscoveryStore from '../../lib/zustand/discoveryStore';
 import {useStagedHomeRows} from '../../lib/hooks/useStagedHomeRows';
 import {scheduleWhenIdle} from '../../lib/performance/idleWork';
 import {type ProviderExtension} from '../../lib/storage/extensionStorage';
@@ -58,6 +62,7 @@ type HomeRow = {
   posts: Post[];
   error?: string;
   deferPosts?: boolean;
+  discoveryItems?: DiscoveryItem[];
 };
 
 const EMPTY_POSTS: Post[] = [];
@@ -72,7 +77,14 @@ const homeRowType = (row: HomeRow) =>
 // ready so fast D-pad presses do not run past the rendered content.
 const HOME_DRAW_DISTANCE = isTV ? 800 : 250;
 
-const Home = ({}: Props) => {
+const Home = ({navigation}: Props) => {
+  const discoveryMode = useDiscoveryStore(state => state.mode);
+  const homeSourceMode = useDiscoveryStore(state => state.homeSourceMode);
+  const setHomeSourceMode = useDiscoveryStore(state => state.setHomeSourceMode);
+  const tmdbApiKey = useDiscoveryStore(state => state.tmdbApiKey);
+  const aioManifestUrl = useDiscoveryStore(state => state.aioManifestUrl);
+  const discoveryAvailable = discoveryMode !== 'off';
+  const isDiscoveryActive = discoveryAvailable && homeSourceMode === 'discovery';
   const holdPreviewActive = useTitlePreviewStore(state => state.activePreview?.dismissOnRelease === true);
   const colors = useM3Colors();
   const insets = useSafeAreaInsets();
@@ -116,18 +128,36 @@ const Home = ({}: Props) => {
   const hasInstalledProviders = useContentStore(state => state.installedProviders.length > 0);
   const setHeroes = useHeroStore(state => state.setHeroes);
 
+  const {
+    data: discoveryData = [],
+    isLoading: discoveryLoading,
+    error: discoveryError,
+    refetch: refetchDiscovery,
+  } = useQuery({
+    queryKey: ['discovery-home', discoveryMode, tmdbApiKey, aioManifestUrl],
+    queryFn: ({signal}) =>
+      getDiscoveryHomeCatalogs(
+        discoveryMode as Exclude<DiscoveryMode, 'off'>,
+        signal,
+      ),
+    enabled: isDiscoveryActive,
+    staleTime: 5 * 60 * 1000,
+  });
+
   // React Query for home page data with better error handling
   const {
     data: homeData = [],
-    isLoading,
+    isLoading: providerLoading,
     catalog: skeletonCatalog,
-    error,
+    error: providerError,
     refetch,
     // isStale,
   } = useHomePageData({
     provider,
-    enabled: !!(installedProviders?.length && provider?.value),
+    enabled: !!(installedProviders?.length && provider?.value && !isDiscoveryActive),
   });
+  const isLoading = isDiscoveryActive ? discoveryLoading : providerLoading;
+  const error = isDiscoveryActive ? discoveryError : providerError;
 
   useEffect(
     () => () => {
@@ -171,11 +201,10 @@ const Home = ({}: Props) => {
   const handleRefresh = useCallback(() => {
     setManualRefreshing(true);
     const refresh = async () => {
-      // Clear hero cache to get a new random hero on refresh
       clearHeroCache(provider?.value);
       await Promise.race([
         Promise.allSettled([
-          refetch(),
+          isDiscoveryActive ? refetchDiscovery() : refetch(),
           syncFromSharedFolder().catch(e =>
             console.warn('[VegaSync] Home refresh sync failed:', e),
           ),
@@ -196,46 +225,94 @@ const Home = ({}: Props) => {
 
   // Rows of the vertical list. The list mounts only the rows near the screen,
   // so opening Home no longer builds every catalog row and its posters at once.
-  const rows = useMemo<HomeRow[]>(
+  const discoveryHeroItems = useMemo(
     () =>
-      isLoading
-        ? skeletonCatalog.map((item, index) => ({
-            key: JSON.stringify([
-              provider.source?.author,
-              provider.value,
-              item.filter,
-              index,
-            ]),
-            isLoading: true,
-            title: item.title,
-            filter: item.filter,
-            posts: EMPTY_POSTS,
-          }))
-        : homeData.map((item, index) => ({
-            key: JSON.stringify([
-              provider.source?.author,
-              provider.value,
-              item.filter,
-              index,
-            ]),
-            isLoading: !!item.isLoading,
-            title: item.title,
-            filter: item.filter,
-            posts: item.Posts,
-            error: item.error,
-          })),
-    [
-      isLoading,
-      skeletonCatalog,
-      homeData,
-      provider.value,
-      provider.source?.author,
-    ],
+      isDiscoveryActive && discoveryData[0]?.items
+        ? discoveryData[0].items.slice(0, 6)
+        : undefined,
+    [discoveryData, isDiscoveryActive],
   );
 
-  const staged = useStagedHomeRows(rows, JSON.stringify([
-    provider.source?.author, provider.source?.url, provider.value, provider.version,
-  ]), !isTV, isFocused);
+  const handleOpenDiscoveryItem = useCallback(
+    (item: DiscoveryItem) => {
+      navigation.navigate('DiscoveryDetails', {item});
+    },
+    [navigation],
+  );
+
+  const rows = useMemo<HomeRow[]>(() => {
+    if (isDiscoveryActive) {
+      if (discoveryLoading) {
+        return ['Trending Now', 'Popular Movies', 'Popular Series'].map(
+          (skeletonTitle, index) => ({
+            key: 'discovery-skeleton-' + index,
+            isLoading: true,
+            title: skeletonTitle,
+            filter: 'discovery-' + index,
+            posts: EMPTY_POSTS,
+          }),
+        );
+      }
+      return discoveryData.map(row => ({
+        key: 'discovery-' + discoveryMode + '-' + row.id,
+        isLoading: false,
+        title: row.title,
+        filter: row.id,
+        posts: EMPTY_POSTS,
+        discoveryItems: row.items,
+      }));
+    }
+    return isLoading
+      ? skeletonCatalog.map((item, index) => ({
+          key: JSON.stringify([
+            provider.source?.author,
+            provider.value,
+            item.filter,
+            index,
+          ]),
+          isLoading: true,
+          title: item.title,
+          filter: item.filter,
+          posts: EMPTY_POSTS,
+        }))
+      : homeData.map((item, index) => ({
+          key: JSON.stringify([
+            provider.source?.author,
+            provider.value,
+            item.filter,
+            index,
+          ]),
+          isLoading: !!item.isLoading,
+          title: item.title,
+          filter: item.filter,
+          posts: item.Posts,
+          error: item.error,
+        }));
+  }, [
+    discoveryData,
+    discoveryLoading,
+    discoveryMode,
+    homeData,
+    isDiscoveryActive,
+    isLoading,
+    provider.source?.author,
+    provider.value,
+    skeletonCatalog,
+  ]);
+
+  const staged = useStagedHomeRows(
+    rows,
+    isDiscoveryActive
+      ? 'discovery-' + discoveryMode + '-' + tmdbApiKey.slice(-6) + '-' + aioManifestUrl.length
+      : JSON.stringify([
+          provider.source?.author,
+          provider.source?.url,
+          provider.value,
+          provider.version,
+        ]),
+    !isTV,
+    isFocused,
+  );
   const providerValue = provider?.value;
   const renderRow = useCallback(
     ({item}: {item: HomeRow}) => (
@@ -248,10 +325,12 @@ const Home = ({}: Props) => {
         scrollKey={item.key}
         error={item.error}
         deferPosts={item.deferPosts}
-        enableHoldPreview
+        enableHoldPreview={!isDiscoveryActive}
+        discoveryItems={item.discoveryItems}
+        onSelectDiscoveryItem={handleOpenDiscoveryItem}
       />
     ),
-    [providerValue],
+    [handleOpenDiscoveryItem, isDiscoveryActive, providerValue],
   );
 
   const openDrawer = useCallback(() => {
@@ -272,7 +351,8 @@ const Home = ({}: Props) => {
 
   // Memoized error message - only show if there is no cached data and an error occurred
   const errorComponent = useMemo(() => {
-    if (homeData.length > 0 || isLoading || !error) {
+    const activeLength = isDiscoveryActive ? discoveryData.length : homeData.length;
+    if (activeLength > 0 || isLoading || !error) {
       return null;
     }
 
@@ -290,13 +370,12 @@ const Home = ({}: Props) => {
         </AppText>
       </View>
     );
-  }, [error, isLoading, homeData.length]);
+  }, [discoveryData.length, error, isDiscoveryActive, isLoading, homeData.length]);
 
   // Early return for no providers
   if (
-    !installedProviders ||
-    installedProviders.length === 0 ||
-    !provider?.value
+    !isDiscoveryActive &&
+    (!installedProviders || installedProviders.length === 0 || !provider?.value)
   ) {
     return <ScrollView style={{flex: 1, backgroundColor: ALTSTREAM_COLORS.canvas.alabaster}} contentContainerStyle={{flexGrow: 1, paddingTop: isTV ? 12 : 32, paddingBottom: isTV ? 0 : floatingTabBarInset}}>
       {showContinueWatching && <ContinueWatching localOnly />}
@@ -424,8 +503,59 @@ const Home = ({}: Props) => {
                           </View>
                         </View>
 
-                        <View style={{flexDirection: 'row', alignItems: 'center', gap: 8}}>
-                          {!disableDrawer && (
+                        <View style={{flexDirection: 'row', alignItems: 'center', gap: 6}}>
+                          {discoveryAvailable && (
+                            <BouncyPressable
+                              onPress={() =>
+                                setHomeSourceMode(
+                                  isDiscoveryActive ? 'providers' : 'discovery',
+                                )
+                              }
+                              hapticPreset="softSelect"
+                              accessibilityRole="button"
+                              accessibilityLabel={
+                                isDiscoveryActive
+                                  ? 'Switch to Providers mode'
+                                  : 'Switch to Discovery mode'
+                              }
+                              style={{
+                                flexDirection: 'row',
+                                alignItems: 'center',
+                                gap: 5,
+                                paddingHorizontal: 10,
+                                paddingVertical: 7,
+                                borderRadius: 999,
+                                backgroundColor: isDiscoveryActive
+                                  ? ALTSTREAM_COLORS.accents.emeraldSoft
+                                  : 'rgba(15, 23, 42, 0.06)',
+                                borderWidth: 1,
+                                borderColor: isDiscoveryActive
+                                  ? 'rgba(16, 185, 129, 0.36)'
+                                  : 'rgba(15, 23, 42, 0.10)',
+                              }}>
+                              <MaterialCommunityIcons
+                                name={isDiscoveryActive ? 'compass' : 'television-classic'}
+                                size={14}
+                                color={
+                                  isDiscoveryActive
+                                    ? ALTSTREAM_COLORS.accents.emeraldDeep
+                                    : ALTSTREAM_COLORS.text.secondary
+                                }
+                              />
+                              <AppText
+                                role="labelSmall"
+                                numberOfLines={1}
+                                style={{
+                                  color: isDiscoveryActive
+                                    ? ALTSTREAM_COLORS.accents.emeraldDeep
+                                    : ALTSTREAM_COLORS.text.primary,
+                                  fontWeight: '800',
+                                }}>
+                                {isDiscoveryActive ? 'Discovery' : 'Providers'}
+                              </AppText>
+                            </BouncyPressable>
+                          )}
+                          {!disableDrawer && !isDiscoveryActive && (
                             <BouncyPressable
                               onPress={openDrawer}
                               hapticPreset="lightTap"
@@ -470,7 +600,13 @@ const Home = ({}: Props) => {
                           )}
 
                           <BouncyPressable
-                            onPress={() => setSearchRequestKey(k => k + 1)}
+                            onPress={() => {
+                              if (isDiscoveryActive) {
+                                (navigation.getParent() as any)?.navigate('SearchStack');
+                              } else {
+                                setSearchRequestKey(k => k + 1);
+                              }
+                            }}
                             hapticPreset="lightTap"
                             accessibilityRole="button"
                             accessibilityLabel={'Search in ' + (provider?.display_name || 'provider')}
@@ -500,6 +636,8 @@ const Home = ({}: Props) => {
                     isVisible={heroVisible}
                     onOpenDrawer={openDrawer}
                     searchRequestKey={searchRequestKey}
+                    discoveryItems={discoveryHeroItems}
+                    onSelectDiscoveryItem={handleOpenDiscoveryItem}
                   />
                   {showContinueWatching && <ContinueWatching />}
                 </>
