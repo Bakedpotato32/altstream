@@ -26,6 +26,7 @@ import {
   type ResolvedPostPreview,
 } from '../lib/providers/postPreview';
 import SkeletonLoader from './Skeleton';
+import {PosterRailGlassSkeleton} from './ui/GlassSkeleton';
 import MediaPosterCard, {parseAspectRatio} from './MediaPosterCard';
 import {useM3Colors} from '../theme/M3PaletteContext';
 import {isTV} from '../lib/tv/constants';
@@ -156,6 +157,8 @@ const SliderPosterItem = memo(
   },
 );
 
+const RANK_ACCENTS = ['#0EA5E9', '#10B981', '#F59E0B', '#F43F5E'] as const;
+
 const Slider = ({
   isLoading,
   title,
@@ -169,6 +172,7 @@ const Slider = ({
   enableHoldPreview = false,
   discoveryItems,
   onSelectDiscoveryItem,
+  ranked = false,
 }: {
   isLoading: boolean;
   title: string;
@@ -182,6 +186,7 @@ const Slider = ({
   enableHoldPreview?: boolean;
   discoveryItems?: DiscoveryItem[];
   onSelectDiscoveryItem?: (item: DiscoveryItem) => void;
+  ranked?: boolean;
 }): React.ReactElement => {
   // Explicit row providers must not subscribe recycled/offscreen rows to the
   // global selection change before Home supplies their new data.
@@ -309,21 +314,68 @@ const Slider = ({
     }
   }, []);
 
+  const displayPosts = useMemo(
+    () => (ranked && !isSearch ? uniquePosts.slice(0, 10) : uniquePosts),
+    [isSearch, ranked, uniquePosts],
+  );
+
   const renderItem = useCallback(
-    ({item}: {item: Post}) => (
-      <SliderPosterItem
-        item={item}
-        enableHoldPreview={holdPreviewEnabled}
-        onPressItem={handleItemPress}
-        onPreviewStart={handlePreviewStart}
-        onPreviewRelease={handlePreviewRelease}
-      />
-    ),
+    ({item, index}: {item: Post; index: number}) => {
+      const card = (
+        <SliderPosterItem
+          item={item}
+          enableHoldPreview={holdPreviewEnabled}
+          onPressItem={handleItemPress}
+          onPreviewStart={handlePreviewStart}
+          onPreviewRelease={handlePreviewRelease}
+        />
+      );
+      if (!ranked || isSearch || isTV) {
+        return card;
+      }
+      const rankColor = RANK_ACCENTS[index % RANK_ACCENTS.length];
+      const isDoubleDigit = index + 1 >= 10;
+      return (
+        <View
+          style={{
+            paddingLeft: isDoubleDigit ? 28 : 20,
+            position: 'relative',
+            overflow: 'visible',
+          }}>
+          {card}
+          <View
+            pointerEvents="none"
+            style={{
+              position: 'absolute',
+              left: 0,
+              bottom: 24,
+              zIndex: 30,
+            }}>
+            <AppText
+              allowFontScaling={false}
+              style={{
+                fontSize: isDoubleDigit ? 46 : 54,
+                lineHeight: isDoubleDigit ? 48 : 56,
+                fontWeight: '900',
+                letterSpacing: -2,
+                color: rankColor,
+                textShadowColor: 'rgba(255, 255, 255, 0.96)',
+                textShadowOffset: {width: 0, height: 0},
+                textShadowRadius: 5,
+              }}>
+              {index + 1}
+            </AppText>
+          </View>
+        </View>
+      );
+    },
     [
       handleItemPress,
       handlePreviewRelease,
       handlePreviewStart,
       holdPreviewEnabled,
+      isSearch,
+      ranked,
     ],
   );
 
@@ -456,17 +508,21 @@ const Slider = ({
         // native text/image cells for every incoming row in the same commit.
         <View accessibilityLabel={title + ' loading'} style={{height: 243, marginHorizontal: 20, borderRadius: 18, backgroundColor: colors.surfaceContainerHigh}} />
       ) : isLoading ? (
-        <View className="flex flex-row gap-2 overflow-hidden">
-          {Array.from({length: skeletonCount}).map((_, index) => (
-            <View
-              className="gap-2 flex mb-3 justify-center"
-              style={{marginLeft: index === 0 ? 18 : 0, marginRight: 12}}
-              key={index}>
-              <SkeletonLoader height={186} width={124} />
-              <SkeletonLoader height={14} width={110} />
-            </View>
-          ))}
-        </View>
+        isTV ? (
+          <View className="flex flex-row gap-2 overflow-hidden">
+            {Array.from({length: skeletonCount}).map((_, index) => (
+              <View
+                className="gap-2 flex mb-3 justify-center"
+                style={{marginLeft: index === 0 ? 18 : 0, marginRight: 12}}
+                key={index}>
+                <SkeletonLoader height={186} width={124} />
+                <SkeletonLoader height={14} width={110} />
+              </View>
+            ))}
+          </View>
+        ) : (
+          <PosterRailGlassSkeleton count={skeletonCount} />
+        )
       ) : (
         <FlatList
           scrollEnabled={!holdPreviewActive}
@@ -487,7 +543,7 @@ const Slider = ({
           }
           scrollEventThrottle={100}
           showsHorizontalScrollIndicator={false}
-          data={uniquePosts}
+          data={displayPosts}
           extraData={isSelected}
           horizontal
           style={{overflow: 'visible'}}

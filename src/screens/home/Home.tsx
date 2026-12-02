@@ -63,6 +63,7 @@ type HomeRow = {
   error?: string;
   deferPosts?: boolean;
   discoveryItems?: DiscoveryItem[];
+  ranked?: boolean;
 };
 
 const EMPTY_POSTS: Post[] = [];
@@ -253,13 +254,14 @@ const Home = ({navigation}: Props) => {
           }),
         );
       }
-      return discoveryData.map(row => ({
+      return discoveryData.map((row, idx) => ({
         key: 'discovery-' + discoveryMode + '-' + row.id,
         isLoading: false,
         title: row.title,
         filter: row.id,
         posts: EMPTY_POSTS,
         discoveryItems: row.items,
+        ranked: idx === 0,
       }));
     }
     return isLoading
@@ -328,6 +330,7 @@ const Home = ({navigation}: Props) => {
         enableHoldPreview={!isDiscoveryActive}
         discoveryItems={item.discoveryItems}
         onSelectDiscoveryItem={handleOpenDiscoveryItem}
+        ranked={item.ranked}
       />
     ),
     [handleOpenDiscoveryItem, isDiscoveryActive, providerValue],
@@ -647,6 +650,7 @@ const Home = ({navigation}: Props) => {
                   <HeroOptimized
                     isDrawerOpen={isTV ? isDrawerOpen : drawerSceneActive}
                     isVisible={heroVisible}
+                    isLoading={isDiscoveryActive && discoveryLoading}
                     onOpenDrawer={openDrawer}
                     searchRequestKey={searchRequestKey}
                     discoveryItems={discoveryHeroItems}

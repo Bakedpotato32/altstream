@@ -56,6 +56,7 @@ export interface DiscoveryItem {
   poster?: string;
   backdrop?: string;
   logo?: string;
+  logoUrl?: string;
   rating?: string;
   genres?: string[];
   runtime?: string;

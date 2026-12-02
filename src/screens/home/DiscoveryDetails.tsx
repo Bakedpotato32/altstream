@@ -3,7 +3,6 @@ import type {NativeStackScreenProps} from '@react-navigation/native-stack';
 import {StatusBar} from 'expo-status-bar';
 import React, {useCallback, useEffect, useMemo, useState} from 'react';
 import {
-  ActivityIndicator,
   Image,
   Linking,
   ScrollView,
@@ -25,11 +24,13 @@ import {
   ALTSTREAM_SHADOWS,
   AmbientCanvas,
   BouncyPressable,
+  EpisodeListGlassSkeleton,
   GlassSurface,
   haptics,
 } from '../../components/ui';
 import AppText from '../../components/ui/Text';
 import {
+  deriveAmbientTint,
   fetchDiscoverySeasonEpisodes,
   getDiscoveryItemDetails,
   type DiscoveryEpisode,
@@ -73,6 +74,7 @@ const DiscoveryDetails = ({route, navigation}: Props) => {
   const installedProviders = useVisibleInstalledProviders();
 
   const [item, setItem] = useState<DiscoveryItem>(route.params.item);
+  const [logoFailed, setLogoFailed] = useState(false);
   const [sheetVisible, setSheetVisible] = useState(false);
   const [episodeHint, setEpisodeHint] = useState<string | undefined>(undefined);
   const [synopsisExpanded, setSynopsisExpanded] = useState(false);
@@ -90,6 +92,7 @@ const DiscoveryDetails = ({route, navigation}: Props) => {
 
   useEffect(() => {
     setItem(route.params.item);
+    setLogoFailed(false);
     setSelectedSeason(null);
     setSeasonEpisodesMap({});
     setSynopsisExpanded(false);
@@ -241,12 +244,27 @@ const DiscoveryDetails = ({route, navigation}: Props) => {
         ? ALTSTREAM_COLORS.accents.emeraldDeep
         : ALTSTREAM_COLORS.accents.skyDeep;
 
+  const ambientTint = useMemo(
+    () =>
+      deriveAmbientTint({
+        title: item.title,
+        genres: item.genres,
+        mediaType: item.mediaType,
+      }),
+    [item.genres, item.mediaType, item.title],
+  );
+  const resolvedLogoUrl = item.logoUrl || item.logo;
+
   const hasLongSynopsis = Boolean(item.overview && item.overview.length > 190);
 
   return (
     <View style={{flex: 1, backgroundColor: ALTSTREAM_COLORS.canvas.alabaster}}>
       <StatusBar style="dark" />
-      <AmbientCanvas />
+      <AmbientCanvas
+        washColors={ambientTint.washColors}
+        orbTopColor={ambientTint.orbTopColor}
+        orbMidColor={ambientTint.orbMidColor}
+      />
 
       <ScrollView
         showsVerticalScrollIndicator={false}
@@ -260,7 +278,7 @@ const DiscoveryDetails = ({route, navigation}: Props) => {
             borderBottomLeftRadius: 30,
             borderBottomRightRadius: 30,
             overflow: 'hidden',
-            backgroundColor: '#E2E8F0',
+            backgroundColor: ambientTint.accentSoft,
           }}>
           {item.backdrop || item.poster ? (
             <Image
@@ -270,12 +288,8 @@ const DiscoveryDetails = ({route, navigation}: Props) => {
             />
           ) : null}
           <LinearGradient
-            colors={[
-              'rgba(15, 23, 42, 0.14)',
-              'rgba(248, 250, 252, 0.24)',
-              'rgba(248, 250, 252, 0.96)',
-            ]}
-            locations={[0, 0.52, 1]}
+            colors={ambientTint.backdropFade}
+            locations={[0, 0.54, 1]}
             style={{position: 'absolute', inset: 0}}
           />
 
@@ -404,10 +418,14 @@ const DiscoveryDetails = ({route, navigation}: Props) => {
                 height: 168,
                 borderRadius: 20,
                 overflow: 'hidden',
-                backgroundColor: '#E2E8F0',
+                backgroundColor: ambientTint.accentSoft,
                 borderWidth: 2,
                 borderColor: 'rgba(255, 255, 255, 0.96)',
-                ...ALTSTREAM_SHADOWS.sky,
+                shadowColor: ambientTint.accent,
+                shadowOffset: {width: 0, height: 10},
+                shadowOpacity: 0.25,
+                shadowRadius: 18,
+                elevation: 10,
               }}>
               {item.poster ? (
                 <Image
@@ -418,17 +436,31 @@ const DiscoveryDetails = ({route, navigation}: Props) => {
               ) : null}
             </View>
 
-            {/* Title + Tagline + Metadata Pills */}
+            {/* Transparent PNG Title Logo or Bold Typography + Tagline */}
             <View style={{flex: 1, gap: 7, paddingBottom: 4}}>
-              <AppText
-                role="headlineSmallEmphasized"
-                numberOfLines={3}
-                style={{
-                  color: ALTSTREAM_COLORS.text.primary,
-                  fontWeight: '800',
-                }}>
-                {item.title}
-              </AppText>
+              {resolvedLogoUrl && !logoFailed ? (
+                <Image
+                  source={{uri: resolvedLogoUrl}}
+                  onError={() => setLogoFailed(true)}
+                  resizeMode="contain"
+                  style={{
+                    width: 210,
+                    height: 68,
+                    maxHeight: 74,
+                    alignSelf: 'flex-start',
+                  }}
+                />
+              ) : (
+                <AppText
+                  role="headlineSmallEmphasized"
+                  numberOfLines={3}
+                  style={{
+                    color: ALTSTREAM_COLORS.text.primary,
+                    fontWeight: '800',
+                  }}>
+                  {item.title}
+                </AppText>
+              )}
               {item.tagline ? (
                 <AppText
                   role="labelMedium"
@@ -923,17 +955,7 @@ const DiscoveryDetails = ({route, navigation}: Props) => {
               </ScrollView>
 
               {episodesLoading ? (
-                <View style={{paddingVertical: 20, alignItems: 'center', gap: 6}}>
-                  <ActivityIndicator
-                    size="small"
-                    color={ALTSTREAM_COLORS.accents.sky}
-                  />
-                  <AppText
-                    role="labelSmall"
-                    style={{color: ALTSTREAM_COLORS.text.muted}}>
-                    Loading season episodes...
-                  </AppText>
-                </View>
+                <EpisodeListGlassSkeleton />
               ) : activeEpisodes.length > 0 ? (
                 <View style={{gap: 10}}>
                   {activeEpisodes.map(ep => (

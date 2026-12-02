@@ -68,6 +68,7 @@ import {
   ALTSTREAM_SHADOWS,
 } from './ui/altstreamTheme';
 import BouncyPressable from './ui/BouncyPressable';
+import {HeroGlassSkeleton} from './ui/GlassSkeleton';
 import {sanitizeRating} from './MediaPosterCard';
 import type {DiscoveryItem} from '../lib/discovery';
 
@@ -78,6 +79,7 @@ interface HeroProps {
   searchRequestKey?: number;
   discoveryItems?: DiscoveryItem[];
   onSelectDiscoveryItem?: (item: DiscoveryItem) => void;
+  isLoading?: boolean;
 }
 
 const IMAGE_COLOR_FALLBACK = '#FFFFFF';
@@ -235,10 +237,14 @@ const Hero = memo(
     searchRequestKey,
     discoveryItems,
     onSelectDiscoveryItem,
+    isLoading = false,
   }: HeroProps) => {
     const colors = useM3Colors();
     const insets = useSafeAreaInsets();
     const [logoFailed, setLogoFailed] = useState(false);
+    useEffect(() => {
+      setLogoFailed(false);
+    }, [hero?.link, heroData?.logo]);
     const [searchActive, setSearchActive] = useState(false);
     const [libraryItem, setLibraryItem] = useState<WatchList | null>(null);
     const [searchText, setSearchText] = useState('');
@@ -426,7 +432,7 @@ const Hero = memo(
               poster: currentDiscovery.poster,
               background: currentDiscovery.backdrop,
               image: currentDiscovery.backdrop || currentDiscovery.poster,
-              logo: currentDiscovery.logo,
+              logo: currentDiscovery.logoUrl || currentDiscovery.logo,
               rating: sanitizeRating(currentDiscovery.rating),
               year: currentDiscovery.year,
               runtime: currentDiscovery.runtime,
@@ -658,6 +664,10 @@ const Hero = memo(
         poster: heroData?.poster || heroData?.image || heroData?.background,
       });
     }, [currentDiscovery, hero, heroData, navigation, onSelectDiscoveryItem, provider.value]);
+
+    if (isLoading && !imageUri && !isTV) {
+      return <HeroGlassSkeleton />;
+    }
 
     return (
       <GestureDetector gesture={swipeGesture}>

@@ -1906,7 +1906,7 @@ const SeasonListContent: React.FC<SeasonListProps> = ({
                   l.title || '',
                 ),
               )
-                ? 'Select Audio / Season'
+                ? 'Select Audio / Language'
                 : 'Select Season'
             }
             getKey={item =>

@@ -211,7 +211,7 @@ const MediaPosterCardBase = React.forwardRef<View, MediaPosterCardProps>(
     const rawActiveTag = cornerTag || tag;
     const activeTag = React.useMemo(() => {
       if (!rawActiveTag) return undefined;
-      const trimmed = rawActiveTag.trim();
+      const trimmed = rawActiveTag.replace(/[\[\]]/g, '').trim();
       if (!trimmed) return undefined;
       if (trimmed.startsWith('★')) {
         const clean = sanitizeRating(trimmed);

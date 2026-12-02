@@ -6,6 +6,9 @@ export type AmbientCanvasVariant = 'default' | 'warm' | 'mint' | 'sky';
 
 export interface AmbientCanvasProps {
   variant?: AmbientCanvasVariant;
+  washColors?: [string, string, string];
+  orbTopColor?: string;
+  orbMidColor?: string;
 }
 
 /**
@@ -15,15 +18,19 @@ export interface AmbientCanvasProps {
  */
 export const AmbientCanvas: React.FC<AmbientCanvasProps> = ({
   variant = 'default',
+  washColors,
+  orbTopColor,
+  orbMidColor,
 }) => {
   const baseColors =
-    variant === 'warm'
+    washColors ??
+    (variant === 'warm'
       ? ['#F8FAFC', '#FEF3C7', '#E0F2FE']
       : variant === 'mint'
         ? ['#ECFDF5', '#F8FAFC', '#E0F2FE']
         : variant === 'sky'
           ? ['#E0F2FE', '#F8FAFC', '#D1FAE5']
-          : ['#F0F9FF', '#F8FAFC', '#ECFDF5'];
+          : ['#F0F9FF', '#F8FAFC', '#ECFDF5']);
 
   return (
     <View pointerEvents="none" style={styles.root}>
@@ -33,12 +40,24 @@ export const AmbientCanvas: React.FC<AmbientCanvasProps> = ({
         end={{x: 1, y: 1}}
         style={StyleSheet.absoluteFill}
       />
-      {/* Top-left Sky Blue wash */}
-      <View style={[styles.orb, styles.skyOrb]} />
+      {/* Top-left wash */}
+      <View
+        style={[
+          styles.orb,
+          styles.skyOrb,
+          orbTopColor ? {backgroundColor: orbTopColor} : null,
+        ]}
+      />
       {/* Top-right Warm Peach wash */}
       <View style={[styles.orb, styles.peachOrb]} />
-      {/* Mid-right Mint Emerald wash */}
-      <View style={[styles.orb, styles.mintOrb]} />
+      {/* Mid-right wash */}
+      <View
+        style={[
+          styles.orb,
+          styles.mintOrb,
+          orbMidColor ? {backgroundColor: orbMidColor} : null,
+        ]}
+      />
       {/* Bottom-left soft Sky-Cyan wash above dock */}
       <View style={[styles.orb, styles.bottomSkyOrb]} />
     </View>

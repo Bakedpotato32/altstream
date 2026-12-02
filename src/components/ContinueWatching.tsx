@@ -66,7 +66,7 @@ const ContinueWatchingCard = ({
     item.duration > 0
       ? Math.min(100, Math.max(0, (item.position / item.duration) * 100))
       : 0;
-  const cardWidth = isTV ? width : 240;
+  const cardWidth = isTV ? width : 248;
 
   if (!isTV) {
     const roundedProgress = Math.max(4, Math.round(progress));
@@ -88,7 +88,7 @@ const ContinueWatchingCard = ({
           overflow: 'hidden',
           ...ALTSTREAM_SHADOWS.soft,
         }}>
-        <View style={{height: 118, width: '100%', backgroundColor: '#E2E8F0'}}>
+        <View style={{width: '100%', aspectRatio: 16 / 9, backgroundColor: '#E2E8F0'}}>
           {landscapeImage ? (
             <Image
               source={{uri: landscapeImage}}

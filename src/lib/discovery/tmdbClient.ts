@@ -226,6 +226,28 @@ export async function testTmdbConnection(
   }
 }
 
+function pickBestTmdbLogoUrl(images: any): string | undefined {
+  const logos: any[] = Array.isArray(images?.logos) ? images.logos : [];
+  if (logos.length === 0) return undefined;
+
+  const scoreLogo = (logo: any) => {
+    const lang = logo?.iso_639_1;
+    const langScore = lang === 'en' ? 300 : lang == null ? 150 : 0;
+    const pathLower = String(logo?.file_path || '').toLowerCase();
+    const pngBonus = pathLower.endsWith('.png') ? 100 : pathLower.endsWith('.svg') ? -50 : 20;
+    const voteScore = typeof logo?.vote_average === 'number' ? logo.vote_average * 10 : 0;
+    return langScore + pngBonus + voteScore;
+  };
+
+  const best = [...logos]
+    .filter(l => typeof l?.file_path === 'string' && l.file_path.trim().length > 0)
+    .sort((a, b) => scoreLogo(b) - scoreLogo(a))[0];
+
+  if (!best?.file_path) return undefined;
+  const cleanPath = String(best.file_path).replace(/\.svg$/i, '.png');
+  return imgUrl(cleanPath, 'w500');
+}
+
 export async function getTmdbHomeCatalogs(
   signal?: AbortSignal,
 ): Promise<DiscoveryCatalogRow[]> {
@@ -257,11 +279,35 @@ export async function getTmdbHomeCatalogs(
       .map(entry => mapTmdbListItem(entry, forcedType))
       .filter((item): item is DiscoveryItem => Boolean(item));
 
+  const trendingItems = toItems(trendingRes?.results);
+  // Pre-fetch clean transparent PNG title logos for Hero showcase cards
+  const heroLogoResults = await Promise.allSettled(
+    trendingItems.slice(0, 6).map(async item => {
+      if (!item.tmdbId) return undefined;
+      const tmdbType = item.mediaType === 'movie' ? 'movie' : 'tv';
+      const imgs = await tmdbGet<any>(
+        `/${tmdbType}/${item.tmdbId}/images`,
+        {include_image_language: 'en,null'},
+        signal,
+      );
+      return pickBestTmdbLogoUrl(imgs);
+    }),
+  );
+  heroLogoResults.forEach((res, idx) => {
+    if (res.status === 'fulfilled' && res.value && trendingItems[idx]) {
+      trendingItems[idx] = {
+        ...trendingItems[idx],
+        logo: res.value,
+        logoUrl: res.value,
+      };
+    }
+  });
+
   const rows: DiscoveryCatalogRow[] = [
     {
       id: 'tmdb-trending',
       title: 'Trending Now',
-      items: toItems(trendingRes?.results),
+      items: trendingItems,
     },
     {
       id: 'tmdb-popular-movies',
@@ -432,7 +478,7 @@ export async function getTmdbDetails(
         .slice(0, 6)
     : [];
 
-  const logoPath = data.images?.logos?.[0]?.file_path;
+  const resolvedLogoUrl = pickBestTmdbLogoUrl(data.images);
   const runtimeMin =
     tmdbType === 'movie'
       ? data.runtime
@@ -501,7 +547,8 @@ export async function getTmdbDetails(
     poster: imgUrl(data.poster_path, 'w500') || item.poster,
     backdrop:
       imgUrl(data.backdrop_path, 'original') || item.backdrop || item.poster,
-    logo: imgUrl(logoPath, 'w500'),
+    logo: resolvedLogoUrl,
+    logoUrl: resolvedLogoUrl,
     rating,
     genres: genres.length ? genres : item.genres,
     runtime: runtimeMin ? `${runtimeMin} min` : item.runtime,

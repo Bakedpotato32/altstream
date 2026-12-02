@@ -291,6 +291,7 @@ function mapStremioMeta(
     backdrop:
       raw?.background?.trim() || raw?.poster?.trim() || undefined,
     logo: raw?.logo?.trim() || undefined,
+    logoUrl: raw?.logo?.trim() || undefined,
     rating: raw?.imdbRating ? String(raw.imdbRating).trim() : undefined,
     genres,
     runtime: raw?.runtime ? String(raw.runtime).trim() : undefined,
@@ -523,6 +524,7 @@ async function enrichWithTmdbFallback(
       poster: merged.poster || tmdbDetail.poster,
       backdrop: merged.backdrop || tmdbDetail.backdrop,
       logo: merged.logo || tmdbDetail.logo,
+      logoUrl: merged.logoUrl || merged.logo || tmdbDetail.logoUrl || tmdbDetail.logo,
       rating: merged.rating || tmdbDetail.rating,
       runtime: merged.runtime || tmdbDetail.runtime,
       genres: merged.genres?.length ? merged.genres : tmdbDetail.genres,

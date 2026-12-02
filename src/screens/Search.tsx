@@ -15,6 +15,7 @@ import {
   BouncyPressable,
   GlassCard,
   GlassSurface,
+  SearchGridGlassSkeleton,
 } from '../components/ui';
 import MediaPosterCard, {
   formatDiscoveryCornerTag,
@@ -755,14 +756,13 @@ const Search = () => {
         <View className="flex-1">
           {isDiscoverySearch && searchText.trim().length >= 2 ? (
             discoverySearching && discoveryResults.length === 0 ? (
-              <View className="flex-1 items-center justify-center">
-                <ActivityIndicator size="large" color={ALTSTREAM_COLORS.accents.sky} />
-                <AppText
-                  role="bodyMedium"
-                  style={{color: ALTSTREAM_COLORS.text.secondary, marginTop: 10}}>
-                  Searching unified discovery catalog...
-                </AppText>
-              </View>
+              isTV ? (
+                <View className="flex-1 items-center justify-center">
+                  <ActivityIndicator size="large" color={ALTSTREAM_COLORS.accents.sky} />
+                </View>
+              ) : (
+                <SearchGridGlassSkeleton cardWidth={gridCardWidth} />
+              )
             ) : discoveryResults.length > 0 ? (
               <TVFocusGuide trapFocusLeft={true} trapFocusRight={true} autoFocus={false} style={{flex: 1}}>
                 <FlatList
@@ -1001,12 +1001,7 @@ const Search = () => {
               ListEmptyComponent={
                 hasHubBackend ? (
                   hubLoading ? (
-                    <View style={{alignItems: 'center', paddingVertical: 40}}>
-                      <ActivityIndicator
-                        size="large"
-                        color={ALTSTREAM_COLORS.accents.sky}
-                      />
-                    </View>
+                    <SearchGridGlassSkeleton cardWidth={gridCardWidth} />
                   ) : hubError ? (
                     <View style={{paddingHorizontal: 18, paddingTop: 12}}>
                       <View

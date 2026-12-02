@@ -40,6 +40,7 @@ import SkeletonLoader from '../../components/Skeleton';
 import {useContentDetails} from '../../lib/hooks/useContentInfo';
 import {useArtworkShape} from '../../lib/hooks/useHomePageData';
 import {useInfoAccent} from '../../lib/hooks/useInfoAccent';
+import {deriveAmbientTint} from '../../lib/discovery/ambientTint';
 import type {EpisodeLink, Link} from '../../lib/providers/types';
 import {settingsStorage} from '../../lib/storage';
 import {createFollowedShowId} from '../../lib/storage/FollowedShowsStorage';
@@ -418,6 +419,15 @@ export default function Info({route, navigation}: Props): React.JSX.Element {
   const canFollowShow = !localTitle && filteredLinkList.length > 0;
   const hasStory = Boolean(info?.tmdbId || info?.imdbId);
   const trimmedTrailerUrl = info?.trailerUrl?.trim();
+  const titleAmbientTint = useMemo(
+    () =>
+      deriveAmbientTint({
+        title: displayTitle,
+        genres: meta?.genres,
+        mediaType: info?.type,
+      }),
+    [displayTitle, info?.type, meta?.genres],
+  );
   const showSearchInline = shouldShowSearchInOverview({
     hasFollow: canFollowShow,
     hasWeb: Boolean(webUrl),
@@ -428,7 +438,11 @@ export default function Info({route, navigation}: Props): React.JSX.Element {
     <QueryErrorBoundary>
       <M3PaletteContext.Provider value={detailColors}>
         <View style={{backgroundColor: ALTSTREAM_COLORS.canvas.alabaster, flex: 1}}>
-          <AmbientCanvas />
+          <AmbientCanvas
+            washColors={titleAmbientTint.washColors}
+            orbTopColor={titleAmbientTint.orbTopColor}
+            orbMidColor={titleAmbientTint.orbMidColor}
+          />
           <View
             pointerEvents="none"
             style={{
@@ -504,6 +518,7 @@ export default function Info({route, navigation}: Props): React.JSX.Element {
                   title={displayTitle}
                   trailerUrl={trimmedTrailerUrl}
                   year={meta?.year}
+                  backdropFadeColors={titleAmbientTint.backdropFade}
                 />
                 <View
                   style={{

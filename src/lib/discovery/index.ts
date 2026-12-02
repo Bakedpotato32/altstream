@@ -27,6 +27,7 @@ import type {
 
 export * from './types';
 export * from './matcher';
+export * from './ambientTint';
 export {
   clearAioDiscoveryCache,
   clearTmdbDiscoveryCache,

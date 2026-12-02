@@ -62,6 +62,7 @@ interface ContentOverviewProps {
   title?: string;
   trailerUrl?: string;
   year?: string;
+  backdropFadeColors?: [string, string, string];
 }
 
 import {TVFocusable} from '../../../components/tv';
@@ -289,6 +290,7 @@ const ContentOverview = ({
   title,
   trailerUrl,
   year,
+  backdropFadeColors,
 }: ContentOverviewProps) => {
   const insets = useSafeAreaInsets();
   const {width: screenWidth} = useWindowDimensions();
@@ -299,6 +301,8 @@ const ContentOverview = ({
   const metadata = useMemo(
     () =>
       normalizeContentTags([year, runtime, ...(genres ?? []), ...(tags ?? [])])
+        .map(tag => tag.replace(/[\[\]]/g, '').trim())
+        .filter(Boolean)
         .slice(0, 6),
     [genres, runtime, tags, year],
   );
@@ -327,11 +331,13 @@ const ContentOverview = ({
           width: '100%',
         }}>
         <LinearGradient
-          colors={[
-            'rgba(15, 23, 42, 0.14)',
-            'rgba(248, 250, 252, 0.24)',
-            'rgba(248, 250, 252, 0.92)',
-          ]}
+          colors={
+            backdropFadeColors ?? [
+              'rgba(15, 23, 42, 0.14)',
+              'rgba(248, 250, 252, 0.24)',
+              'rgba(248, 250, 252, 0.92)',
+            ]
+          }
           locations={[0, 0.55, 1]}
           style={{
             borderBottomLeftRadius: isTV ? 0 : 28,
