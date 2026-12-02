@@ -178,9 +178,10 @@ export const MpvScrubBar = ({
   }));
 
   const thumbLeftPx = barWidth > 0 ? activeRatio * barWidth : 0;
+  const previewHalfWidth = seekThumbnailUri ? 50 : 38;
   const previewLeftPx = Math.max(
-    44,
-    Math.min(Math.max(44, barWidth - 44), thumbLeftPx),
+    previewHalfWidth,
+    Math.min(Math.max(previewHalfWidth, barWidth - previewHalfWidth), thumbLeftPx),
   );
 
   const leftTimeText = useMemo(() => {
@@ -204,34 +205,35 @@ export const MpvScrubBar = ({
           pointerEvents="none"
           style={{
             position: 'absolute',
-            bottom: 42,
-            left: previewLeftPx - 46,
-            width: 92,
+            bottom: 46,
+            left: previewLeftPx - previewHalfWidth,
+            width: previewHalfWidth * 2,
             alignItems: 'center',
-            zIndex: 40,
+            zIndex: 60,
           }}>
           <View
             style={{
-              borderRadius: 12,
+              borderRadius: 14,
               overflow: 'hidden',
               backgroundColor: tokens.surfaceStrongBg,
-              borderWidth: 1,
-              borderColor: MPV_PALETTE.sky,
-              padding: seekThumbnailUri ? 3 : 6,
+              borderWidth: 1.5,
+              borderColor: tokens.iconSky,
+              paddingHorizontal: seekThumbnailUri ? 4 : 11,
+              paddingVertical: seekThumbnailUri ? 4 : 6,
               alignItems: 'center',
               shadowColor: '#000',
-              shadowOffset: {width: 0, height: 4},
-              shadowOpacity: 0.35,
-              shadowRadius: 8,
-              elevation: 8,
+              shadowOffset: {width: 0, height: 6},
+              shadowOpacity: 0.42,
+              shadowRadius: 10,
+              elevation: 10,
             }}>
             {seekThumbnailUri ? (
               <Image
                 source={{uri: seekThumbnailUri}}
                 style={{
-                  width: 84,
-                  height: 48,
-                  borderRadius: 9,
+                  width: 90,
+                  height: 50,
+                  borderRadius: 10,
                   marginBottom: 4,
                   backgroundColor: '#0F172A',
                 }}
@@ -241,9 +243,9 @@ export const MpvScrubBar = ({
             <Text
               style={{
                 color: tokens.textPrimary,
-                fontSize: 12,
+                fontSize: 13,
                 fontWeight: '800',
-                paddingHorizontal: 6,
+                fontVariant: ['tabular-nums'],
               }}>
               {formatMpvTime(previewTimeSec, safeDuration >= 3600)}
             </Text>

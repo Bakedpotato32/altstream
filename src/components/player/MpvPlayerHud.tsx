@@ -328,27 +328,29 @@ export const MpvPlayerHud = ({
         {zIndex: 80, justifyContent: 'space-between'},
         hudOpacityStyle,
       ]}>
-      {/* Top & bottom gradient contrast scrims (pointerEvents none) */}
+      {/* Top & bottom vertical edge gradient scrims (visible with HUD, pointerEvents none) */}
       <LinearGradient
         pointerEvents="none"
         colors={tokens.scrimTop}
+        locations={[0, 0.5, 1]}
         style={{
           position: 'absolute',
           top: 0,
           left: 0,
           right: 0,
-          height: 112,
+          height: 142,
         }}
       />
       <LinearGradient
         pointerEvents="none"
         colors={tokens.scrimBottom}
+        locations={[0, 0.45, 1]}
         style={{
           position: 'absolute',
           bottom: 0,
           left: 0,
           right: 0,
-          height: 170,
+          height: 215,
         }}
       />
 
@@ -571,7 +573,7 @@ export const MpvPlayerHud = ({
                 <MaterialCommunityIcons
                   name="picture-in-picture-bottom-right"
                   size={18}
-                  color={MPV_PALETTE.cyan}
+                  color={tokens.iconCyan}
                 />
               </BouncyPressable>
             )}
@@ -598,7 +600,7 @@ export const MpvPlayerHud = ({
                   colors={tokens.sheenColors}
                   style={StyleSheet.absoluteFill}
                 />
-                <Ionicons name="tv-outline" size={18} color={MPV_PALETTE.sky} />
+                <Ionicons name="tv-outline" size={18} color={tokens.iconSky} />
               </BouncyPressable>
             )}
 
@@ -626,7 +628,7 @@ export const MpvPlayerHud = ({
               <Ionicons
                 name="lock-closed-outline"
                 size={17}
-                color={MPV_PALETTE.amber}
+                color={tokens.iconAmber}
               />
             </BouncyPressable>
 
@@ -648,13 +650,13 @@ export const MpvPlayerHud = ({
                 borderColor: tokens.borderStrong,
               }}>
               <LinearGradient
-                colors={['rgba(14, 165, 233, 0.22)', 'rgba(6, 182, 212, 0.14)']}
+                colors={['rgba(56, 189, 248, 0.24)', 'rgba(34, 211, 238, 0.14)']}
                 style={StyleSheet.absoluteFill}
               />
               <Ionicons
                 name="settings-sharp"
                 size={18}
-                color={MPV_PALETTE.sky}
+                color={tokens.iconSky}
               />
             </BouncyPressable>
           </View>
@@ -769,7 +771,7 @@ export const MpvPlayerHud = ({
           <Ionicons
             name="play-back"
             size={18}
-            color={MPV_PALETTE.amber}
+            color={tokens.iconAmber}
           />
           <Text
             style={{
@@ -797,8 +799,8 @@ export const MpvPlayerHud = ({
             overflow: 'hidden',
             backgroundColor: tokens.surfaceStrongBg,
             borderWidth: 1.8,
-            borderColor: paused ? MPV_PALETTE.sky : MPV_PALETTE.emerald,
-            shadowColor: paused ? MPV_PALETTE.sky : MPV_PALETTE.emerald,
+            borderColor: paused ? tokens.iconSky : tokens.iconEmerald,
+            shadowColor: paused ? tokens.iconSky : tokens.iconEmerald,
             shadowOffset: {width: 0, height: 6},
             shadowOpacity: 0.35,
             shadowRadius: 12,
@@ -807,13 +809,13 @@ export const MpvPlayerHud = ({
           <LinearGradient
             colors={
               paused
-                ? ['rgba(14, 165, 233, 0.25)', 'rgba(16, 185, 129, 0.14)']
-                : ['rgba(16, 185, 129, 0.22)', 'rgba(14, 165, 233, 0.14)']
+                ? ['rgba(56, 189, 248, 0.25)', 'rgba(52, 211, 153, 0.14)']
+                : ['rgba(52, 211, 153, 0.22)', 'rgba(56, 189, 248, 0.14)']
             }
             style={StyleSheet.absoluteFill}
           />
           {loading || buffering ? (
-            <ActivityIndicator size="large" color={MPV_PALETTE.sky} />
+            <ActivityIndicator size="large" color={tokens.iconSky} />
           ) : (
             <Ionicons
               name={paused ? 'play' : 'pause'}
@@ -853,7 +855,7 @@ export const MpvPlayerHud = ({
             }}>
             +{seekIntervalSec}s
           </Text>
-          <Ionicons name="play-forward" size={18} color={MPV_PALETTE.sky} />
+          <Ionicons name="play-forward" size={18} color={tokens.iconSky} />
         </BouncyPressable>
 
         {hasNextEpisode && (
@@ -899,7 +901,6 @@ export const MpvPlayerHud = ({
         <View
           style={{
             borderRadius: 22,
-            overflow: 'hidden',
             backgroundColor: tokens.surfaceBg,
             borderWidth: 1,
             borderColor: tokens.border,
@@ -908,14 +909,21 @@ export const MpvPlayerHud = ({
             paddingBottom: 10,
             shadowColor: '#000',
             shadowOffset: {width: 0, height: 8},
-            shadowOpacity: 0.28,
+            shadowOpacity: 0.3,
             shadowRadius: 16,
             elevation: 10,
           }}>
-          <LinearGradient
-            colors={tokens.sheenColors}
-            style={StyleSheet.absoluteFill}
-          />
+          <View
+            pointerEvents="none"
+            style={[
+              StyleSheet.absoluteFill,
+              {borderRadius: 22, overflow: 'hidden'},
+            ]}>
+            <LinearGradient
+              colors={tokens.sheenColors}
+              style={StyleSheet.absoluteFill}
+            />
+          </View>
 
           <MpvScrubBar
             currentTime={currentTime}
@@ -933,128 +941,196 @@ export const MpvPlayerHud = ({
             tokens={tokens}
           />
 
-          {/* Quick Action Pill Row directly under scrub bar */}
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            contentContainerStyle={{
+          {/* Balanced Bottom Action Row: Left/Center Action Pills + Right Episode & Watermark Cluster */}
+          <View
+            style={{
+              flexDirection: 'row',
               alignItems: 'center',
+              justifyContent: 'space-between',
               gap: 8,
               paddingTop: 8,
             }}>
-            {/* Skip Intro Pill */}
-            {!isLive && canSeek && (
-              <BouncyPressable
-                onPress={handleSkipIntroPress}
-                style={{
-                  flexDirection: 'row',
-                  alignItems: 'center',
-                  gap: 5,
-                  paddingHorizontal: 13,
-                  paddingVertical: 7,
-                  borderRadius: 999,
-                  overflow: 'hidden',
-                  borderWidth: 1,
-                  borderColor: 'rgba(245, 158, 11, 0.7)',
-                }}>
-                <LinearGradient
-                  colors={[MPV_PALETTE.amber, MPV_PALETTE.coral]}
-                  start={{x: 0, y: 0}}
-                  end={{x: 1, y: 0}}
-                  style={StyleSheet.absoluteFill}
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              style={{flex: 1}}
+              contentContainerStyle={{
+                alignItems: 'center',
+                gap: 7,
+                paddingRight: 4,
+              }}>
+              {/* Skip Intro Pill */}
+              {!isLive && canSeek && (
+                <BouncyPressable
+                  onPress={handleSkipIntroPress}
+                  style={{
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    gap: 5,
+                    paddingHorizontal: 13,
+                    paddingVertical: 7,
+                    borderRadius: 999,
+                    overflow: 'hidden',
+                    borderWidth: 1,
+                    borderColor: 'rgba(251, 191, 36, 0.72)',
+                  }}>
+                  <LinearGradient
+                    colors={[MPV_PALETTE.amber, MPV_PALETTE.coral]}
+                    start={{x: 0, y: 0}}
+                    end={{x: 1, y: 0}}
+                    style={StyleSheet.absoluteFill}
+                  />
+                  <Ionicons name="play-forward" size={13} color="#FFFFFF" />
+                  <Text
+                    style={{
+                      color: '#FFFFFF',
+                      fontSize: 12,
+                      fontWeight: '800',
+                    }}>
+                    {skipButtonLabel}
+                  </Text>
+                </BouncyPressable>
+              )}
+
+              {/* Speed Pill */}
+              <QuickActionPill
+                icon="speedometer-outline"
+                label={`${Number(playbackRate.toFixed(2))}×`}
+                accent={tokens.iconEmerald}
+                tokens={tokens}
+                onPress={() => {
+                  resetControlTimeout();
+                  onOpenDrawer('playback');
+                }}
+              />
+
+              {/* Audio Tracks Pill */}
+              <QuickActionPill
+                icon="volume-high-outline"
+                label="Audio"
+                accent={tokens.iconCoral}
+                tokens={tokens}
+                onPress={() => {
+                  resetControlTimeout();
+                  onOpenDrawer('audio');
+                }}
+              />
+
+              {/* Subtitles Pill */}
+              <QuickActionPill
+                icon="chatbox-ellipses-outline"
+                label="Subtitles"
+                accent={tokens.iconAmber}
+                tokens={tokens}
+                onPress={() => {
+                  resetControlTimeout();
+                  onOpenDrawer('subtitles');
+                }}
+              />
+
+              {/* Aspect / Zoom Pill */}
+              <QuickActionPill
+                icon="expand-outline"
+                label={getAspectLabel(aspectMode)}
+                accent={tokens.iconSky}
+                tokens={tokens}
+                onPress={() => {
+                  resetControlTimeout();
+                  onCycleAspect();
+                }}
+                onLongPress={() => {
+                  resetControlTimeout();
+                  onOpenDrawer('video');
+                }}
+              />
+
+              {/* Quality / Source Switcher Pill */}
+              {hasMultipleSources && (
+                <QuickActionPill
+                  icon="layers-outline"
+                  label="Source"
+                  accent={tokens.iconCyan}
+                  tokens={tokens}
+                  onPress={() => {
+                    resetControlTimeout();
+                    onOpenSources();
+                  }}
                 />
-                <Ionicons name="play-forward" size={13} color="#FFFFFF" />
+              )}
+
+              {/* Episodes Pill */}
+              {hasEpisodesList && (
+                <QuickActionPill
+                  icon="list-outline"
+                  label="Episodes"
+                  accent={tokens.iconSky}
+                  tokens={tokens}
+                  onPress={() => {
+                    resetControlTimeout();
+                    onOpenEpisodes();
+                  }}
+                />
+              )}
+            </ScrollView>
+
+            {/* Right Cluster: Prev / Next Ep Pills + Subtle Author Watermark */}
+            <View
+              style={{
+                flexDirection: 'row',
+                alignItems: 'center',
+                gap: 6,
+                flexShrink: 0,
+              }}>
+              {hasPreviousEpisode && (
+                <QuickActionPill
+                  icon="play-skip-back"
+                  label="Prev Ep"
+                  accent={tokens.iconSky}
+                  tokens={tokens}
+                  onPress={() => {
+                    resetControlTimeout();
+                    onPreviousEpisode();
+                  }}
+                />
+              )}
+              {hasNextEpisode && (
+                <QuickActionPill
+                  icon="play-skip-forward"
+                  label="Next Ep"
+                  accent={tokens.iconEmerald}
+                  tokens={tokens}
+                  onPress={() => {
+                    resetControlTimeout();
+                    onNextEpisode();
+                  }}
+                />
+              )}
+              <View
+                pointerEvents="none"
+                style={{
+                  paddingHorizontal: 9,
+                  paddingVertical: 5,
+                  borderRadius: 999,
+                  backgroundColor: tokens.isDark
+                    ? 'rgba(255, 255, 255, 0.08)'
+                    : 'rgba(15, 23, 42, 0.06)',
+                  borderWidth: 1,
+                  borderColor: tokens.isDark
+                    ? 'rgba(255, 255, 255, 0.14)'
+                    : 'rgba(15, 23, 42, 0.10)',
+                }}>
                 <Text
                   style={{
-                    color: '#FFFFFF',
-                    fontSize: 12,
-                    fontWeight: '800',
+                    color: tokens.textSecondary,
+                    fontSize: 10,
+                    fontWeight: '700',
+                    letterSpacing: 0.2,
                   }}>
-                  {skipButtonLabel}
+                  Made with ❤️ by Karan
                 </Text>
-              </BouncyPressable>
-            )}
-
-            {/* Speed Pill */}
-            <QuickActionPill
-              icon="speedometer-outline"
-              label={`${Number(playbackRate.toFixed(2))}×`}
-              accent={MPV_PALETTE.emerald}
-              tokens={tokens}
-              onPress={() => {
-                resetControlTimeout();
-                onOpenDrawer('playback');
-              }}
-            />
-
-            {/* Audio Tracks Pill */}
-            <QuickActionPill
-              icon="volume-high-outline"
-              label="Audio"
-              accent={MPV_PALETTE.coral}
-              tokens={tokens}
-              onPress={() => {
-                resetControlTimeout();
-                onOpenDrawer('audio');
-              }}
-            />
-
-            {/* Subtitles Pill */}
-            <QuickActionPill
-              icon="chatbox-ellipses-outline"
-              label="Subtitles"
-              accent={MPV_PALETTE.amber}
-              tokens={tokens}
-              onPress={() => {
-                resetControlTimeout();
-                onOpenDrawer('subtitles');
-              }}
-            />
-
-            {/* Aspect / Zoom Pill */}
-            <QuickActionPill
-              icon="expand-outline"
-              label={getAspectLabel(aspectMode)}
-              accent={MPV_PALETTE.sky}
-              tokens={tokens}
-              onPress={() => {
-                resetControlTimeout();
-                onCycleAspect();
-              }}
-              onLongPress={() => {
-                resetControlTimeout();
-                onOpenDrawer('video');
-              }}
-            />
-
-            {/* Quality / Source Switcher Pill */}
-            {hasMultipleSources && (
-              <QuickActionPill
-                icon="layers-outline"
-                label="Source"
-                accent={MPV_PALETTE.cyan}
-                tokens={tokens}
-                onPress={() => {
-                  resetControlTimeout();
-                  onOpenSources();
-                }}
-              />
-            )}
-
-            {/* Episodes Pill */}
-            {hasEpisodesList && (
-              <QuickActionPill
-                icon="list-outline"
-                label="Episodes"
-                accent={MPV_PALETTE.sky}
-                tokens={tokens}
-                onPress={() => {
-                  resetControlTimeout();
-                  onOpenEpisodes();
-                }}
-              />
-            )}
-          </ScrollView>
+              </View>
+            </View>
+          </View>
         </View>
       </Animated.View>
     </Animated.View>
