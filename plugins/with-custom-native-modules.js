@@ -168,6 +168,7 @@ allprojects {
       'VideoIntentPackage()',
       'AnimatedSplashPackage()',
       'EpisodeCheckPackage()',
+      'DeviceBatteryPackage()',
     ];
 
     for (const pkg of packagesToAdd) {

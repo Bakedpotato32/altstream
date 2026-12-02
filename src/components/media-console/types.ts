@@ -1,10 +1,43 @@
 import type {PlayerControlStyle} from '../../lib/player/controlStyle';
-import type {RefObject} from 'react';
+import type {LiveTimelineEvent} from '../../lib/player/liveTimeline';
+import type {MpvHudTheme} from '../../lib/storage';
+import type {RefObject, ReactNode} from 'react';
 import type {View, ViewStyle, StyleProp, Animated, LayoutChangeEvent} from 'react-native';
 import type Reanimated from 'react-native-reanimated';
 import type {StyleProps} from 'react-native-reanimated';
 import type {VideoRef, ReactVideoProps} from 'react-native-video';
 import type {SkipInterval} from '../../lib/providers/types';
+
+export interface MobileHudRenderProps {
+  paused: boolean;
+  loading: boolean;
+  buffering: boolean;
+  currentTime: number;
+  duration: number;
+  cachedDuration: number;
+  timeline: LiveTimelineEvent;
+  seeking: boolean;
+  seekPreviewTime: number | null;
+  seekThumbnailUri: string | null;
+  seekThumbnailLoading: boolean;
+  showControls: boolean;
+  showTimeRemaining: boolean;
+  isFullscreen: boolean;
+  hideAllControls: boolean;
+  togglePlayPause: () => void;
+  toggleControls: () => void;
+  setShowControls: (show: boolean) => void;
+  toggleTimer: () => void;
+  toggleFullscreen: () => void;
+  resetControlTimeout: () => void;
+  clearControlTimeout: () => void;
+  seekVideo: (time: number) => void;
+  rewind: (time?: number) => void;
+  forward: (time?: number) => void;
+  seekPanHandlers: any;
+  seekerWidth: number;
+  setSeekerWidth: (width: number) => void;
+}
 
 export type WithRequiredProperty<Type, Key extends keyof Type> = Type & {
   [Property in Key]-?: Type[Property];
@@ -309,4 +342,31 @@ export interface VideoPlayerProps extends ReactVideoProps {
 
   /** Skip intervals (intro/outro/recap) to display as gaps in the seekbar */
   skips?: SkipInterval[];
+
+  /** Custom mobile HUD renderer (replaces legacy mobile controls while preserving gestures & TV). */
+  renderMobileHud?: (hud: MobileHudRenderProps) => ReactNode;
+
+  /** Temporary speed rate applied while press-and-holding on the video (default 2.0). */
+  holdSpeedRate?: number;
+
+  /** Enable left-side vertical swipe brightness gesture (default true). */
+  enableBrightnessGesture?: boolean;
+
+  /** Enable right-side vertical swipe volume gesture (default true). */
+  enableVolumeGesture?: boolean;
+
+  /** Enable horizontal video scrub swipe & double-tap seek gestures (default true). */
+  enableSeekGesture?: boolean;
+
+  /** Enable press-and-hold fast-forward gesture (default true). */
+  enableHoldSpeedGesture?: boolean;
+
+  /** Enable pinch-to-zoom Fit/Fill gesture (default true). */
+  enablePinchToZoom?: boolean;
+
+  /** Called when pinch gesture crosses the Fit/Fill threshold. */
+  onPinchZoomSnap?: (snapMode: 'fit' | 'fill') => void;
+
+  /** Frosted glass HUD theme style ('dark' | 'light'). */
+  hudTheme?: MpvHudTheme;
 }

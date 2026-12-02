@@ -1,0 +1,401 @@
+import React, {useCallback, useMemo, useRef, useState} from 'react';
+import {Image, Pressable, Text, View, type LayoutChangeEvent} from 'react-native';
+import Animated, {
+  useAnimatedStyle,
+  useSharedValue,
+  withSpring,
+  runOnJS,
+} from 'react-native-reanimated';
+import {Gesture, GestureDetector} from 'react-native-gesture-handler';
+import LinearGradient from 'react-native-linear-gradient';
+import type {SkipInterval} from '../../lib/providers/types';
+import {ALTSTREAM_SPRING} from '../ui/altstreamTheme';
+import {haptics} from '../ui/haptics';
+import {formatMpvTime, MPV_PALETTE, type MpvGlassTokens} from './mpvTheme';
+
+interface MpvScrubBarProps {
+  currentTime: number;
+  duration: number;
+  cachedDuration: number;
+  isLive?: boolean;
+  canSeek?: boolean;
+  showTimeRemaining: boolean;
+  onToggleTimer: () => void;
+  onSeekCommit: (targetSec: number) => void;
+  clearControlTimeout: () => void;
+  resetControlTimeout: () => void;
+  onInteraction?: () => void;
+  skips?: SkipInterval[];
+  seekThumbnailUri?: string | null;
+  tokens: MpvGlassTokens;
+}
+
+export const MpvScrubBar = ({
+  currentTime,
+  duration,
+  cachedDuration,
+  isLive = false,
+  canSeek = true,
+  showTimeRemaining,
+  onToggleTimer,
+  onSeekCommit,
+  clearControlTimeout,
+  resetControlTimeout,
+  onInteraction,
+  skips,
+  seekThumbnailUri,
+  tokens,
+}: MpvScrubBarProps) => {
+  const [barWidth, setBarWidth] = useState(0);
+  const [dragging, setDragging] = useState(false);
+  const [dragRatio, setDragRatio] = useState<number | null>(null);
+  const barWidthShared = useSharedValue(0);
+  const thumbScale = useSharedValue(1);
+  const trackGrow = useSharedValue(1);
+  const dragRatioRef = useRef<number | null>(null);
+
+  const safeDuration = Number.isFinite(duration) && duration > 0 ? duration : 0;
+  const liveRatio =
+    safeDuration > 0 ? Math.max(0, Math.min(1, currentTime / safeDuration)) : 0;
+  const activeRatio =
+    dragging && dragRatio !== null ? dragRatio : liveRatio;
+  const cachedRatio =
+    safeDuration > 0
+      ? Math.max(activeRatio, Math.min(1, cachedDuration / safeDuration))
+      : 0;
+
+  const previewTimeSec =
+    dragging && dragRatio !== null ? dragRatio * safeDuration : currentTime;
+
+  const handleLayout = useCallback(
+    (e: LayoutChangeEvent) => {
+      const width = e.nativeEvent.layout.width;
+      setBarWidth(width);
+      barWidthShared.value = width;
+    },
+    [barWidthShared],
+  );
+
+  const startDrag = useCallback(
+    (x: number) => {
+      if (!canSeek || safeDuration <= 0 || isLive) return;
+      onInteraction?.();
+      clearControlTimeout();
+      haptics.softSelect();
+      const width = Math.max(1, barWidthShared.value || barWidth);
+      const ratio = Math.max(0, Math.min(1, x / width));
+      dragRatioRef.current = ratio;
+      setDragRatio(ratio);
+      setDragging(true);
+    },
+    [canSeek, safeDuration, isLive, onInteraction, clearControlTimeout, barWidthShared, barWidth],
+  );
+
+  const updateDrag = useCallback(
+    (x: number) => {
+      if (!canSeek || safeDuration <= 0 || isLive) return;
+      const width = Math.max(1, barWidthShared.value || barWidth);
+      const ratio = Math.max(0, Math.min(1, x / width));
+      dragRatioRef.current = ratio;
+      setDragRatio(ratio);
+    },
+    [canSeek, safeDuration, isLive, barWidthShared, barWidth],
+  );
+
+  const commitDrag = useCallback(
+    (x: number) => {
+      if (!canSeek || safeDuration <= 0 || isLive) {
+        setDragging(false);
+        setDragRatio(null);
+        dragRatioRef.current = null;
+        return;
+      }
+      const width = Math.max(1, barWidthShared.value || barWidth);
+      const finalRatio = Math.max(0, Math.min(1, x / width));
+      const targetSec = finalRatio * safeDuration;
+      setDragging(false);
+      setDragRatio(null);
+      dragRatioRef.current = null;
+      haptics.lightTap();
+      onSeekCommit(targetSec);
+      resetControlTimeout();
+    },
+    [canSeek, safeDuration, isLive, barWidthShared, barWidth, onSeekCommit, resetControlTimeout],
+  );
+
+  const panGesture = useMemo(
+    () =>
+      Gesture.Pan()
+        .enabled(canSeek && !isLive)
+        .minDistance(0)
+        .onStart(e => {
+          'worklet';
+          thumbScale.value = withSpring(1.45, ALTSTREAM_SPRING.bouncy);
+          trackGrow.value = withSpring(1.35, ALTSTREAM_SPRING.snappy);
+          runOnJS(startDrag)(e.x);
+        })
+        .onUpdate(e => {
+          'worklet';
+          runOnJS(updateDrag)(e.x);
+        })
+        .onEnd(e => {
+          'worklet';
+          thumbScale.value = withSpring(1, ALTSTREAM_SPRING.bouncy);
+          trackGrow.value = withSpring(1, ALTSTREAM_SPRING.snappy);
+          runOnJS(commitDrag)(e.x);
+        })
+        .onFinalize(() => {
+          'worklet';
+          thumbScale.value = withSpring(1, ALTSTREAM_SPRING.bouncy);
+          trackGrow.value = withSpring(1, ALTSTREAM_SPRING.snappy);
+        }),
+    [canSeek, isLive, thumbScale, trackGrow, startDrag, updateDrag, commitDrag],
+  );
+
+  const tapGesture = useMemo(
+    () =>
+      Gesture.Tap()
+        .enabled(canSeek && !isLive)
+        .maxDistance(12)
+        .onEnd(e => {
+          'worklet';
+          runOnJS(commitDrag)(e.x);
+        }),
+    [canSeek, isLive, commitDrag],
+  );
+
+  const scrubGesture = useMemo(
+    () => Gesture.Race(panGesture, tapGesture),
+    [panGesture, tapGesture],
+  );
+
+  const thumbAnimatedStyle = useAnimatedStyle(() => ({
+    transform: [{scale: thumbScale.value}],
+  }));
+
+  const trackAnimatedStyle = useAnimatedStyle(() => ({
+    transform: [{scaleY: trackGrow.value}],
+  }));
+
+  const thumbLeftPx = barWidth > 0 ? activeRatio * barWidth : 0;
+  const previewLeftPx = Math.max(
+    44,
+    Math.min(Math.max(44, barWidth - 44), thumbLeftPx),
+  );
+
+  const leftTimeText = useMemo(() => {
+    if (isLive) return 'LIVE';
+    if (showTimeRemaining && safeDuration > 0) {
+      return formatMpvTime(-(safeDuration - previewTimeSec), safeDuration >= 3600);
+    }
+    return formatMpvTime(previewTimeSec, safeDuration >= 3600);
+  }, [isLive, showTimeRemaining, safeDuration, previewTimeSec]);
+
+  const totalTimeText = useMemo(() => {
+    if (isLive) return '';
+    return formatMpvTime(safeDuration, safeDuration >= 3600);
+  }, [isLive, safeDuration]);
+
+  return (
+    <View style={{width: '100%'}}>
+      {/* Floating scrub time + optional thumbnail bubble while dragging */}
+      {dragging && safeDuration > 0 && !isLive && (
+        <View
+          pointerEvents="none"
+          style={{
+            position: 'absolute',
+            bottom: 42,
+            left: previewLeftPx - 46,
+            width: 92,
+            alignItems: 'center',
+            zIndex: 40,
+          }}>
+          <View
+            style={{
+              borderRadius: 12,
+              overflow: 'hidden',
+              backgroundColor: tokens.surfaceStrongBg,
+              borderWidth: 1,
+              borderColor: MPV_PALETTE.sky,
+              padding: seekThumbnailUri ? 3 : 6,
+              alignItems: 'center',
+              shadowColor: '#000',
+              shadowOffset: {width: 0, height: 4},
+              shadowOpacity: 0.35,
+              shadowRadius: 8,
+              elevation: 8,
+            }}>
+            {seekThumbnailUri ? (
+              <Image
+                source={{uri: seekThumbnailUri}}
+                style={{
+                  width: 84,
+                  height: 48,
+                  borderRadius: 9,
+                  marginBottom: 4,
+                  backgroundColor: '#0F172A',
+                }}
+                resizeMode="cover"
+              />
+            ) : null}
+            <Text
+              style={{
+                color: tokens.textPrimary,
+                fontSize: 12,
+                fontWeight: '800',
+                paddingHorizontal: 6,
+              }}>
+              {formatMpvTime(previewTimeSec, safeDuration >= 3600)}
+            </Text>
+          </View>
+        </View>
+      )}
+
+      {/* Scrub bar row */}
+      <View
+        style={{
+          flexDirection: 'row',
+          alignItems: 'center',
+          gap: 12,
+        }}>
+        {/* Interactive track */}
+        <GestureDetector gesture={scrubGesture}>
+          <View
+            onLayout={handleLayout}
+            style={{
+              flex: 1,
+              height: 34,
+              justifyContent: 'center',
+            }}>
+            <Animated.View
+              style={[
+                {
+                  width: '100%',
+                  height: 6,
+                  borderRadius: 999,
+                  backgroundColor: tokens.trackBg,
+                  overflow: 'hidden',
+                },
+                trackAnimatedStyle,
+              ]}>
+              {/* Buffered segment */}
+              <View
+                style={{
+                  position: 'absolute',
+                  top: 0,
+                  left: 0,
+                  bottom: 0,
+                  width: `${Math.round(cachedRatio * 1000) / 10}%` as `${number}%`,
+                  backgroundColor: tokens.isDark
+                    ? 'rgba(255, 255, 255, 0.28)'
+                    : 'rgba(14, 165, 233, 0.22)',
+                  borderRadius: 999,
+                }}
+              />
+
+              {/* Skip interval chapter markers */}
+              {safeDuration > 0 &&
+                skips?.map((skip, idx) => {
+                  const startPct = Math.max(
+                    0,
+                    Math.min(100, (skip.startTime / safeDuration) * 100),
+                  );
+                  const endPct = Math.max(
+                    startPct,
+                    Math.min(100, (skip.endTime / safeDuration) * 100),
+                  );
+                  const widthPct = endPct - startPct;
+                  if (widthPct <= 0.2) return null;
+                  return (
+                    <View
+                      key={`${skip.type}-${idx}`}
+                      style={{
+                        position: 'absolute',
+                        top: 0,
+                        bottom: 0,
+                        left: `${startPct}%` as `${number}%`,
+                        width: `${widthPct}%` as `${number}%`,
+                        backgroundColor: 'rgba(245, 158, 11, 0.55)',
+                      }}
+                    />
+                  );
+                })}
+
+              {/* Sky-Blue-to-Emerald active progress */}
+              <View
+                style={{
+                  position: 'absolute',
+                  top: 0,
+                  left: 0,
+                  bottom: 0,
+                  width: `${Math.round(activeRatio * 1000) / 10}%` as `${number}%`,
+                  borderRadius: 999,
+                  overflow: 'hidden',
+                }}>
+                <LinearGradient
+                  colors={[MPV_PALETTE.sky, MPV_PALETTE.emerald]}
+                  start={{x: 0, y: 0}}
+                  end={{x: 1, y: 0}}
+                  style={{flex: 1}}
+                />
+              </View>
+            </Animated.View>
+
+            {/* Spring-enlarging thumb */}
+            {!isLive && barWidth > 0 && (
+              <Animated.View
+                pointerEvents="none"
+                style={[
+                  {
+                    position: 'absolute',
+                    left: Math.max(-8, Math.min(barWidth - 8, thumbLeftPx - 8)),
+                    width: 16,
+                    height: 16,
+                    borderRadius: 8,
+                    backgroundColor: '#FFFFFF',
+                    borderWidth: 2.5,
+                    borderColor: MPV_PALETTE.emerald,
+                    shadowColor: MPV_PALETTE.sky,
+                    shadowOffset: {width: 0, height: 2},
+                    shadowOpacity: 0.55,
+                    shadowRadius: 4,
+                    elevation: 5,
+                  },
+                  thumbAnimatedStyle,
+                ]}
+              />
+            )}
+          </View>
+        </GestureDetector>
+
+        {/* Tappable Timestamp: Elapsed / Total <-> -Remaining / Total */}
+        <Pressable
+          onPress={() => {
+            haptics.lightTap();
+            onInteraction?.();
+            onToggleTimer();
+            resetControlTimeout();
+          }}
+          hitSlop={10}
+          style={{
+            paddingHorizontal: 10,
+            paddingVertical: 5,
+            borderRadius: 999,
+            backgroundColor: tokens.chipBg,
+            borderWidth: 1,
+            borderColor: tokens.border,
+          }}>
+          <Text
+            style={{
+              color: isLive ? MPV_PALETTE.coral : tokens.textPrimary,
+              fontSize: 12,
+              fontWeight: '700',
+              fontVariant: ['tabular-nums'],
+            }}>
+            {isLive ? '● LIVE' : `${leftTimeText} / ${totalTimeText}`}
+          </Text>
+        </Pressable>
+      </View>
+    </View>
+  );
+};

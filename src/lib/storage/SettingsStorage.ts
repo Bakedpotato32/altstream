@@ -52,12 +52,29 @@ const isValidSeekInterval = (value: number | undefined): value is number =>
   (SEEK_INTERVAL_OPTIONS as readonly number[]).includes(value as number);
 /** Speeds offered by the player speed picker. */
 export const PLAYBACK_SPEEDS = [
-  0.25, 0.5, 0.75, 1.0, 1.25, 1.35, 1.5, 1.75, 2,
+  0.25, 0.5, 0.75, 1.0, 1.25, 1.35, 1.5, 1.75, 2.0, 2.5, 3.0,
 ] as const;
 export const PLAYBACK_SPEED_MIN = 0.25;
-export const PLAYBACK_SPEED_MAX = 2;
+export const PLAYBACK_SPEED_MAX = 3;
 export const PLAYBACK_SPEED_STEP = 0.05;
 const DEFAULT_PLAYBACK_SPEED = 1.0;
+
+/** MPV aspect ratio & zoom modes supported in the player HUD & drawer. */
+export const MPV_ASPECT_MODES = [
+  {mode: 'fit', label: 'Fit'},
+  {mode: 'fill', label: 'Fill'},
+  {mode: 'stretch', label: 'Stretch'},
+  {mode: '16:9', label: '16:9'},
+  {mode: '4:3', label: '4:3'},
+] as const;
+export type MpvAspectMode = (typeof MPV_ASPECT_MODES)[number]['mode'];
+const DEFAULT_MPV_ASPECT_MODE: MpvAspectMode = 'fit';
+
+export const MPV_HUD_TIMEOUT_OPTIONS = [3, 4, 6] as const;
+export const MPV_SKIP_INTRO_OPTIONS = [45, 60, 85] as const;
+export const MPV_HOLD_SPEED_OPTIONS = [1.5, 2.0, 2.5, 3.0] as const;
+export const MPV_HUD_THEMES = ['dark', 'light'] as const;
+export type MpvHudTheme = (typeof MPV_HUD_THEMES)[number];
 
 /** Video fit modes in the order the player button cycles through them. */
 export const PLAYER_RESIZE_MODES = [
@@ -68,6 +85,12 @@ export const PLAYER_RESIZE_MODES = [
 ] as const;
 export type PlayerResizeMode = (typeof PLAYER_RESIZE_MODES)[number]['mode'];
 const DEFAULT_RESIZE_MODE: PlayerResizeMode = 'none';
+
+const isMpvAspectMode = (value: unknown): value is MpvAspectMode =>
+  MPV_ASPECT_MODES.some(option => option.mode === value);
+
+const isMpvHudTheme = (value: unknown): value is MpvHudTheme =>
+  value === 'dark' || value === 'light';
 
 const isPlayerResizeMode = (value: unknown): value is PlayerResizeMode =>
   PLAYER_RESIZE_MODES.some(option => option.mode === value);
@@ -923,6 +946,121 @@ export class SettingsStorage {
 
   setSkipInAppWebview(skip: boolean): void {
     mainStorage.setBool(SettingsKeys.SKIP_IN_APP_WEBVIEW, skip);
+  }
+
+  // MPV Player Customization & Gestures
+  getMpvAspectMode(): MpvAspectMode {
+    const raw = mainStorage.getString(SettingsKeys.MPV_ASPECT_MODE);
+    return isMpvAspectMode(raw) ? raw : DEFAULT_MPV_ASPECT_MODE;
+  }
+
+  setMpvAspectMode(mode: MpvAspectMode): void {
+    mainStorage.setString(
+      SettingsKeys.MPV_ASPECT_MODE,
+      isMpvAspectMode(mode) ? mode : DEFAULT_MPV_ASPECT_MODE,
+    );
+  }
+
+  getMpvHudTimeoutSec(): number {
+    const val = mainStorage.getNumber(SettingsKeys.MPV_HUD_TIMEOUT_SEC, 4);
+    return MPV_HUD_TIMEOUT_OPTIONS.includes(val as 3 | 4 | 6) ? val : 4;
+  }
+
+  setMpvHudTimeoutSec(sec: number): void {
+    const next = MPV_HUD_TIMEOUT_OPTIONS.includes(sec as 3 | 4 | 6) ? sec : 4;
+    mainStorage.setNumber(SettingsKeys.MPV_HUD_TIMEOUT_SEC, next);
+  }
+
+  getMpvSkipIntroSeconds(): number {
+    const val = mainStorage.getNumber(SettingsKeys.MPV_SKIP_INTRO_SECONDS, 85);
+    return MPV_SKIP_INTRO_OPTIONS.includes(val as 45 | 60 | 85) ? val : 85;
+  }
+
+  setMpvSkipIntroSeconds(sec: number): void {
+    const next = MPV_SKIP_INTRO_OPTIONS.includes(sec as 45 | 60 | 85) ? sec : 85;
+    mainStorage.setNumber(SettingsKeys.MPV_SKIP_INTRO_SECONDS, next);
+  }
+
+  getMpvHoldSpeedRate(): number {
+    const val = mainStorage.getNumber(SettingsKeys.MPV_HOLD_SPEED_RATE, 2.0);
+    return MPV_HOLD_SPEED_OPTIONS.includes(val as 1.5 | 2.0 | 2.5 | 3.0)
+      ? val
+      : 2.0;
+  }
+
+  setMpvHoldSpeedRate(rate: number): void {
+    const next = MPV_HOLD_SPEED_OPTIONS.includes(rate as 1.5 | 2.0 | 2.5 | 3.0)
+      ? rate
+      : 2.0;
+    mainStorage.setNumber(SettingsKeys.MPV_HOLD_SPEED_RATE, next);
+  }
+
+  getMpvHudTheme(): MpvHudTheme {
+    const raw = mainStorage.getString(SettingsKeys.MPV_HUD_THEME);
+    return isMpvHudTheme(raw) ? raw : 'dark';
+  }
+
+  setMpvHudTheme(theme: MpvHudTheme): void {
+    mainStorage.setString(
+      SettingsKeys.MPV_HUD_THEME,
+      isMpvHudTheme(theme) ? theme : 'dark',
+    );
+  }
+
+  isMpvClockBatteryEnabled(): boolean {
+    return mainStorage.getBool(SettingsKeys.MPV_SHOW_CLOCK_BATTERY, true);
+  }
+
+  setMpvClockBatteryEnabled(enabled: boolean): void {
+    mainStorage.setBool(SettingsKeys.MPV_SHOW_CLOCK_BATTERY, enabled);
+  }
+
+  isMpvPinchToZoomEnabled(): boolean {
+    return mainStorage.getBool(SettingsKeys.MPV_PINCH_TO_ZOOM, true);
+  }
+
+  setMpvPinchToZoomEnabled(enabled: boolean): void {
+    mainStorage.setBool(SettingsKeys.MPV_PINCH_TO_ZOOM, enabled);
+  }
+
+  isMpvBrightnessGestureEnabled(): boolean {
+    return mainStorage.getBool(SettingsKeys.MPV_GESTURE_BRIGHTNESS, true);
+  }
+
+  setMpvBrightnessGestureEnabled(enabled: boolean): void {
+    mainStorage.setBool(SettingsKeys.MPV_GESTURE_BRIGHTNESS, enabled);
+  }
+
+  isMpvVolumeGestureEnabled(): boolean {
+    return mainStorage.getBool(SettingsKeys.MPV_GESTURE_VOLUME, true);
+  }
+
+  setMpvVolumeGestureEnabled(enabled: boolean): void {
+    mainStorage.setBool(SettingsKeys.MPV_GESTURE_VOLUME, enabled);
+  }
+
+  isMpvSeekGestureEnabled(): boolean {
+    return mainStorage.getBool(SettingsKeys.MPV_GESTURE_SEEK, true);
+  }
+
+  setMpvSeekGestureEnabled(enabled: boolean): void {
+    mainStorage.setBool(SettingsKeys.MPV_GESTURE_SEEK, enabled);
+  }
+
+  isMpvHoldSpeedGestureEnabled(): boolean {
+    return mainStorage.getBool(SettingsKeys.MPV_GESTURE_HOLD_SPEED, true);
+  }
+
+  setMpvHoldSpeedGestureEnabled(enabled: boolean): void {
+    mainStorage.setBool(SettingsKeys.MPV_GESTURE_HOLD_SPEED, enabled);
+  }
+
+  isMpvShowStatsEnabled(): boolean {
+    return mainStorage.getBool(SettingsKeys.MPV_SHOW_STATS, false);
+  }
+
+  setMpvShowStatsEnabled(enabled: boolean): void {
+    mainStorage.setBool(SettingsKeys.MPV_SHOW_STATS, enabled);
   }
 }
 

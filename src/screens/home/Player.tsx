@@ -110,6 +110,17 @@ import {
   ALTSTREAM_GLASS,
   ALTSTREAM_SHADOWS,
 } from '../../components/ui/altstreamTheme';
+import {
+  MPV_ASPECT_MODES,
+  type MpvAspectMode,
+  type MpvHudTheme,
+} from '../../lib/storage';
+import {
+  MpvPlayerHud,
+  type MpvDrawerTab,
+} from '../../components/player/MpvPlayerHud';
+import {MpvCustomizationDrawer} from '../../components/player/MpvCustomizationDrawer';
+import type {MobileHudRenderProps} from '../../components/media-console/types';
 import useContinueWatchingStore from '../../lib/zustand/continueWatchingStore';
 import useLocalVideoStore from '../../lib/zustand/localVideoStore';
 import useDownloadsStore, {
@@ -749,6 +760,65 @@ const Player = ({route}: Props): React.JSX.Element => {
     unlockButtonTimerRef,
   } = usePlayerSettings();
 
+  // MPV player customization states (Mobile HUD + Studio drawer)
+  const [mpvAspectMode, setMpvAspectMode] = useState<MpvAspectMode>(() =>
+    settingsStorage.getMpvAspectMode(),
+  );
+  const [hudTimeoutSec, setHudTimeoutSec] = useState<number>(() =>
+    settingsStorage.getMpvHudTimeoutSec(),
+  );
+  const [skipIntroSeconds, setSkipIntroSeconds] = useState<number>(() =>
+    settingsStorage.getMpvSkipIntroSeconds(),
+  );
+  const [holdSpeedRate, setHoldSpeedRate] = useState<number>(() =>
+    settingsStorage.getMpvHoldSpeedRate(),
+  );
+  const [hudTheme, setHudTheme] = useState<MpvHudTheme>(() =>
+    settingsStorage.getMpvHudTheme(),
+  );
+  const [showClockBattery, setShowClockBattery] = useState<boolean>(() =>
+    settingsStorage.isMpvClockBatteryEnabled(),
+  );
+  const [pinchToZoomEnabled, setPinchToZoomEnabled] = useState<boolean>(() =>
+    settingsStorage.isMpvPinchToZoomEnabled(),
+  );
+  const [brightnessGestureEnabled, setBrightnessGestureEnabled] =
+    useState<boolean>(() => settingsStorage.isMpvBrightnessGestureEnabled());
+  const [volumeGestureEnabled, setVolumeGestureEnabled] = useState<boolean>(
+    () => settingsStorage.isMpvVolumeGestureEnabled(),
+  );
+  const [seekGestureEnabled, setSeekGestureEnabled] = useState<boolean>(() =>
+    settingsStorage.isMpvSeekGestureEnabled(),
+  );
+  const [holdSpeedGestureEnabled, setHoldSpeedGestureEnabled] =
+    useState<boolean>(() => settingsStorage.isMpvHoldSpeedGestureEnabled());
+  const [showStats, setShowStats] = useState<boolean>(() =>
+    settingsStorage.isMpvShowStatsEnabled(),
+  );
+  const [autoPlayNext, setAutoPlayNext] = useState<boolean>(() =>
+    settingsStorage.isAutoPlayNextEpisodeEnabled(),
+  );
+  const [seekIntervalSec, setSeekIntervalSec] = useState<number>(() =>
+    settingsStorage.getSeekInterval(),
+  );
+  const [subFontSize, setSubFontSize] = useState<number>(
+    () => settingsStorage.getSubtitleFontSize() ?? 16,
+  );
+  const [subBottomPadding, setSubBottomPadding] = useState<number>(
+    () => settingsStorage.getSubtitleBottomPadding() ?? 10,
+  );
+  const [subTextColor, setSubTextColor] = useState<string>(
+    () => settingsStorage.getSubtitleTextColor() || '#FFFFFF',
+  );
+  const [subBgOpacity, setSubBgOpacity] = useState<number>(
+    () => settingsStorage.getSubtitleOpacity() ?? 1,
+  );
+  const [subEdgeEnabled, setSubEdgeEnabled] = useState<boolean>(
+    () => settingsStorage.getSubtitleEdgeType() !== 'none',
+  );
+  const [mpvDrawerOpen, setMpvDrawerOpen] = useState(false);
+  const [mpvDrawerTab, setMpvDrawerTab] = useState<MpvDrawerTab>('video');
+
   // Shared values for animations
   const loadingOpacity = useSharedValue(1);
   const loadingScale = useSharedValue(1);
@@ -1311,6 +1381,8 @@ const Player = ({route}: Props): React.JSX.Element => {
       currentEpisodeIndex < (route.params?.episodeList?.length || 0) - 1
     );
   }, [currentEpisodeIndex, route.params?.episodeList]);
+
+  const hasPreviousEpisode = currentEpisodeIndex > 0;
 
   const prefetchNextEpisode = useNextEpisodePrefetch({
     activeEpisode,
@@ -1952,6 +2024,35 @@ const Player = ({route}: Props): React.JSX.Element => {
     provider.value,
     route.params?.episodeList,
     route.params?.providerValue,
+  ]);
+
+  const handlePreviousEpisode = useCallback(() => {
+    if (!route.params?.episodeList?.length || currentEpisodeIndex <= 0) {
+      ToastAndroid.show('No previous episode', ToastAndroid.SHORT);
+      return;
+    }
+    const prevEpisode = route.params.episodeList[currentEpisodeIndex - 1];
+    if (localDecisionRef.current === 'online') {
+      const prevKey = getLocalVideoAssociationKey({
+        episode: prevEpisode,
+        provider: route.params.providerValue || provider.value,
+        infoUrl: continueWatchingId,
+      });
+      if (prevKey) {
+        setLocalDecisions(prev => ({...prev, [prevKey]: 'online'}));
+      }
+    }
+    setActiveEpisode(prevEpisode);
+    hasSetInitialAudioRef.current = false;
+    hasSetInitialTextRef.current = false;
+    setShowControls(true);
+  }, [
+    currentEpisodeIndex,
+    continueWatchingId,
+    provider.value,
+    route.params?.episodeList,
+    route.params?.providerValue,
+    setShowControls,
   ]);
 
   const handleVideoEnd = useCallback(() => {
@@ -3147,6 +3248,50 @@ const Player = ({route}: Props): React.JSX.Element => {
     ],
   );
 
+  const mpvComputedResizeMode = useMemo(() => {
+    if (isTV) return resizeMode;
+    switch (mpvAspectMode) {
+      case 'fill':
+        return ResizeMode.COVER;
+      case 'stretch':
+      case '16:9':
+      case '4:3':
+        return ResizeMode.STRETCH;
+      default:
+        return ResizeMode.CONTAIN;
+    }
+  }, [isTV, resizeMode, mpvAspectMode]);
+
+  const mpvComputedVideoStyle = useMemo(() => {
+    if (isTV || (mpvAspectMode !== '16:9' && mpvAspectMode !== '4:3')) {
+      return undefined;
+    }
+    const ratio = mpvAspectMode === '16:9' ? 16 / 9 : 4 / 3;
+    if (!playerWidth || !playerHeight) return undefined;
+    if (playerWidth / playerHeight > ratio) {
+      const boxW = Math.round(playerHeight * ratio);
+      const left = Math.round((playerWidth - boxW) / 2);
+      return {
+        position: 'absolute' as const,
+        top: 0,
+        bottom: 0,
+        left,
+        width: boxW,
+        right: undefined,
+      };
+    }
+    const boxH = Math.round(playerWidth / ratio);
+    const top = Math.round((playerHeight - boxH) / 2);
+    return {
+      position: 'absolute' as const,
+      left: 0,
+      right: 0,
+      top,
+      height: boxH,
+      bottom: undefined,
+    };
+  }, [isTV, mpvAspectMode, playerWidth, playerHeight]);
+
   // Memoized video player props
   const videoPlayerProps = useMemo(
     () => ({
@@ -3213,7 +3358,7 @@ const Player = ({route}: Props): React.JSX.Element => {
       toggleResizeModeOnFullscreen: false,
       onShowControls: handleShowControls,
       onHideControls: handleHideControls,
-      rewindTime: settingsStorage.getSeekInterval(),
+      rewindTime: isTV ? settingsStorage.getSeekInterval() : seekIntervalSec,
       isFullscreen: true,
       disableFullscreen: true,
       disableVolume: true,
@@ -3223,7 +3368,7 @@ const Player = ({route}: Props): React.JSX.Element => {
       showNotificationControls: showMediaControls,
       // debug: {enable: true, thread: false},
       onError: handleVideoError,
-      resizeMode,
+      resizeMode: isTV ? resizeMode : mpvComputedResizeMode,
       selectedAudioTrack,
       onAudioTracks: handleAudioTracks,
       selectedTextTrack,
@@ -3233,9 +3378,13 @@ const Player = ({route}: Props): React.JSX.Element => {
       style: {flex: 1, zIndex: 100},
       controlAnimationTiming: 350,
       useAnimations: useSharedControlAnimations,
-      controlTimeoutDelay: 10000,
+      controlTimeoutDelay: isTV ? 10000 : hudTimeoutSec * 1000,
       hideAllControlls:
-        isTV || isPlayerLocked || showSettings || showEpisodeSidebar,
+        isTV ||
+        isPlayerLocked ||
+        mpvDrawerOpen ||
+        showSettings ||
+        showEpisodeSidebar,
       onSeekSnap: handleSeekSnap,
       onEnd: handleVideoEnd,
       onSeek: handleVideoSeek,
@@ -3247,6 +3396,7 @@ const Player = ({route}: Props): React.JSX.Element => {
     }),
     [
       isPlayerLocked,
+      mpvDrawerOpen,
       showSettings,
       showEpisodeSidebar,
       externalSubs,
@@ -3270,6 +3420,9 @@ const Player = ({route}: Props): React.JSX.Element => {
       showMediaControls,
       handleVideoError,
       resizeMode,
+      mpvComputedResizeMode,
+      seekIntervalSec,
+      hudTimeoutSec,
       selectedAudioTrack,
       handleAudioTracks,
       selectedTextTrack,
@@ -3572,9 +3725,235 @@ const Player = ({route}: Props): React.JSX.Element => {
   const playbackSubtitleStyle = {
     ...subtitleStyle,
     paddingBottom: subtitleControlsVisible
-      ? Math.max(subtitleStyle.paddingBottom, Math.ceil(10 + bottomControlHeight + 40 * controlStyle.scale))
+      ? Math.max(
+          subtitleStyle.paddingBottom,
+          !isTV
+            ? 118
+            : Math.ceil(10 + bottomControlHeight + 40 * controlStyle.scale),
+        )
       : subtitleStyle.paddingBottom,
   };
+
+  const handleMpvAspectChange = useCallback((mode: MpvAspectMode) => {
+    setMpvAspectMode(mode);
+    settingsStorage.setMpvAspectMode(mode);
+  }, []);
+
+  const handleCycleMpvAspect = useCallback(() => {
+    const currentIndex = MPV_ASPECT_MODES.findIndex(
+      m => m.mode === mpvAspectMode,
+    );
+    const nextOption =
+      MPV_ASPECT_MODES[(currentIndex + 1) % MPV_ASPECT_MODES.length];
+    handleMpvAspectChange(nextOption.mode);
+    setToast(`Aspect: ${nextOption.label}`, 1200);
+  }, [mpvAspectMode, handleMpvAspectChange, setToast]);
+
+  const handlePinchZoomSnap = useCallback(
+    (snapMode: 'fit' | 'fill') => {
+      handleMpvAspectChange(snapMode);
+    },
+    [handleMpvAspectChange],
+  );
+
+  const handlePickExternalSubtitle = useCallback(() => {
+    DocumentPicker.getDocumentAsync({
+      type: [
+        'text/vtt',
+        'application/x-subrip',
+        'text/srt',
+        'application/ttml+xml',
+      ],
+      multiple: false,
+      copyToCacheDirectory: true,
+    })
+      .then(res => {
+        if (res.canceled || !res.assets?.[0]) return;
+        const asset = res.assets[0];
+        let trackType = asset.mimeType as any;
+        const fileName = (asset.name || '').toLowerCase();
+        if (
+          !trackType ||
+          trackType === 'application/octet-stream' ||
+          trackType === 'text/plain'
+        ) {
+          if (fileName.endsWith('.vtt')) {
+            trackType = 'text/vtt';
+          } else if (
+            fileName.endsWith('.ttml') ||
+            fileName.endsWith('.xml') ||
+            fileName.endsWith('.dfxp')
+          ) {
+            trackType = 'application/ttml+xml';
+          } else {
+            trackType = 'application/x-subrip';
+          }
+        }
+        return saveSubtitle(
+          {
+            type: trackType,
+            title: asset.name || 'External Subtitle',
+            language: 'und',
+            uri: asset.uri,
+          },
+          'file',
+        );
+      })
+      .catch(err => {
+        setToast(
+          err instanceof Error ? err.message : 'Could not save subtitle',
+          4000,
+        );
+      });
+  }, [saveSubtitle, setToast]);
+
+  const handleToggleOrientation = useCallback(() => {
+    const next = playerIsPortrait ? 'landscape' : 'portrait_up';
+    settingsStorage.setPlayerManualOrientation(next);
+    setManualOrientation(next);
+    setShowControls(true);
+  }, [playerIsPortrait, setShowControls]);
+
+  const handleMpvBack = useCallback(() => {
+    flushProgress();
+    navigation.goBack();
+  }, [flushProgress, navigation]);
+
+  const openMpvDrawerTab = useCallback(
+    (tab: MpvDrawerTab = 'video') => {
+      setMpvDrawerTab(tab);
+      setMpvDrawerOpen(true);
+    },
+    [],
+  );
+
+  const renderMpvMobileHud = useCallback(
+    (hud: MobileHudRenderProps) => {
+      const resolvedTitle =
+        route.params?.primaryTitle && route.params.primaryTitle.length > 52
+          ? route.params.primaryTitle.slice(0, 52) + '...'
+          : route.params?.primaryTitle || 'Playing Video';
+
+      return (
+        <MpvPlayerHud
+          visible={
+            hud.showControls &&
+            !mpvDrawerOpen &&
+            !showSettings &&
+            !showEpisodeSidebar
+          }
+          isLocked={isPlayerLocked}
+          showUnlockButton={showUnlockButton}
+          onLockedTap={handleLockedScreenTap}
+          onToggleLock={togglePlayerLock}
+          titlePrimary={resolvedTitle}
+          titleSecondary={activeEpisode?.title}
+          sourceLabel={selectedStream?.server || undefined}
+          resolutionLabel={
+            selectedPlayerQuality.height
+              ? selectedPlayerQuality.label
+              : loadedVideoSize?.height
+                ? `${loadedVideoSize.height}p`
+                : undefined
+          }
+          decoderLabel={decoderMode === 'hardware' ? 'HW' : 'SW'}
+          paused={hud.paused}
+          loading={hud.loading}
+          buffering={hud.buffering}
+          currentTime={hud.currentTime}
+          duration={hud.duration}
+          cachedDuration={hud.cachedDuration}
+          isLive={hud.timeline.isLive}
+          canSeek={hud.timeline.canSeek}
+          showTimeRemaining={hud.showTimeRemaining}
+          playbackRate={playbackRate}
+          aspectMode={mpvAspectMode}
+          seekIntervalSec={seekIntervalSec}
+          skipIntroSeconds={skipIntroSeconds}
+          hudTheme={hudTheme}
+          showClockBattery={showClockBattery}
+          showStats={showStats}
+          skips={combinedSkips}
+          seekThumbnailUri={hud.seekThumbnailUri}
+          hasPreviousEpisode={hasPreviousEpisode}
+          hasNextEpisode={hasNextEpisode}
+          hasEpisodesList={hasMultipleEpisodes}
+          hasMultipleSources={Boolean(
+            (streamData && streamData.length > 0) ||
+              (videoTracks && videoTracks.length > 0),
+          )}
+          canCast={canCastStream}
+          canPip={Platform.OS === 'android'}
+          isFullscreenLandscape={!playerIsPortrait}
+          onBack={handleMpvBack}
+          onTogglePlayPause={hud.togglePlayPause}
+          onRewind={() => hud.rewind(seekIntervalSec)}
+          onForward={() => hud.forward(seekIntervalSec)}
+          onPreviousEpisode={handlePreviousEpisode}
+          onNextEpisode={handleNextEpisode}
+          onSeekCommit={hud.seekVideo}
+          onToggleTimer={hud.toggleTimer}
+          onToggleOrientation={handleToggleOrientation}
+          onEnterPip={() => playerRef.current?.enterPictureInPicture()}
+          onOpenCast={() => {
+            flushProgress();
+            setCastRequested(true);
+          }}
+          onCycleAspect={handleCycleMpvAspect}
+          onOpenSources={() => {
+            setActiveTab('server');
+            setShowSettings(true);
+          }}
+          onOpenEpisodes={() => setShowEpisodeSidebar(true)}
+          onOpenDrawer={openMpvDrawerTab}
+          onSkipIntro={targetSec => hud.seekVideo(targetSec)}
+          clearControlTimeout={hud.clearControlTimeout}
+          resetControlTimeout={hud.resetControlTimeout}
+        />
+      );
+    },
+    [
+      route.params?.primaryTitle,
+      mpvDrawerOpen,
+      showSettings,
+      showEpisodeSidebar,
+      isPlayerLocked,
+      showUnlockButton,
+      handleLockedScreenTap,
+      togglePlayerLock,
+      activeEpisode?.title,
+      selectedStream?.server,
+      selectedPlayerQuality.height,
+      selectedPlayerQuality.label,
+      loadedVideoSize?.height,
+      decoderMode,
+      playbackRate,
+      mpvAspectMode,
+      seekIntervalSec,
+      skipIntroSeconds,
+      hudTheme,
+      showClockBattery,
+      showStats,
+      combinedSkips,
+      hasPreviousEpisode,
+      hasNextEpisode,
+      hasMultipleEpisodes,
+      streamData,
+      videoTracks,
+      canCastStream,
+      playerIsPortrait,
+      handleMpvBack,
+      handlePreviousEpisode,
+      handleNextEpisode,
+      handleToggleOrientation,
+      flushProgress,
+      handleCycleMpvAspect,
+      setActiveTab,
+      setShowSettings,
+      setShowEpisodeSidebar,
+      openMpvDrawerTab,
+    ],
+  );
 
 
   // Ask for a local file before touching the network.
@@ -3865,7 +4244,30 @@ const Player = ({route}: Props): React.JSX.Element => {
           onSkipPress={handleRemoteSkip}
         />
       ) : processedStreamUrl ? (
-        <VideoPlayer {...videoPlayerProps} controlAppearance={controlStyle} subtitleStyle={playbackSubtitleStyle} nativeVideoViewRef={nativeVideoViewRef} headerStatus={torrentHeaderStatus} headerRightInset={portraitPlayback ? 0 : toolbarHeaderInset} onHeaderLayout={portraitPlayback ? measurePortraitHeader : undefined} playbackSuspended={editingControls} controlScale={controlStyle.scale} seekbarScale={controlStyle.seekbarScale} ambientVideoSize={loadedVideoSize} ambientDisabled={isCasting} />
+        <VideoPlayer
+          {...videoPlayerProps}
+          videoStyle={!isTV ? mpvComputedVideoStyle : undefined}
+          controlAppearance={controlStyle}
+          subtitleStyle={playbackSubtitleStyle}
+          nativeVideoViewRef={nativeVideoViewRef}
+          headerStatus={torrentHeaderStatus}
+          headerRightInset={portraitPlayback ? 0 : toolbarHeaderInset}
+          onHeaderLayout={portraitPlayback ? measurePortraitHeader : undefined}
+          playbackSuspended={editingControls}
+          controlScale={controlStyle.scale}
+          seekbarScale={controlStyle.seekbarScale}
+          ambientVideoSize={loadedVideoSize}
+          ambientDisabled={isCasting}
+          holdSpeedRate={holdSpeedRate}
+          enableBrightnessGesture={brightnessGestureEnabled}
+          enableVolumeGesture={volumeGestureEnabled}
+          enableSeekGesture={seekGestureEnabled}
+          enableHoldSpeedGesture={holdSpeedGestureEnabled}
+          enablePinchToZoom={pinchToZoomEnabled}
+          onPinchZoomSnap={handlePinchZoomSnap}
+          hudTheme={hudTheme}
+          renderMobileHud={!isTV ? renderMpvMobileHud : undefined}
+        />
       ) : (
         <View className="flex-1 justify-center items-center">
           <Animated.View style={[loadingContainerStyle]}>
@@ -4055,8 +4457,8 @@ const Player = ({route}: Props): React.JSX.Element => {
           </>
         )}
 
-      {/* Full-screen overlay to detect taps when locked */}
-      {!isCasting && isPlayerLocked && (
+      {/* Full-screen overlay to detect taps when locked (TV / legacy fallback only; mobile lock handled by MpvPlayerHud) */}
+      {isTV && !isCasting && isPlayerLocked && (
         <TouchableOpacity
           activeOpacity={1}
           onPress={handleLockedScreenTap}
@@ -4064,8 +4466,8 @@ const Player = ({route}: Props): React.JSX.Element => {
         />
       )}
 
-      {/* Configurable toolbar controls. Drag handlers exist only in the editor. */}
-      {!isCasting && (
+      {/* Configurable toolbar controls (TV / legacy fallback only; mobile uses MpvPlayerHud). */}
+      {isTV && !isCasting && (
         <LockAnimatedView
           style={[isPlayerLocked ? lockButtonStyle : [controlsTopStyle, controlsOpacityStyle],
             portraitPlayback && !isPlayerLocked && {top: portraitToolbarTop, right: 12},
@@ -4134,7 +4536,7 @@ const Player = ({route}: Props): React.JSX.Element => {
             </View>
         </LockAnimatedView>
       )}
-      {!isCasting && !isPlayerLocked && !showSettings && !showEpisodeSidebar && !editingControls && (
+      {isTV && !isCasting && !isPlayerLocked && !showSettings && !showEpisodeSidebar && !editingControls && (
         <NativeAnimated.View pointerEvents={showControls ? 'auto' : 'none'}
           onLayout={event => setBottomControlHeight(event.nativeEvent.layout.height)}
           style={[controlsStyle, {left: portraitPlayback ? 8 : '10%', right: portraitPlayback ? 8 : '10%', bottom: 10}]} className="absolute">
@@ -4635,6 +5037,165 @@ const Player = ({route}: Props): React.JSX.Element => {
             </Pressable>
           </TVFocusGuide>
         </PlayerSettingsLayer>
+      )}
+
+      {/* Slide-Over MPV Studio Customization Drawer (Mobile) */}
+      {!isTV && !isCasting && !streamLoading && !isPlayerLocked && (
+        <MpvCustomizationDrawer
+          visible={mpvDrawerOpen}
+          activeTab={mpvDrawerTab}
+          onChangeTab={setMpvDrawerTab}
+          onClose={() => {
+            setMpvDrawerOpen(false);
+            setShowControls(true);
+          }}
+          hudTheme={hudTheme}
+          aspectMode={mpvAspectMode}
+          onChangeAspectMode={handleMpvAspectChange}
+          pinchToZoomEnabled={pinchToZoomEnabled}
+          onTogglePinchToZoom={val => {
+            setPinchToZoomEnabled(val);
+            settingsStorage.setMpvPinchToZoomEnabled(val);
+          }}
+          showStats={showStats}
+          onToggleShowStats={val => {
+            setShowStats(val);
+            settingsStorage.setMpvShowStatsEnabled(val);
+          }}
+          decoderMode={decoderMode}
+          onToggleDecoder={changeVideoDecoder}
+          playbackRate={playbackRate}
+          onChangePlaybackRate={selectPlaybackRate}
+          holdSpeedRate={holdSpeedRate}
+          onChangeHoldSpeedRate={val => {
+            setHoldSpeedRate(val);
+            settingsStorage.setMpvHoldSpeedRate(val);
+          }}
+          sleepTimer={sleepTimer.option}
+          sleepMinutesLeft={sleepMinutesLeft}
+          onSelectSleepTimer={selectSleepOption}
+          autoPlayNext={autoPlayNext}
+          onToggleAutoPlayNext={val => {
+            setAutoPlayNext(val);
+            settingsStorage.setAutoPlayNextEpisode(val);
+          }}
+          textTracks={textTracks}
+          selectedTextTrackIndex={selectedTextTrackIndex}
+          selectedTextTrackTitle={
+            selectedTextTrack?.type === SelectedTrackType.TITLE
+              ? selectedTextTrack.value
+              : undefined
+          }
+          savedSubtitles={savedSubtitles}
+          findSavedSubtitle={findSavedSubtitle}
+          savedSubtitleLabel={savedSubtitleLabel}
+          languageLabel={languageLabel}
+          onSelectTextTrack={(track, idx, lang) => {
+            setSelectedTextTrack(track);
+            if (idx >= 0) {
+              setSelectedTextTrackIndex(idx);
+            }
+            cacheStorage.setString('lastTextTrack', lang || '');
+          }}
+          onRemoveSavedSubtitle={id => {
+            void removeSavedSubtitle(id).catch(error =>
+              setToast(error.message, 4000),
+            );
+          }}
+          onPickExternalSubtitle={handlePickExternalSubtitle}
+          searchQuery={searchQuery}
+          setSearchQuery={setSearchQuery}
+          onAddSearchedSubtitle={(track: FoundSubtitle) => {
+            void saveSubtitle(track, 'search').catch(error =>
+              setToast(error.message || 'Could not save subtitle', 4000),
+            );
+          }}
+          subtitleDelayMs={subtitleDelayMs}
+          onChangeSubtitleDelayMs={setSubtitleDelayMs}
+          subtitleFontSize={subFontSize}
+          onChangeSubtitleFontSize={val => {
+            setSubFontSize(val);
+            settingsStorage.setSubtitleFontSize(val);
+            setSubtitleStyle(readSubtitleStyle());
+          }}
+          subtitleBottomPadding={subBottomPadding}
+          onChangeSubtitleBottomPadding={val => {
+            setSubBottomPadding(val);
+            settingsStorage.setSubtitleBottomPadding(val);
+            setSubtitleStyle(readSubtitleStyle());
+          }}
+          subtitleTextColor={subTextColor}
+          onChangeSubtitleTextColor={color => {
+            setSubTextColor(color);
+            settingsStorage.setSubtitleTextColor(color);
+            setSubtitleStyle(readSubtitleStyle());
+          }}
+          subtitleBgOpacity={subBgOpacity}
+          onChangeSubtitleBgOpacity={val => {
+            setSubBgOpacity(val);
+            settingsStorage.setSubtitleOpacity(val);
+            setSubtitleStyle(readSubtitleStyle());
+          }}
+          subtitleEdgeEnabled={subEdgeEnabled}
+          onToggleSubtitleEdge={enabled => {
+            setSubEdgeEnabled(enabled);
+            settingsStorage.setSubtitleEdgeType(enabled ? 'outline' : 'none');
+            setSubtitleStyle(readSubtitleStyle());
+          }}
+          audioTracks={audioTracks}
+          selectedAudioTrackIndex={selectedAudioTrackIndex}
+          onSelectAudioTrack={(track, idx, lang) => {
+            setSelectedAudioTrack(track);
+            setSelectedAudioTrackIndex(idx);
+            cacheStorage.setString('lastAudioTrack', lang || '');
+          }}
+          audioDelayMs={audioDelayMs}
+          onChangeAudioDelayMs={setAudioDelayMs}
+          seekIntervalSec={seekIntervalSec}
+          onChangeSeekIntervalSec={val => {
+            setSeekIntervalSec(val);
+            settingsStorage.setSeekInterval(val);
+          }}
+          skipIntroSeconds={skipIntroSeconds}
+          onChangeSkipIntroSeconds={val => {
+            setSkipIntroSeconds(val);
+            settingsStorage.setMpvSkipIntroSeconds(val);
+          }}
+          hudTimeoutSec={hudTimeoutSec}
+          onChangeHudTimeoutSec={val => {
+            setHudTimeoutSec(val);
+            settingsStorage.setMpvHudTimeoutSec(val);
+          }}
+          onChangeHudTheme={theme => {
+            setHudTheme(theme);
+            settingsStorage.setMpvHudTheme(theme);
+          }}
+          showClockBattery={showClockBattery}
+          onToggleClockBattery={val => {
+            setShowClockBattery(val);
+            settingsStorage.setMpvClockBatteryEnabled(val);
+          }}
+          brightnessGestureEnabled={brightnessGestureEnabled}
+          onToggleBrightnessGesture={val => {
+            setBrightnessGestureEnabled(val);
+            settingsStorage.setMpvBrightnessGestureEnabled(val);
+          }}
+          volumeGestureEnabled={volumeGestureEnabled}
+          onToggleVolumeGesture={val => {
+            setVolumeGestureEnabled(val);
+            settingsStorage.setMpvVolumeGestureEnabled(val);
+          }}
+          seekGestureEnabled={seekGestureEnabled}
+          onToggleSeekGesture={val => {
+            setSeekGestureEnabled(val);
+            settingsStorage.setMpvSeekGestureEnabled(val);
+          }}
+          holdSpeedGestureEnabled={holdSpeedGestureEnabled}
+          onToggleHoldSpeedGesture={val => {
+            setHoldSpeedGestureEnabled(val);
+            settingsStorage.setMpvHoldSpeedGestureEnabled(val);
+          }}
+        />
       )}
 
       {/* Episode Sidebar Drawer */}

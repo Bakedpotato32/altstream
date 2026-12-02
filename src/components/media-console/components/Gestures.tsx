@@ -11,19 +11,15 @@ import Animated, {
   cancelAnimation,
 } from 'react-native-reanimated';
 import type { SharedValue } from 'react-native-reanimated';
+import LinearGradient from 'react-native-linear-gradient';
 import Icon from '@expo/vector-icons/MaterialIcons';
 import AntDesign from '@expo/vector-icons/AntDesign';
 import * as Brightness from 'expo-brightness';
 import { VolumeManager } from 'react-native-volume-manager';
 import ReactNativeHapticFeedback from 'react-native-haptic-feedback';
 import { settingsStorage } from '../../../lib/storage';
-import {getPlayerVolumeLevels} from '../../../lib/playerVolume';
-
-import {
-  GestureDetector,
-  Gesture,
-  GestureHandlerRootView,
-} from 'react-native-gesture-handler';
+import { getPlayerVolumeLevels } from '../../../lib/playerVolume';
+import { GestureDetector, Gesture } from 'react-native-gesture-handler';
 
 type GesturesProps = {
   maxVolume: number;
@@ -49,12 +45,34 @@ type GesturesProps = {
   zoomScale: SharedValue<number>;
   zoomStartScale: SharedValue<number>;
   onSkipFeedback?: (side: 'left' | 'right', totalTime: number) => void;
+
+  /** MPV gesture customization & horizontal precision scrub */
+  holdSpeedRate?: number;
+  enableBrightnessGesture?: boolean;
+  enableVolumeGesture?: boolean;
+  enableHorizontalSeekGesture?: boolean;
+  enableHoldSpeedGesture?: boolean;
+  enablePinchToZoom?: boolean;
+  onPinchZoomSnap?: (snapMode: 'fit' | 'fill') => void;
+  currentTime?: number;
+  duration?: number;
+  onScrubSeek?: (targetSec: number) => void;
+  fullSurface?: boolean;
 };
 
-const SWIPE_RANGE = 370;
+const SWIPE_RANGE = 320;
+const RIPPLE_FADE_DURATION = 420;
+const INDICATOR_FADE_IN = 110;
+const INDICATOR_FADE_OUT = 220;
 
-
-const RIPPLE_FADE_DURATION = 400;
+const formatScrubTime = (sec: number): string => {
+  const safe = Math.max(0, Math.floor(sec));
+  const hrs = Math.floor(safe / 3600);
+  const mins = Math.floor((safe % 3600) / 60);
+  const secs = safe % 60;
+  const pad = (n: number) => (n < 10 ? `0${n}` : `${n}`);
+  return hrs > 0 ? `${hrs}:${pad(mins)}:${pad(secs)}` : `${pad(mins)}:${pad(secs)}`;
+};
 
 const Ripple = React.memo(
   ({
@@ -66,7 +84,7 @@ const Ripple = React.memo(
     isLeft: boolean;
     totalTime: number;
   }) => {
-    const scale = useSharedValue(0);
+    const scale = useSharedValue(0.9);
     const opacity = useSharedValue(0);
 
     useEffect(() => {
@@ -74,24 +92,22 @@ const Ripple = React.memo(
       cancelAnimation(opacity);
 
       if (visible) {
-
-        scale.value = 0.9;
+        scale.value = 0.88;
         opacity.value = 0;
         scale.value = withTiming(1, { duration: 180 });
         opacity.value = withSequence(
-          withTiming(0.28, { duration: 100 }),
-          withDelay(120, withTiming(0, { duration: 180 })),
+          withTiming(0.85, { duration: 100 }),
+          withDelay(140, withTiming(0, { duration: 180 })),
         );
       } else {
-        scale.value = 0.9;
+        scale.value = 0.88;
         opacity.value = 0;
       }
     }, [visible, totalTime, scale, opacity]);
 
     const rippleStyle = useAnimatedStyle(
       () => ({
-        opacity: opacity.value,
-        //@ts-ignore
+        opacity: opacity.value * 0.45,
         transform: [{ scale: scale.value }],
       }),
       [],
@@ -99,87 +115,79 @@ const Ripple = React.memo(
 
     const contentRippleStyle = useAnimatedStyle(
       () => ({
-        opacity: Math.min(opacity.value * 3.2, 1),
+        opacity: Math.min(opacity.value * 1.2, 1),
         transform: [{ scale: scale.value }],
       }),
       [],
     );
 
-    const containerStyle = useMemo(
-      () => ({
-        position: 'absolute' as const,
-        top: 0,
-        right: 0,
-        bottom: 0,
-        left: 0,
-        width: '100%' as const,
-        height: '100%' as const,
-        zIndex: 999,
-      }),
-      [],
-    );
-
-    const innerStyle = useMemo(
-      () => ({
-        position: 'absolute' as const,
-        top: '-20%' as const,
-        left: isLeft ? ('-48%' as const) : undefined,
-        right: isLeft ? undefined : ('-48%' as const),
-        width: '90%' as const,
-        height: '140%' as const,
-        backgroundColor: 'black',
-        borderRadius: 9999,
-      }),
-      [isLeft],
-    );
-
-    const contentStyle = useMemo(
-      () => ({
-        position: 'absolute' as const,
-        top: '50%' as const,
-        marginTop: -34,
-        left: isLeft ? ('25%' as const) : undefined,
-        right: isLeft ? undefined : ('25%' as const),
-        marginLeft: isLeft ? -40 : 0,
-        marginRight: isLeft ? 0 : -40,
-        width: 104,
-        flexDirection: 'row' as const,
-        justifyContent: 'center' as const,
-        alignItems: 'center' as const,
-        gap: 6,
-      }),
-      [isLeft],
-    );
-
-    const textStyle = useMemo(
-      () => ({
-        color: 'white',
-        fontSize: 20,
-        fontWeight: '700' as const,
-      }),
-      [],
-    );
+    const accentColor = isLeft ? '#F59E0B' : '#0EA5E9';
 
     return visible ? (
-      <View style={containerStyle as any} pointerEvents="none">
-        <Animated.View style={[innerStyle, rippleStyle]} />
-        <Animated.View style={[contentStyle, contentRippleStyle]}>
-          {isLeft && <AntDesign name="double-left" size={24} color="white" />}
+      <View
+        style={{
+          position: 'absolute',
+          top: 0,
+          right: 0,
+          bottom: 0,
+          left: 0,
+          zIndex: 999,
+        }}
+        pointerEvents="none">
+        <Animated.View
+          style={[
+            {
+              position: 'absolute',
+              top: '-20%',
+              left: isLeft ? '-48%' : undefined,
+              right: isLeft ? undefined : '-48%',
+              width: '90%',
+              height: '140%',
+              backgroundColor: 'rgba(15, 23, 42, 0.72)',
+              borderWidth: 1.5,
+              borderColor: isLeft
+                ? 'rgba(245, 158, 11, 0.45)'
+                : 'rgba(14, 165, 233, 0.45)',
+              borderRadius: 9999,
+            },
+            rippleStyle,
+          ]}
+        />
+        <Animated.View
+          style={[
+            {
+              position: 'absolute',
+              top: '50%',
+              marginTop: -34,
+              left: isLeft ? '22%' : undefined,
+              right: isLeft ? undefined : '22%',
+              marginLeft: isLeft ? -44 : 0,
+              marginRight: isLeft ? 0 : -44,
+              paddingHorizontal: 14,
+              paddingVertical: 10,
+              borderRadius: 999,
+              backgroundColor: 'rgba(15, 23, 42, 0.78)',
+              borderWidth: 1,
+              borderColor: 'rgba(255, 255, 255, 0.18)',
+              flexDirection: 'row',
+              justifyContent: 'center',
+              alignItems: 'center',
+              gap: 6,
+            },
+            contentRippleStyle,
+          ]}>
+          {isLeft && <AntDesign name="double-left" size={18} color={accentColor} />}
           {!isNaN(totalTime) && totalTime > 0 && (
-            <Text style={textStyle}>
-              {isLeft ? '-' : '+'}
-              {Math.floor(totalTime)}
+            <Text style={{ color: '#F8FAFC', fontSize: 16, fontWeight: '800' }}>
+              {isLeft ? `-${Math.floor(totalTime)}s` : `+${Math.floor(totalTime)}s`}
             </Text>
           )}
-          {!isLeft && <AntDesign name="double-right" size={24} color="white" />}
+          {!isLeft && <AntDesign name="double-right" size={18} color={accentColor} />}
         </Animated.View>
       </View>
     ) : null;
   },
 );
-
-const INDICATOR_FADE_IN = 120;
-const INDICATOR_FADE_OUT = 220;
 
 const ControlOverlay = React.memo(
   ({
@@ -194,8 +202,6 @@ const ControlOverlay = React.memo(
     maximum?: number;
   }) => {
     const opacity = useSharedValue(0);
-    // Stays mounted for the length of the fade out. Unmounting straight from
-    // the gesture's onFinalize is what made it vanish instantly before.
     const [mounted, setMounted] = useState(isVisible);
     const unmountRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -229,59 +235,16 @@ const ControlOverlay = React.memo(
 
     const fadeStyle = useAnimatedStyle(() => ({ opacity: opacity.value }), []);
 
-    const containerStyle = useMemo(
-      () => ({
-        position: 'absolute' as const,
-        top: '50%' as const,
-        marginTop: -102,
-        left: isVolume ? ('7%' as const) : undefined,
-        right: isVolume ? undefined : ('7%' as const),
-        backgroundColor: 'rgba(0, 0, 0, 0.55)',
-        borderRadius: 18,
-        width: 56,
-        paddingHorizontal: 8,
-        paddingVertical: 14,
-        alignItems: 'center' as const,
-        zIndex: 1000,
-      }),
-      [isVolume],
-    );
-
-    const textStyle = useMemo(
-      () => ({
-        color: 'white',
-        marginBottom: 9,
-        fontSize: 13,
-        fontWeight: '600' as const,
-      }),
-      [],
-    );
-
-    const trackStyle = useMemo(
-      () => ({
-        width: 6,
-        height: 120,
-        borderRadius: 3,
-        overflow: 'hidden' as const,
-        justifyContent: 'flex-end' as const,
-        backgroundColor: 'rgba(255, 255, 255, 0.3)',
-      }),
-      [],
-    );
-
-    const fillStyle = useMemo(
-      () => ({
-        width: '100%' as const,
-        height: `${Math.round(
-          Math.max(0, Math.min(1, value / maximum)) * 100,
-        )}%` as `${number}%`,
-        borderRadius: 3,
-        backgroundColor: isVolume && value > 1 ? '#FFB74D' : 'white',
-      }),
-      [value, maximum, isVolume],
-    );
-
-    const iconStyle = useMemo(() => ({ marginTop: 10 }), []);
+    const fillColor = isVolume
+      ? value > 1
+        ? '#F43F5E'
+        : '#0EA5E9'
+      : '#F59E0B';
+    const borderColor = isVolume
+      ? value > 1
+        ? 'rgba(244, 63, 94, 0.5)'
+        : 'rgba(14, 165, 233, 0.5)'
+      : 'rgba(245, 158, 11, 0.5)';
 
     const iconName = useMemo(() => {
       if (isVolume) {
@@ -296,14 +259,74 @@ const ControlOverlay = React.memo(
 
     if (!mounted) return null;
 
+    const pct = Math.round(Math.max(0, Math.min(1, value / maximum)) * 100);
+
     return (
-      <Animated.View style={[containerStyle as any, fadeStyle]}>
-        <Text style={textStyle}>{Math.round(value * 100)}%</Text>
-        <View style={trackStyle}>
-          <View style={fillStyle} />
+      <Animated.View
+        style={[
+          {
+            position: 'absolute',
+            top: '50%',
+            marginTop: -104,
+            left: isVolume ? '7%' : undefined,
+            right: isVolume ? undefined : '7%',
+            borderRadius: 20,
+            width: 58,
+            paddingHorizontal: 8,
+            paddingVertical: 14,
+            alignItems: 'center',
+            zIndex: 1000,
+            overflow: 'hidden',
+            backgroundColor: 'rgba(15, 23, 42, 0.78)',
+            borderWidth: 1,
+            borderColor,
+            shadowColor: '#000',
+            shadowOffset: { width: 0, height: 6 },
+            shadowOpacity: 0.35,
+            shadowRadius: 12,
+            elevation: 8,
+          },
+          fadeStyle,
+        ]}>
+        <LinearGradient
+          colors={['rgba(255,255,255,0.14)', 'rgba(255,255,255,0.02)']}
+          style={{
+            position: 'absolute',
+            top: 0,
+            left: 0,
+            right: 0,
+            bottom: 0,
+          }}
+        />
+        <Text
+          style={{
+            color: '#F8FAFC',
+            marginBottom: 9,
+            fontSize: 12,
+            fontWeight: '800',
+          }}>
+          {Math.round(value * 100)}%
+        </Text>
+        <View
+          style={{
+            width: 8,
+            height: 120,
+            borderRadius: 4,
+            overflow: 'hidden',
+            justifyContent: 'flex-end',
+            backgroundColor: 'rgba(255, 255, 255, 0.18)',
+          }}>
+          <View
+            style={{
+              width: '100%',
+              height: `${pct}%` as `${number}%`,
+              borderRadius: 4,
+              backgroundColor: fillColor,
+            }}
+          />
         </View>
-        <View style={iconStyle}>
-          <Icon name={iconName} size={22} color="white" />
+        <View style={{ marginTop: 10 }}>
+          <Icon name={iconName} size={20} color={fillColor} />
         </View>
       </Animated.View>
     );
@@ -332,6 +355,17 @@ const Gestures = ({
   zoomScale,
   zoomStartScale,
   onSkipFeedback,
+  holdSpeedRate = 2.0,
+  enableBrightnessGesture = true,
+  enableVolumeGesture = true,
+  enableHorizontalSeekGesture = true,
+  enableHoldSpeedGesture = true,
+  enablePinchToZoom = true,
+  onPinchZoomSnap,
+  currentTime = 0,
+  duration = 0,
+  onScrubSeek,
+  fullSurface = false,
 }: GesturesProps) => {
   const baseRateRef = useRef(baseRate);
   baseRateRef.current = baseRate;
@@ -344,31 +378,30 @@ const Gestures = ({
   const [isVolumeVisible, setIsVolumeVisible] = useState(false);
   const [isBrightnessVisible, setIsBrightnessVisible] = useState(false);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
+  const [toastAccent, setToastAccent] = useState<'speed' | 'zoom'>('speed');
+  const [scrubOverlay, setScrubOverlay] = useState<{
+    visible: boolean;
+    targetSec: number;
+    deltaSec: number;
+  }>({ visible: false, targetSec: 0, deltaSec: 0 });
 
-  // Memoize screen dimensions
   const screenDimensions = useMemo(() => Dimensions.get('window'), []);
   const { width: SCREEN_WIDTH } = screenDimensions;
 
-  // Refs
   const initialTapPosition = useRef({ x: 0, y: 0 });
   const isDoubleTapRef = useRef(false);
   const currentSideRef = useRef<'left' | 'right' | null>(null);
   const tapCountRef = useRef(0);
   const skipTimeoutRef = useRef<NodeJS.Timeout | null>(null);
   const rippleHideRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const toastHideTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const lastTapTimeRef = useRef(0);
-  const originalSettings = useRef({
-    volume: 0,
-    brightness: 0,
-  });
+  const originalSettings = useRef({ volume: 0, brightness: 0 });
   const longPressTimeoutRef = useRef<NodeJS.Timeout | null>(null);
   const touchStartPosRef = useRef<{ x: number; y: number } | null>(null);
   const is2xActiveRef = useRef(false);
+  const pinchSnappedFillRef = useRef(false);
 
-  // Shared values
-  // the left/right split has to be measured rather than taken from the window:
-  // the view can be narrower than the screen, and the memoized window width
-  // below never updates on rotation. Falls back to the window until first layout.
   const gestureWidth = useSharedValue(0);
   const volumeValue = useSharedValue(0);
   const brightnessValue = useSharedValue(0);
@@ -377,51 +410,56 @@ const Gestures = ({
   const toastOpacity = useSharedValue(0);
   const is2xActiveShared = useSharedValue(false);
   const isPanActive = useSharedValue(false);
+  const panAxis = useSharedValue<'none' | 'horizontal' | 'brightness' | 'volume'>('none');
+  const currentTimeShared = useSharedValue(currentTime);
+  const durationShared = useSharedValue(duration);
+  const scrubStartSecShared = useSharedValue(0);
+  const scrubTargetSecShared = useSharedValue(0);
 
-  // Toast styles (inline, no Tailwind)
+  useEffect(() => {
+    currentTimeShared.value = currentTime;
+  }, [currentTime, currentTimeShared]);
+
+  useEffect(() => {
+    durationShared.value = duration;
+  }, [duration, durationShared]);
+
   const toastAnimatedStyle = useAnimatedStyle(
     () => ({
       opacity: toastOpacity.value,
-      transform: [
-        {
-          translateY: (1 - toastOpacity.value) * -4, // subtle lift-in
-        },
-      ] as any,
+      transform: [{ translateY: (1 - toastOpacity.value) * -6 }] as any,
     }),
     [],
   );
 
-  const toastContainerStyle = useMemo(
-    () => ({
-      position: 'absolute' as const,
-      width: '100%' as const,
-      top: 48, // ~ top-12
-      justifyContent: 'center' as const,
-      alignItems: 'center' as const,
-      paddingHorizontal: 8, // px-2
-      zIndex: 1200,
-    }),
-    [],
+  const showGlassToast = useCallback(
+    (label: string, accent: 'speed' | 'zoom', autoHideMs?: number) => {
+      if (toastHideTimerRef.current) {
+        clearTimeout(toastHideTimerRef.current);
+        toastHideTimerRef.current = null;
+      }
+      setToastAccent(accent);
+      setToastMessage(label);
+      toastOpacity.value = withTiming(1, { duration: 140 });
+      if (autoHideMs && autoHideMs > 0) {
+        toastHideTimerRef.current = setTimeout(() => {
+          toastOpacity.value = withTiming(0, { duration: 180 }, finished => {
+            if (finished) {
+              runOnJS(setToastMessage)(null);
+            }
+          });
+        }, autoHideMs);
+      }
+    },
+    [toastOpacity],
   );
-
-  const toastTextStyle = useMemo(
-    () => ({
-      color: 'white', // text-white
-      backgroundColor: 'rgba(0,0,0,0.5)', // bg-black/50
-      padding: 8, // p-2
-      borderRadius: 9999, // rounded-full
-      fontSize: 16, // text-base
-    }),
-    [],
-  );
-
-  const show2xToast = useCallback(() => {
-    setToastMessage('2× speed');
-    toastOpacity.value = withTiming(1, { duration: 150 });
-  }, [toastOpacity]);
 
   const hideToast = useCallback(() => {
-    toastOpacity.value = withTiming(0, { duration: 150 }, (finished) => {
+    if (toastHideTimerRef.current) {
+      clearTimeout(toastHideTimerRef.current);
+      toastHideTimerRef.current = null;
+    }
+    toastOpacity.value = withTiming(0, { duration: 150 }, finished => {
       if (finished) {
         runOnJS(setToastMessage)(null);
       }
@@ -429,7 +467,14 @@ const Gestures = ({
   }, [toastOpacity]);
 
   const start2x = useCallback(() => {
-    if (disableGesture || showControls || isPanActive.value) return;
+    if (
+      disableGesture ||
+      showControls ||
+      isPanActive.value ||
+      !enableHoldSpeedGesture
+    ) {
+      return;
+    }
     if (settingsStorage.isHapticFeedbackEnabled()) {
       ReactNativeHapticFeedback.trigger('impactMedium', {
         enableVibrateFallback: true,
@@ -438,9 +483,18 @@ const Gestures = ({
     }
     is2xActiveRef.current = true;
     is2xActiveShared.value = true;
-    setPlayback(2);
-    show2xToast();
-  }, [disableGesture, showControls, setPlayback, show2xToast, isPanActive, is2xActiveShared]);
+    setPlayback(holdSpeedRate);
+    showGlassToast(`${holdSpeedRate.toFixed(1)}× ≫`, 'speed');
+  }, [
+    disableGesture,
+    showControls,
+    enableHoldSpeedGesture,
+    holdSpeedRate,
+    setPlayback,
+    showGlassToast,
+    isPanActive,
+    is2xActiveShared,
+  ]);
 
   const cancel2x = useCallback(() => {
     if (longPressTimeoutRef.current) {
@@ -458,14 +512,14 @@ const Gestures = ({
 
   const handleTouchDown = useCallback(
     (x: number, y: number) => {
-      if (disableGesture || showControls) return;
+      if (disableGesture || showControls || !enableHoldSpeedGesture) return;
       cancel2x();
       touchStartPosRef.current = { x, y };
       longPressTimeoutRef.current = setTimeout(() => {
         start2x();
-      }, 450);
+      }, 420);
     },
-    [disableGesture, showControls, cancel2x, start2x],
+    [disableGesture, showControls, enableHoldSpeedGesture, cancel2x, start2x],
   );
 
   const handleTouchMove = useCallback(
@@ -485,9 +539,6 @@ const Gestures = ({
     cancel2x();
   }, [cancel2x]);
 
-  // The accumulated label is owned by the seek button and fades out on its own
-  // timer, so resetting the tap tracking must not clear it. Otherwise the
-  // number would disappear the instant the seek is applied.
   const resetState = useCallback(() => {
     isDoubleTapRef.current = false;
     currentSideRef.current = null;
@@ -499,41 +550,31 @@ const Gestures = ({
     }
   }, []);
 
-  const handleSkip = useCallback(async () => {
+  const handleSkip = useCallback(() => {
     const side = currentSideRef.current;
+    const count = Number(tapCountRef.current) - 1;
+    const baseTime = Number(rewindTime);
+    const skipTime = baseTime * count;
 
-    try {
-      const count = Number(tapCountRef.current) - 1;
-      const baseTime = Number(rewindTime);
-      const skipTime = baseTime * count;
-
-      if (!isNaN(skipTime) && skipTime > 0) {
-        if (side === 'left') {
-          rewind(skipTime);
-        } else if (side === 'right') {
-          forward(skipTime);
-        }
+    if (!isNaN(skipTime) && skipTime > 0) {
+      if (side === 'left') {
+        rewind(skipTime);
+      } else if (side === 'right') {
+        forward(skipTime);
       }
-    } catch (error) {
-      console.error('Error while skipping:', error);
-    } finally {
-      resetState();
-      // Release the label as soon as the seek lands, otherwise it hangs
-      // outside the arc waiting on an unrelated fallback timer.
-      onSkipFeedback?.(side ?? 'right', 0);
-      // The ripple fades itself out, so it is only unmounted afterwards. That
-      // keeps `visible` flipping false, which is what lets the next double tap
-      // replay the animation from the start.
-      if (rippleHideRef.current) {
-        clearTimeout(rippleHideRef.current);
-      }
-      rippleHideRef.current = setTimeout(() => {
-        setRippleVisible(false);
-        setTotalSkipTime(0);
-        rippleHideRef.current = null;
-      }, RIPPLE_FADE_DURATION);
-      setControlTimeout();
     }
+
+    resetState();
+    onSkipFeedback?.(side ?? 'right', 0);
+    if (rippleHideRef.current) {
+      clearTimeout(rippleHideRef.current);
+    }
+    rippleHideRef.current = setTimeout(() => {
+      setRippleVisible(false);
+      setTotalSkipTime(0);
+      rippleHideRef.current = null;
+    }, RIPPLE_FADE_DURATION);
+    setControlTimeout();
   }, [
     rewindTime,
     rewind,
@@ -553,8 +594,7 @@ const Gestures = ({
         }, doubleTapTime);
         return;
       }
-      // Keep the controls timer from interrupting an active multi-tap seek.
-      // It is restarted after the accumulated seek has been applied.
+
       clearControlTimeout();
       const now = Date.now();
       if (now - lastTapTimeRef.current > 500) {
@@ -586,14 +626,17 @@ const Gestures = ({
           tapCountRef.current += 1;
           lastTapTimeRef.current = now;
 
+          if (settingsStorage.isHapticFeedbackEnabled()) {
+            ReactNativeHapticFeedback.trigger('impactLight', {
+              enableVibrateFallback: true,
+              ignoreAndroidSystemSettings: false,
+            });
+          }
+
           const count = Number(tapCountRef.current) - 1;
           const baseTime = Number(rewindTime);
           const newSkipTime = baseTime * count;
 
-          // Only one feedback style runs per seek. When the seek buttons are
-          // rendered they own the feedback and animate their own label; when
-          // they are switched off there is no button to animate, so the ripple
-          // stands in regardless of whether the rest of the controls are up.
           if (seekButtonsEnabled) {
             onSkipFeedback?.(side, newSkipTime);
           } else {
@@ -609,9 +652,7 @@ const Gestures = ({
           if (skipTimeoutRef.current) {
             clearTimeout(skipTimeoutRef.current);
           }
-          // Window for stacking another tap onto the same seek. Kept short so
-          // the number does not sit out there long after the last tap.
-          skipTimeoutRef.current = setTimeout(handleSkip, 350);
+          skipTimeoutRef.current = setTimeout(handleSkip, 340);
         } else {
           resetState();
           isDoubleTapRef.current = true;
@@ -638,20 +679,23 @@ const Gestures = ({
       onSkipFeedback,
       seekButtonsEnabled,
       seekEnabled,
+      tapActionTimeout,
     ],
   );
 
   const lastSystemVolume = useRef<number | null>(null);
-  const updateSystemVolume = useCallback((newVolume: number) => {
-    const {level, system, boost} = getPlayerVolumeLevels(newVolume, maxVolume);
-    // Raising gain above 100% does not repeatedly write unchanged system volume.
-    if (lastSystemVolume.current !== system) {
-      lastSystemVolume.current = system;
-      VolumeManager.setVolume(system).catch(() => {});
-    }
-    onVolumeBoostChange(boost);
-    setDisplayVolume(level);
-  }, [maxVolume, onVolumeBoostChange]);
+  const updateSystemVolume = useCallback(
+    (newVolume: number) => {
+      const { level, system, boost } = getPlayerVolumeLevels(newVolume, maxVolume);
+      if (lastSystemVolume.current !== system) {
+        lastSystemVolume.current = system;
+        VolumeManager.setVolume(system).catch(() => {});
+      }
+      onVolumeBoostChange(boost);
+      setDisplayVolume(level);
+    },
+    [maxVolume, onVolumeBoostChange],
+  );
 
   useEffect(() => {
     if (volumeValue.value > maxVolume) {
@@ -661,10 +705,9 @@ const Gestures = ({
   }, [maxVolume, updateSystemVolume, volumeValue]);
 
   useEffect(() => {
-    const listener = VolumeManager.addVolumeListener(({volume: system}) => {
+    const listener = VolumeManager.addVolumeListener(({ volume: system }) => {
       if (isPanActive.value) return;
       lastSystemVolume.current = system;
-      // Ignore our own 100% system event while the player is boosted.
       if (system >= 1 && volumeValue.value > 1) return;
       volumeValue.value = system;
       setDisplayVolume(system);
@@ -679,16 +722,58 @@ const Gestures = ({
     setDisplayBrightness(clampedBrightness);
   }, []);
 
+  const updateScrubBadge = useCallback(
+    (visible: boolean, targetSec: number, deltaSec: number) => {
+      setScrubOverlay({ visible, targetSec, deltaSec });
+    },
+    [],
+  );
+
+  const commitHorizontalScrub = useCallback(
+    (targetSec: number) => {
+      setScrubOverlay(prev => (prev.visible ? { ...prev, visible: false } : prev));
+      if (typeof onScrubSeek === 'function') {
+        onScrubSeek(targetSec);
+      } else {
+        const diff = targetSec - currentTimeShared.value;
+        if (diff > 0.5) {
+          forward(Math.round(diff));
+        } else if (diff < -0.5) {
+          rewind(Math.round(-diff));
+        }
+      }
+      setControlTimeout();
+    },
+    [onScrubSeek, currentTimeShared, forward, rewind, setControlTimeout],
+  );
+
+  const handlePinchFinalize = useCallback(
+    (finalScale: number) => {
+      const wantFill = finalScale > 1.12;
+      if (wantFill && !pinchSnappedFillRef.current) {
+        pinchSnappedFillRef.current = true;
+        onPinchZoomSnap?.('fill');
+        showGlassToast('Fill (Crop)', 'zoom', 950);
+      } else if (!wantFill && pinchSnappedFillRef.current) {
+        pinchSnappedFillRef.current = false;
+        onPinchZoomSnap?.('fit');
+        showGlassToast('Fit to Screen', 'zoom', 950);
+      }
+    },
+    [onPinchZoomSnap, showGlassToast],
+  );
+
   const panGesture = useMemo(
     () =>
       Gesture.Pan()
         .enabled(!disableGesture)
         .maxPointers(1)
-        .minDistance(10) // Minimum distance before gesture starts
-        .onTouchesDown((event) => {
+        .minDistance(12)
+        .onTouchesDown(event => {
           'worklet';
           isPanActive.value = false;
           is2xActiveShared.value = false;
+          panAxis.value = 'none';
           if (event.allTouches && event.allTouches.length > 0) {
             runOnJS(handleTouchDown)(
               event.allTouches[0].x,
@@ -696,7 +781,7 @@ const Gestures = ({
             );
           }
         })
-        .onTouchesMove((event) => {
+        .onTouchesMove(event => {
           'worklet';
           if (event.allTouches && event.allTouches.length > 0) {
             runOnJS(handleTouchMove)(
@@ -713,41 +798,77 @@ const Gestures = ({
           'worklet';
           runOnJS(handleTouchUp)();
         })
-        .onStart((event) => {
+        .onStart(event => {
           'worklet';
           if (is2xActiveShared.value) {
             return;
           }
           isPanActive.value = true;
           runOnJS(cancel2x)();
-          const isLeftSide = event.x < (gestureWidth.value || SCREEN_WIDTH) / 2;
 
-          if (isLeftSide) {
+          const absX = Math.abs(event.translationX);
+          const absY = Math.abs(event.translationY);
+
+          if (
+            absX > absY * 1.15 &&
+            enableHorizontalSeekGesture &&
+            seekEnabled &&
+            durationShared.value > 0
+          ) {
+            panAxis.value = 'horizontal';
+            scrubStartSecShared.value = currentTimeShared.value;
+            scrubTargetSecShared.value = currentTimeShared.value;
+            runOnJS(clearControlTimeout)();
+            return;
+          }
+
+          const isLeftSide = event.x < (gestureWidth.value || SCREEN_WIDTH) / 2;
+          if (isLeftSide && enableBrightnessGesture) {
+            panAxis.value = 'brightness';
             startBrightness.value = brightnessValue.value;
             runOnJS(setIsBrightnessVisible)(true);
-          } else {
+          } else if (!isLeftSide && enableVolumeGesture) {
+            panAxis.value = 'volume';
             startVolume.value = volumeValue.value;
             runOnJS(setIsVolumeVisible)(true);
+          } else {
+            panAxis.value = 'none';
           }
         })
-        .onUpdate((event) => {
+        .onUpdate(event => {
           'worklet';
           if (is2xActiveShared.value || !isPanActive.value) {
             return;
           }
-          const isLeftSide = event.x < (gestureWidth.value || SCREEN_WIDTH) / 2;
-          const change = -event.translationY / SWIPE_RANGE;
 
-          if (isLeftSide) {
-            // Brightness control
+          if (panAxis.value === 'horizontal') {
+            const width = Math.max(240, gestureWidth.value || SCREEN_WIDTH);
+            const dur = durationShared.value;
+            if (dur <= 0) return;
+            const spanSeconds = Math.min(180, Math.max(45, dur * 0.45));
+            const rawDelta = (event.translationX / width) * spanSeconds;
+            const target = Math.max(
+              0,
+              Math.min(dur, scrubStartSecShared.value + rawDelta),
+            );
+            scrubTargetSecShared.value = target;
+            runOnJS(updateScrubBadge)(
+              true,
+              target,
+              target - scrubStartSecShared.value,
+            );
+            return;
+          }
+
+          const change = -event.translationY / SWIPE_RANGE;
+          if (panAxis.value === 'brightness') {
             const newBrightness = Math.max(
               0,
               Math.min(1, startBrightness.value + change),
             );
             brightnessValue.value = newBrightness;
             runOnJS(updateSystemBrightness)(newBrightness);
-          } else {
-            // Volume control
+          } else if (panAxis.value === 'volume') {
             const newVolume = Math.max(
               0,
               Math.min(maxVolume, startVolume.value + change),
@@ -756,8 +877,20 @@ const Gestures = ({
             runOnJS(updateSystemVolume)(newVolume);
           }
         })
+        .onEnd(() => {
+          'worklet';
+          if (panAxis.value === 'horizontal') {
+            const target = scrubTargetSecShared.value;
+            panAxis.value = 'none';
+            runOnJS(commitHorizontalScrub)(target);
+          }
+        })
         .onFinalize(() => {
           'worklet';
+          if (panAxis.value === 'horizontal') {
+            runOnJS(updateScrubBadge)(false, 0, 0);
+          }
+          panAxis.value = 'none';
           isPanActive.value = false;
           is2xActiveShared.value = false;
           runOnJS(handleTouchUp)();
@@ -770,97 +903,71 @@ const Gestures = ({
       disableGesture,
       is2xActiveShared,
       isPanActive,
+      panAxis,
+      enableBrightnessGesture,
+      enableVolumeGesture,
+      enableHorizontalSeekGesture,
+      seekEnabled,
+      currentTimeShared,
+      durationShared,
+      scrubStartSecShared,
+      scrubTargetSecShared,
+      clearControlTimeout,
       handleTouchDown,
       handleTouchMove,
       handleTouchUp,
       cancel2x,
       updateSystemBrightness,
       updateSystemVolume,
+      updateScrubBadge,
+      commitHorizontalScrub,
       maxVolume,
     ],
   );
 
-  // Initialize and store original settings
   useEffect(() => {
     let mounted = true;
-
-    const initializeSettings = async () => {
-      try {
-        const [currentVolume, currentBrightness] = await Promise.all([
-          VolumeManager.getVolume(),
-          Brightness.getBrightnessAsync(),
-        ]);
-
-        if (mounted) {
-          // Store original values
-          originalSettings.current = {
-            volume: currentVolume.volume,
-            brightness: currentBrightness,
-          };
-
-          // Set initial values
-          volumeValue.value = currentVolume.volume;
-          lastSystemVolume.current = currentVolume.volume;
-          brightnessValue.value = currentBrightness;
-          setDisplayVolume(currentVolume.volume);
-          setDisplayBrightness(currentBrightness);
-
-          console.log('Original settings stored:🔥', {
-            volume: currentVolume,
-            brightness: currentBrightness,
-          });
-        }
-      } catch (error) {
-        console.error('Error initializing settings:', error);
-      }
-    };
-
-    initializeSettings();
+    Promise.all([
+      VolumeManager.getVolume(),
+      Brightness.getBrightnessAsync(),
+    ])
+      .then(([currentVolume, currentBrightness]) => {
+        if (!mounted) return;
+        originalSettings.current = {
+          volume: currentVolume.volume,
+          brightness: currentBrightness,
+        };
+        volumeValue.value = currentVolume.volume;
+        lastSystemVolume.current = currentVolume.volume;
+        brightnessValue.value = currentBrightness;
+        setDisplayVolume(currentVolume.volume);
+        setDisplayBrightness(currentBrightness);
+      })
+      .catch(() => {});
 
     return () => {
       mounted = false;
     };
-  }, []);
+  }, [brightnessValue, volumeValue]);
 
-  // Cleanup useEffect
   useEffect(() => {
     return () => {
-      if (skipTimeoutRef.current) {
-        clearTimeout(skipTimeoutRef.current);
-      }
-      if (rippleHideRef.current) {
-        clearTimeout(rippleHideRef.current);
-      }
-      if (tapActionTimeout.current) {
-        clearTimeout(tapActionTimeout.current);
-      }
-      if (longPressTimeoutRef.current) {
-        clearTimeout(longPressTimeoutRef.current);
-      }
+      if (skipTimeoutRef.current) clearTimeout(skipTimeoutRef.current);
+      if (rippleHideRef.current) clearTimeout(rippleHideRef.current);
+      if (tapActionTimeout.current) clearTimeout(tapActionTimeout.current);
+      if (longPressTimeoutRef.current) clearTimeout(longPressTimeoutRef.current);
+      if (toastHideTimerRef.current) clearTimeout(toastHideTimerRef.current);
     };
-  }, []);
+  }, [tapActionTimeout]);
 
-  // Memoize container styles
   const containerStyle = useMemo(
     () => ({
       width: '100%' as const,
-      height: '70%' as const,
+      height: fullSurface ? ('100%' as const) : ('70%' as const),
     }),
-    [],
+    [fullSurface],
   );
 
-  const gestureContainerStyle = useMemo(
-    () => ({
-      position: 'relative' as const,
-      width: '100%' as const,
-      height: '100%' as const,
-      flexDirection: 'row' as const,
-    }),
-    [],
-  );
-
-  // Records the real width of the tap surface. Fires again on rotation and on
-  // entering/leaving fullscreen, which is what keeps the midpoint honest.
   const handleGestureLayout = useCallback(
     (event: LayoutChangeEvent) => {
       gestureWidth.value = event.nativeEvent.layout.width;
@@ -871,32 +978,41 @@ const Gestures = ({
   const pinchGesture = useMemo(
     () =>
       Gesture.Pinch()
-        .enabled(true)
+        .enabled(enablePinchToZoom && !disableGesture)
         .shouldCancelWhenOutside(false)
         .onStart(() => {
           'worklet';
           zoomStartScale.value = zoomScale.value;
           runOnJS(clearControlTimeout)();
         })
-        .onUpdate((event) => {
+        .onUpdate(event => {
           'worklet';
-          // Keep the original view as the minimum, but intentionally do not
-          // impose a maximum so the user controls how far to zoom.
-          zoomScale.value = Math.max(1, zoomStartScale.value * event.scale);
+          zoomScale.value = Math.max(1, Math.min(2.5, zoomStartScale.value * event.scale));
         })
         .onFinalize(() => {
           'worklet';
-          zoomStartScale.value = zoomScale.value;
+          const currentScale = zoomScale.value;
+          if (currentScale < 1.08) {
+            zoomScale.value = withTiming(1, { duration: 160 });
+          }
+          zoomStartScale.value = currentScale < 1.08 ? 1 : currentScale;
+          runOnJS(handlePinchFinalize)(currentScale);
           runOnJS(setControlTimeout)();
         }),
-    [clearControlTimeout, setControlTimeout, zoomScale, zoomStartScale],
+    [
+      enablePinchToZoom,
+      disableGesture,
+      clearControlTimeout,
+      setControlTimeout,
+      zoomScale,
+      zoomStartScale,
+      handlePinchFinalize,
+    ],
   );
 
   const tapGesture = useMemo(
     () =>
       Gesture.Tap()
-        // Tapping to show/hide controls is not an optional swipe gesture.
-        // The locked player does not render this component at all.
         .enabled(true)
         .maxDuration(250)
         .maxDistance(14)
@@ -918,27 +1034,36 @@ const Gestures = ({
     [panGesture, pinchGesture, tapGesture],
   );
 
-  const visualOverlayStyle = useMemo(
-    () => ({
-      position: 'absolute' as const,
-      top: 0,
-      right: 0,
-      bottom: 0,
-      left: 0,
-      zIndex: 100000,
-    }),
-    [],
-  );
+  const deltaRounded = Math.round(scrubOverlay.deltaSec);
+  const deltaSign = deltaRounded >= 0 ? '+' : '-';
+  const deltaText = `(${deltaSign}${formatScrubTime(Math.abs(deltaRounded))})`;
 
   return (
     <>
-      <GestureHandlerRootView style={containerStyle}>
+      <View style={containerStyle}>
         <GestureDetector gesture={composedGesture}>
-          <View style={gestureContainerStyle} onLayout={handleGestureLayout} />
+          <View
+            style={{
+              position: 'relative',
+              width: '100%',
+              height: '100%',
+              flexDirection: 'row',
+            }}
+            onLayout={handleGestureLayout}
+          />
         </GestureDetector>
-      </GestureHandlerRootView>
+      </View>
 
-      <View style={visualOverlayStyle} pointerEvents="none">
+      <View
+        style={{
+          position: 'absolute',
+          top: 0,
+          right: 0,
+          bottom: 0,
+          left: 0,
+          zIndex: 100000,
+        }}
+        pointerEvents="none">
         <Ripple
           visible={rippleVisible && isLeftRipple}
           isLeft={true}
@@ -949,12 +1074,123 @@ const Gestures = ({
           isLeft={false}
           totalTime={totalSkipTime}
         />
+
         {toastMessage ? (
           <Animated.View
-            style={[toastContainerStyle as any, toastAnimatedStyle]}>
-            <Text style={toastTextStyle}>{toastMessage}</Text>
+            style={[
+              {
+                position: 'absolute',
+                width: '100%',
+                top: 44,
+                justifyContent: 'center',
+                alignItems: 'center',
+                paddingHorizontal: 12,
+                zIndex: 1200,
+              },
+              toastAnimatedStyle,
+            ]}>
+            <View
+              style={{
+                borderRadius: 999,
+                overflow: 'hidden',
+                paddingHorizontal: 16,
+                paddingVertical: 7,
+                backgroundColor:
+                  toastAccent === 'speed'
+                    ? 'rgba(15, 23, 42, 0.84)'
+                    : 'rgba(15, 23, 42, 0.78)',
+                borderWidth: 1,
+                borderColor:
+                  toastAccent === 'speed'
+                    ? 'rgba(244, 63, 94, 0.65)'
+                    : 'rgba(14, 165, 233, 0.55)',
+              }}>
+              <LinearGradient
+                colors={
+                  toastAccent === 'speed'
+                    ? ['rgba(244, 63, 94, 0.25)', 'rgba(245, 158, 11, 0.16)']
+                    : ['rgba(14, 165, 233, 0.22)', 'rgba(16, 185, 129, 0.16)']
+                }
+                start={{ x: 0, y: 0 }}
+                end={{ x: 1, y: 0 }}
+                style={{
+                  position: 'absolute',
+                  top: 0,
+                  left: 0,
+                  right: 0,
+                  bottom: 0,
+                }}
+              />
+              <Text
+                style={{
+                  color: toastAccent === 'speed' ? '#FCA5A5' : '#BAE6FD',
+                  fontSize: 15,
+                  fontWeight: '800',
+                  letterSpacing: 0.4,
+                }}>
+                {toastMessage}
+              </Text>
+            </View>
           </Animated.View>
         ) : null}
+
+        {scrubOverlay.visible ? (
+          <View
+            style={{
+              position: 'absolute',
+              top: 0,
+              left: 0,
+              right: 0,
+              bottom: 0,
+              justifyContent: 'center',
+              alignItems: 'center',
+              zIndex: 1100,
+            }}>
+            <View
+              style={{
+                paddingHorizontal: 22,
+                paddingVertical: 12,
+                borderRadius: 22,
+                overflow: 'hidden',
+                backgroundColor: 'rgba(15, 23, 42, 0.84)',
+                borderWidth: 1,
+                borderColor: 'rgba(14, 165, 233, 0.5)',
+                alignItems: 'center',
+              }}>
+              <LinearGradient
+                colors={['rgba(14, 165, 233, 0.18)', 'rgba(16, 185, 129, 0.12)']}
+                start={{ x: 0, y: 0 }}
+                end={{ x: 1, y: 1 }}
+                style={{
+                  position: 'absolute',
+                  top: 0,
+                  left: 0,
+                  right: 0,
+                  bottom: 0,
+                }}
+              />
+              <Text
+                style={{
+                  color: '#F8FAFC',
+                  fontSize: 22,
+                  fontWeight: '800',
+                  letterSpacing: 0.5,
+                }}>
+                {formatScrubTime(scrubOverlay.targetSec)}
+              </Text>
+              <Text
+                style={{
+                  marginTop: 2,
+                  color: deltaRounded >= 0 ? '#10B981' : '#F43F5E',
+                  fontSize: 13,
+                  fontWeight: '700',
+                }}>
+                {deltaText}
+              </Text>
+            </View>
+          </View>
+        ) : null}
+
         <ControlOverlay
           value={displayVolume}
           maximum={maxVolume}

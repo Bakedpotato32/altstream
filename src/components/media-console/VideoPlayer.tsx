@@ -115,7 +115,17 @@ const AnimatedVideoPlayer = (
     hideAllControlls = false,
     onSeekSnap,
     skips,
+    renderMobileHud,
+    holdSpeedRate = 2.0,
+    enableBrightnessGesture = true,
+    enableVolumeGesture = true,
+    enableSeekGesture = true,
+    enableHoldSpeedGesture = true,
+    enablePinchToZoom = true,
+    onPinchZoomSnap,
   } = props;
+
+  const useMobileCustomHud = !Platform.isTV && typeof renderMobileHud === 'function';
 
   const localVideoView = useRef<View>(null);
   const ambientView = props.nativeVideoViewRef || localVideoView;
@@ -855,6 +865,16 @@ const AnimatedVideoPlayer = (
     [currentTime, rewindTime, seekVideo],
   );
 
+  const handleScrubSeek = useCallback(
+    (targetSec: number) => {
+      const target = clampTimelineSeek(targetSec, timelineRef.current);
+      if (target === undefined) return;
+      setCurrentTime(target);
+      seekVideo(target);
+    },
+    [seekVideo],
+  );
+
   // Memoize onBuffer callback
   const onBuffer = useCallback((e: {isBuffering: boolean}) => {
     setBuffering(e.isBuffering);
@@ -1002,9 +1022,80 @@ const AnimatedVideoPlayer = (
             </Animated.View>
           )}
         </Animated.View>
-        {!hideAllControlls && !disableOverlay && <Overlay animations={animations} />}
-        {
+        {useMobileCustomHud ? (
           <>
+            <Error error={error} />
+            {!hideAllControlls && (
+              <Gestures
+                maxVolume={volumeBoostAvailable ? 2 : 1}
+                onVolumeBoostChange={setVolumeBoost}
+                forward={forward}
+                rewind={rewind}
+                togglePlayPause={togglePlayPause}
+                doubleTapTime={doubleTapTime}
+                seekerWidth={seekerWidth}
+                rewindTime={rewindTime}
+                toggleControls={toggleControls}
+                tapActionTimeout={tapActionTimeout}
+                tapAnywhereToPause={tapAnywhereToPause}
+                showControls={showControls}
+                seekEnabled={timeline.canSeek && enableSeekGesture}
+                seekButtonsEnabled={false}
+                disableGesture={disableGesture}
+                baseRate={rate}
+                setPlayback={setPlaybackRate}
+                clearControlTimeout={clearControlTimeout}
+                setControlTimeout={setControlTimeout}
+                zoomScale={zoomScale}
+                zoomStartScale={zoomStartScale}
+                onSkipFeedback={handleSkipFeedback}
+                holdSpeedRate={holdSpeedRate}
+                enableBrightnessGesture={enableBrightnessGesture}
+                enableVolumeGesture={enableVolumeGesture}
+                enableHorizontalSeekGesture={enableSeekGesture}
+                enableHoldSpeedGesture={enableHoldSpeedGesture}
+                enablePinchToZoom={enablePinchToZoom}
+                onPinchZoomSnap={onPinchZoomSnap}
+                currentTime={currentTime}
+                duration={duration}
+                onScrubSeek={handleScrubSeek}
+                fullSurface={true}
+              />
+            )}
+            {renderMobileHud!({
+              paused: _paused,
+              loading,
+              buffering,
+              currentTime,
+              duration,
+              cachedDuration,
+              timeline,
+              seeking,
+              seekPreviewTime,
+              seekThumbnailUri,
+              seekThumbnailLoading,
+              showControls,
+              showTimeRemaining: _showTimeRemaining,
+              isFullscreen: _isFullscreen,
+              hideAllControls: hideAllControlls,
+              togglePlayPause,
+              toggleControls,
+              setShowControls,
+              toggleTimer,
+              toggleFullscreen,
+              resetControlTimeout,
+              clearControlTimeout,
+              seekVideo: handleScrubSeek,
+              rewind,
+              forward,
+              seekPanHandlers: seekPanResponder.panHandlers,
+              seekerWidth,
+              setSeekerWidth,
+            })}
+          </>
+        ) : (
+          <>
+            {!hideAllControlls && !disableOverlay && <Overlay animations={animations} />}
             <Error error={error} />
             {!hideAllControlls && (
               <>
@@ -1101,20 +1192,20 @@ const AnimatedVideoPlayer = (
                 />
               </>
             )}
+            {!hideAllControlls && !disablePlayPause && !disableSeekButtons && timeline.canSeek ? (
+              <SeekControls
+                size={54 * controlScale}
+                seekSeconds={rewindTime}
+                onPressRewind={rewind}
+                onPressForward={forward}
+                resetControlTimeout={resetControlTimeout}
+                showControls={showControls && !loading}
+                skipFeedbackLeft={skipFeedbackLeft}
+                skipFeedbackRight={skipFeedbackRight}
+              />
+            ) : null}
           </>
-        }
-        {!hideAllControlls && !disablePlayPause && !disableSeekButtons && timeline.canSeek ? (
-          <SeekControls
-            size={54 * controlScale}
-            seekSeconds={rewindTime}
-            onPressRewind={rewind}
-            onPressForward={forward}
-            resetControlTimeout={resetControlTimeout}
-            showControls={showControls && !loading}
-            skipFeedbackLeft={skipFeedbackLeft}
-            skipFeedbackRight={skipFeedbackRight}
-          />
-        ) : null}
+        )}
       </View>
     </PlatformSupport>
   );

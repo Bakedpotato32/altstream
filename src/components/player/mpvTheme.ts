@@ -1,0 +1,97 @@
+import type {MpvAspectMode, MpvHudTheme} from '../../lib/storage';
+
+export const MPV_PALETTE = {
+  sky: '#0EA5E9',
+  emerald: '#10B981',
+  amber: '#F59E0B',
+  coral: '#F43F5E',
+  cyan: '#06B6D4',
+  yellow: '#FACC15',
+} as const;
+
+export interface MpvGlassTokens {
+  isDark: boolean;
+  surfaceBg: string;
+  surfaceStrongBg: string;
+  chipBg: string;
+  chipActiveBg: string;
+  sheenColors: [string, string];
+  border: string;
+  borderStrong: string;
+  textPrimary: string;
+  textSecondary: string;
+  textMuted: string;
+  trackBg: string;
+  drawerBg: string;
+  scrimTop: [string, string];
+  scrimBottom: [string, string];
+}
+
+const DARK_GLASS: MpvGlassTokens = {
+  isDark: true,
+  surfaceBg: 'rgba(15, 23, 42, 0.70)',
+  surfaceStrongBg: 'rgba(15, 23, 42, 0.86)',
+  chipBg: 'rgba(30, 41, 59, 0.72)',
+  chipActiveBg: 'rgba(14, 165, 233, 0.24)',
+  sheenColors: ['rgba(255, 255, 255, 0.14)', 'rgba(255, 255, 255, 0.02)'],
+  border: 'rgba(255, 255, 255, 0.18)',
+  borderStrong: 'rgba(14, 165, 233, 0.55)',
+  textPrimary: '#F8FAFC',
+  textSecondary: '#E2E8F0',
+  textMuted: '#94A3B8',
+  trackBg: 'rgba(255, 255, 255, 0.22)',
+  drawerBg: 'rgba(15, 23, 42, 0.88)',
+  scrimTop: ['rgba(2, 6, 23, 0.68)', 'rgba(2, 6, 23, 0)'],
+  scrimBottom: ['rgba(2, 6, 23, 0)', 'rgba(2, 6, 23, 0.76)'],
+};
+
+const LIGHT_GLASS: MpvGlassTokens = {
+  isDark: false,
+  surfaceBg: 'rgba(248, 250, 252, 0.84)',
+  surfaceStrongBg: 'rgba(255, 255, 255, 0.92)',
+  chipBg: 'rgba(241, 245, 249, 0.88)',
+  chipActiveBg: 'rgba(14, 165, 233, 0.16)',
+  sheenColors: ['rgba(255, 255, 255, 0.82)', 'rgba(224, 242, 254, 0.42)'],
+  border: 'rgba(15, 23, 42, 0.12)',
+  borderStrong: 'rgba(14, 165, 233, 0.60)',
+  textPrimary: '#0F172A',
+  textSecondary: '#334155',
+  textMuted: '#64748B',
+  trackBg: 'rgba(15, 23, 42, 0.16)',
+  drawerBg: 'rgba(248, 250, 252, 0.92)',
+  scrimTop: ['rgba(15, 23, 42, 0.35)', 'rgba(15, 23, 42, 0)'],
+  scrimBottom: ['rgba(15, 23, 42, 0)', 'rgba(15, 23, 42, 0.45)'],
+};
+
+export function getMpvGlassTokens(theme: MpvHudTheme = 'dark'): MpvGlassTokens {
+  return theme === 'light' ? LIGHT_GLASS : DARK_GLASS;
+}
+
+export function formatMpvTime(totalSeconds: number, forceHours = false): string {
+  const negative = totalSeconds < 0;
+  const safe = Math.max(0, Math.floor(Math.abs(totalSeconds)));
+  const hours = Math.floor(safe / 3600);
+  const mins = Math.floor((safe % 3600) / 60);
+  const secs = safe % 60;
+  const pad = (n: number) => (n < 10 ? `0${n}` : `${n}`);
+  const formatted =
+    hours > 0 || forceHours
+      ? `${hours}:${pad(mins)}:${pad(secs)}`
+      : `${pad(mins)}:${pad(secs)}`;
+  return negative ? `-${formatted}` : formatted;
+}
+
+export function getAspectLabel(mode: MpvAspectMode): string {
+  switch (mode) {
+    case 'fill':
+      return 'Fill';
+    case 'stretch':
+      return 'Stretch';
+    case '16:9':
+      return '16:9';
+    case '4:3':
+      return '4:3';
+    default:
+      return 'Fit';
+  }
+}

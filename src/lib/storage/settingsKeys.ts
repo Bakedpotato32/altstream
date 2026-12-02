@@ -54,6 +54,18 @@ export enum SettingsKeys {
   PLAYER_MANUAL_ORIENTATION = 'playerManualOrientation',
   PLAYER_CONTROL_STYLE = 'playerControlStyle',
   HIDDEN_PLAYER_CONTROLS = 'hiddenPlayerControls',
+  MPV_ASPECT_MODE = 'mpvAspectMode',
+  MPV_HUD_TIMEOUT_SEC = 'mpvHudTimeoutSec',
+  MPV_SKIP_INTRO_SECONDS = 'mpvSkipIntroSeconds',
+  MPV_HOLD_SPEED_RATE = 'mpvHoldSpeedRate',
+  MPV_HUD_THEME = 'mpvHudTheme',
+  MPV_SHOW_CLOCK_BATTERY = 'mpvShowClockBattery',
+  MPV_PINCH_TO_ZOOM = 'mpvPinchToZoom',
+  MPV_GESTURE_BRIGHTNESS = 'mpvGestureBrightness',
+  MPV_GESTURE_VOLUME = 'mpvGestureVolume',
+  MPV_GESTURE_SEEK = 'mpvGestureSeek',
+  MPV_GESTURE_HOLD_SPEED = 'mpvGestureHoldSpeed',
+  MPV_SHOW_STATS = 'mpvShowStats',
 
   // Quality settings
   EXCLUDED_QUALITIES = 'excludedQualities',

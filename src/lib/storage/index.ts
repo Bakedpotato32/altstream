@@ -20,8 +20,19 @@ export {
   PLAYBACK_SPEED_MAX,
   PLAYBACK_SPEED_STEP,
   PLAYER_RESIZE_MODES,
+  MPV_ASPECT_MODES,
+  MPV_HUD_TIMEOUT_OPTIONS,
+  MPV_SKIP_INTRO_OPTIONS,
+  MPV_HOLD_SPEED_OPTIONS,
+  MPV_HUD_THEMES,
 } from './SettingsStorage';
-export type {SettingsKeys, PlayerResizeMode, DiscoveryMode} from './SettingsStorage';
+export type {
+  SettingsKeys,
+  PlayerResizeMode,
+  DiscoveryMode,
+  MpvAspectMode,
+  MpvHudTheme,
+} from './SettingsStorage';
 
 // Export WatchListStorage
 export {
