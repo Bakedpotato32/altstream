@@ -63,7 +63,7 @@ jobs:
         run: |
           set -euo pipefail
           for attempt in 1 2 3; do
-            if sdkmanager --install 'cmake;3.22.1' && "$ANDROID_HOME/cmake/3.22.1/bin/cmake" --version; then
+            if sdkmanager --install 'cmake;3.22.1' 'ndk;27.1.12297006' && "$ANDROID_HOME/cmake/3.22.1/bin/cmake" --version && [ -d "$ANDROID_HOME/ndk/27.1.12297006" ]; then
               break
             fi
             if [ "$attempt" -eq 3 ]; then
