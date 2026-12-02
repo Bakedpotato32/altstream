@@ -1,12 +1,11 @@
 import React, {useEffect, useMemo, useRef} from 'react';
-import {StyleSheet, Text} from 'react-native';
+import {Text} from 'react-native';
 import Animated, {
   useAnimatedStyle,
   useSharedValue,
   withSpring,
   withTiming,
 } from 'react-native-reanimated';
-import LinearGradient from 'react-native-linear-gradient';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
 import type {MpvHudTheme} from '../../lib/storage';
@@ -15,8 +14,7 @@ import {
   type NormalizedSkipInterval,
 } from '../../lib/player/skipTimes';
 import {ALTSTREAM_SPRING} from '../ui/altstreamTheme';
-import {BouncyPressable} from '../ui/BouncyPressable';
-import {haptics} from '../ui/haptics';
+import {WaterDropButton} from './WaterDropButton';
 import {getMpvGlassTokens, MPV_PALETTE} from './mpvTheme';
 
 export interface AutoSkipToastState {
@@ -132,15 +130,18 @@ export const SmartSkipOverlay = ({
         <Animated.View
           pointerEvents={pillVisible ? 'auto' : 'none'}
           style={pillStyle}>
-          <BouncyPressable
-            accessibilityRole="button"
+          <WaterDropButton
             accessibilityLabel={pillLabel}
-            focusable={pillVisible}
             disabled={!pillVisible}
-            importantForAccessibility={pillVisible ? 'yes' : 'no-hide-descendants'}
+            hapticPreset="bouncySuccess"
+            backgroundColor="rgba(15, 23, 42, 0.42)"
+            rimColor="rgba(255, 255, 255, 0.38)"
+            sheenColors={[
+              'rgba(245, 158, 11, 0.72)',
+              'rgba(244, 63, 94, 0.76)',
+            ]}
             onPress={() => {
               if (!activeInterval) return;
-              haptics.bouncySuccess();
               onSkipPress(activeInterval);
             }}
             style={{
@@ -150,25 +151,12 @@ export const SmartSkipOverlay = ({
               paddingHorizontal: 16,
               paddingVertical: 10,
               borderRadius: 999,
-              overflow: 'hidden',
-              backgroundColor: 'rgba(15, 23, 42, 0.42)',
-              borderWidth: 1,
-              borderColor: 'rgba(255, 255, 255, 0.38)',
               shadowColor: MPV_PALETTE.coral,
               shadowOffset: {width: 0, height: 6},
               shadowOpacity: 0.4,
               shadowRadius: 12,
               elevation: 10,
             }}>
-            <LinearGradient
-              colors={[
-                'rgba(245, 158, 11, 0.88)',
-                'rgba(244, 63, 94, 0.90)',
-              ]}
-              start={{x: 0, y: 0}}
-              end={{x: 1, y: 0}}
-              style={StyleSheet.absoluteFill}
-            />
             <Ionicons name="play-forward" size={15} color="#FFFFFF" />
             <Text
               style={{
@@ -179,7 +167,7 @@ export const SmartSkipOverlay = ({
               }}>
               {pillLabel}
             </Text>
-          </BouncyPressable>
+          </WaterDropButton>
         </Animated.View>
       )}
 
@@ -187,15 +175,15 @@ export const SmartSkipOverlay = ({
         <Animated.View
           pointerEvents={toastVisible ? 'auto' : 'none'}
           style={toastStyle}>
-          <BouncyPressable
-            accessibilityRole="button"
+          <WaterDropButton
             accessibilityLabel={`${displayToast.label}. Tap to undo`}
-            focusable={toastVisible}
             disabled={!toastVisible}
-            importantForAccessibility={toastVisible ? 'yes' : 'no-hide-descendants'}
+            hapticPreset="softSelect"
+            backgroundColor={tokens.surfaceStrongBg}
+            rimColor="rgba(251, 191, 36, 0.65)"
+            sheenColors={tokens.sheenColors}
             onPress={() => {
               if (!undoToast) return;
-              haptics.softSelect();
               onUndoPress(undoToast.returnToSec);
             }}
             style={{
@@ -206,20 +194,7 @@ export const SmartSkipOverlay = ({
               paddingRight: 14,
               paddingVertical: 9,
               borderRadius: 999,
-              overflow: 'hidden',
-              backgroundColor: tokens.surfaceStrongBg,
-              borderWidth: 1,
-              borderColor: 'rgba(251, 191, 36, 0.60)',
-              shadowColor: '#000',
-              shadowOffset: {width: 0, height: 6},
-              shadowOpacity: 0.35,
-              shadowRadius: 12,
-              elevation: 10,
             }}>
-            <LinearGradient
-              colors={tokens.sheenColors}
-              style={StyleSheet.absoluteFill}
-            />
             <Ionicons
               name="checkmark-circle"
               size={15}
@@ -249,7 +224,7 @@ export const SmartSkipOverlay = ({
               }}>
               Undo
             </Text>
-          </BouncyPressable>
+          </WaterDropButton>
         </Animated.View>
       )}
     </Animated.View>

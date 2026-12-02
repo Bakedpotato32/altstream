@@ -1,8 +1,15 @@
 import {useVerificationConsentStore} from '../zustand/verificationConsentStore';
-import {registerWafOperation} from '../services/wafSession';
+import {
+  getSuppressedVerification,
+  guardWafPrompts,
+  registerWafOperation,
+  type SuppressedVerificationInfo,
+} from '../services/wafSession';
 import {useWafStore} from '../zustand/wafStore';
 
-export type ProviderSearchOutcome<T> = {posts: T[]} | {error: string};
+export type ProviderSearchOutcome<T> =
+  | {posts: T[]}
+  | {error: string; verificationRequired?: SuppressedVerificationInfo};
 
 /**
  * Searches providers a few at a time. The sandbox runs two invokes at once and
@@ -18,6 +25,7 @@ export const runProviderSearches = async <P, T>({
   concurrency = 2,
   timeoutMs = 25_000,
   signal,
+  suppressVerificationPrompts = false,
   search,
   onSettled,
 }: {
@@ -25,6 +33,7 @@ export const runProviderSearches = async <P, T>({
   concurrency?: number;
   timeoutMs?: number;
   signal: AbortSignal;
+  suppressVerificationPrompts?: boolean;
   search: (provider: P, signal: AbortSignal) => Promise<T[]>;
   onSettled: (provider: P, outcome: ProviderSearchOutcome<T>) => void;
 }): Promise<void> => {
@@ -32,6 +41,9 @@ export const runProviderSearches = async <P, T>({
   // once, so dismissing a captcha also covers searches not started yet.
   const jobs = providers.map(provider => {
     const controller = new AbortController();
+    if (suppressVerificationPrompts) {
+      guardWafPrompts(controller.signal, () => false);
+    }
     return {
       provider,
       controller,
@@ -89,9 +101,19 @@ export const runProviderSearches = async <P, T>({
         aborted,
       ]).then(
         (posts): ProviderSearchOutcome<T> => ({posts}),
-        (error: any): ProviderSearchOutcome<T> => ({
-          error: timedOut ? 'Timed out' : error?.message || 'Failed to search',
-        }),
+        (error: any): ProviderSearchOutcome<T> => {
+          const verificationRequired = getSuppressedVerification(
+            controller.signal,
+          );
+          return {
+            error: timedOut
+              ? 'Timed out'
+              : verificationRequired
+                ? 'Verification needed'
+                : error?.message || 'Failed to search',
+            ...(verificationRequired ? {verificationRequired} : null),
+          };
+        },
       );
       if (!signal.aborted) onSettled(provider, outcome);
     } finally {

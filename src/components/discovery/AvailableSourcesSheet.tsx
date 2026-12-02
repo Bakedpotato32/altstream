@@ -1,62 +1,82 @@
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
+import {useNavigation, type NavigationProp} from '@react-navigation/native';
+import {StatusBar} from 'expo-status-bar';
 import React, {useCallback, useEffect, useMemo, useRef, useState} from 'react';
 import {
-  ActivityIndicator,
   FlatList,
-  Image,
   Modal,
-  Pressable,
   ScrollView,
+  StyleSheet,
+  Text,
   TextInput,
   View,
 } from 'react-native';
 import LinearGradient from 'react-native-linear-gradient';
+import Animated, {
+  FadeIn,
+  FadeInDown,
+  FadeOut,
+  useAnimatedStyle,
+  useSharedValue,
+  withTiming,
+} from 'react-native-reanimated';
+import {useSafeAreaInsets} from 'react-native-safe-area-context';
 import type {RootStackParamList} from '../../App';
-import {isTV} from '../../lib/tv';
-import {useTVFocusBorderColor} from '../../lib/tv/useTVFocusBorderColor';
-import {TVFocusable, TVFocusGuide} from '../tv';
-import {
-  ALTSTREAM_BORDERS,
-  ALTSTREAM_COLORS,
-  ALTSTREAM_GLASS,
-  ALTSTREAM_GRADIENTS,
-  ALTSTREAM_SHADOWS,
-  BouncyPressable,
-  FluidPressable,
-  haptics,
-} from '../ui';
-import {
-  getCachedProviderHealth,
-  isSkipOfflineProvidersEnabled,
-} from '../../lib/providers/providerHealth';
-import {showPrismToast} from '../../lib/zustand/prismToastStore';
-import AppText from '../ui/Text';
 import {
   buildSearchQueries,
-  extractAudioStreamTags,
   getShowMemory,
+  getSourcesPreferences,
+  matchesAudioPreference,
   normalizeTitle,
+  resetSourcesPreferences,
   resolveMatchedPostHeadless,
   saveShowMemory,
   scoreProviderMatch,
-  sortMatchedProviderPosts,
+  setSourcesPreferences,
+  sortAndRankSources,
   type DiscoveryItem,
   type DubBucketOption,
   type MatchedProviderPost,
+  type SourcesPreferences,
 } from '../../lib/discovery';
 import {useVisibleInstalledProviders} from '../../lib/hooks/useVisibleProviders';
-import {providerOrderKey} from '../../lib/providerOrder';
-import type {Post} from '../../lib/providers/types';
-import {runProviderSearches} from '../../lib/search/runProviderSearches';
-import {providerManager} from '../../lib/services/ProviderManager';
-import type {ProviderExtension} from '../../lib/storage/extensionStorage';
-import {settingsStorage} from '../../lib/storage';
-import {isExcludedQuality} from '../../lib/streamQuality';
 import {
   copyStreamUrlToClipboard,
   openStreamInExternalPlayer,
 } from '../../lib/player/externalHandoff';
+import {providerOrderKey} from '../../lib/providerOrder';
+import {
+  getCachedProviderHealth,
+  isSkipOfflineProvidersEnabled,
+  type ProviderHealthEntry,
+} from '../../lib/providers/providerHealth';
+import type {Post} from '../../lib/providers/types';
+import {runProviderSearches} from '../../lib/search/runProviderSearches';
+import {providerManager} from '../../lib/services/ProviderManager';
+import {openWebView} from '../../lib/services/wafResolver';
+import {settingsStorage} from '../../lib/storage';
+import type {ProviderExtension} from '../../lib/storage/extensionStorage';
+import {isExcludedQuality} from '../../lib/streamQuality';
+import {isTV} from '../../lib/tv';
+import {useTVFocusBorderColor} from '../../lib/tv/useTVFocusBorderColor';
 import useDiscoveryStore from '../../lib/zustand/discoveryStore';
+import {showPrismToast} from '../../lib/zustand/prismToastStore';
+import {LiquidRingSpinner} from '../player/LiquidRingSpinner';
+import {TVFocusable, TVFocusGuide} from '../tv';
+import {ALTSTREAM_COLORS, BouncyPressable, haptics} from '../ui';
+import {SourceResultCard} from './SourceResultCard';
+import {
+  SourcesCustomizeAccordion,
+  SourcesRefineAccordion,
+} from './SourcesCustomizationPanel';
+import {
+  formatEpisodeSubtitle,
+  type ProviderStatusEntry,
+  type SmartCategoryFilter,
+} from './sourcesUiHelpers';
+
+const SKY_EMERALD_GRADIENT = ['#0EA5E9', '#10B981'] as const;
+const CANVAS_GRADIENT = ['#F8FAFC', '#F0F9FF', '#ECFDF5'] as const;
 
 export interface AvailableSourcesSheetProps {
   visible: boolean;
@@ -74,69 +94,10 @@ export interface AvailableSourcesSheetProps {
   onOpenProviderInfo: (match: MatchedProviderPost) => void;
 }
 
-const DUB_PILL_TONES = [
-  {
-    bg: ALTSTREAM_COLORS.accents.skySoft,
-    border: ALTSTREAM_BORDERS.sky,
-    text: ALTSTREAM_COLORS.accents.skyDeep,
-  },
-  {
-    bg: ALTSTREAM_COLORS.accents.emeraldSoft,
-    border: ALTSTREAM_BORDERS.emerald,
-    text: ALTSTREAM_COLORS.accents.emeraldDeep,
-  },
-  {
-    bg: ALTSTREAM_COLORS.accents.amberSoft,
-    border: ALTSTREAM_BORDERS.amber,
-    text: ALTSTREAM_COLORS.accents.amberDeep,
-  },
-  {
-    bg: ALTSTREAM_COLORS.accents.coralSoft,
-    border: ALTSTREAM_BORDERS.coral,
-    text: ALTSTREAM_COLORS.accents.coralDeep,
-  },
-] as const;
-
-type ProviderStatus = 'queued' | 'searching' | 'done' | 'empty' | 'error';
-
-interface ProviderStatusEntry {
-  key: string;
-  name: string;
-  priority: boolean;
-  status: ProviderStatus;
-  count: number;
-  error?: string;
+interface InlineToastState {
+  message: string;
+  tone: 'sky' | 'emerald' | 'amber';
 }
-
-const QUALITY_BADGES: Record<
-  MatchedProviderPost['matchQuality'],
-  {label: string; bg: string; border: string; text: string}
-> = {
-  exact: {
-    label: 'Exact Match',
-    bg: ALTSTREAM_COLORS.accents.emeraldSoft,
-    border: 'rgba(16, 185, 129, 0.36)',
-    text: ALTSTREAM_COLORS.accents.emeraldDeep,
-  },
-  year: {
-    label: 'Year + Title',
-    bg: ALTSTREAM_COLORS.accents.skySoft,
-    border: 'rgba(14, 165, 233, 0.36)',
-    text: ALTSTREAM_COLORS.accents.skyDeep,
-  },
-  good: {
-    label: 'Strong Match',
-    bg: ALTSTREAM_COLORS.accents.cyanSoft,
-    border: 'rgba(6, 182, 212, 0.36)',
-    text: ALTSTREAM_COLORS.accents.cyanDeep,
-  },
-  partial: {
-    label: 'Partial',
-    bg: ALTSTREAM_COLORS.accents.amberSoft,
-    border: 'rgba(245, 158, 11, 0.36)',
-    text: ALTSTREAM_COLORS.accents.amberDeep,
-  },
-};
 
 export const AvailableSourcesSheet: React.FC<AvailableSourcesSheetProps> = ({
   visible,
@@ -150,10 +111,15 @@ export const AvailableSourcesSheet: React.FC<AvailableSourcesSheetProps> = ({
   onPlayStream,
   onOpenProviderInfo,
 }) => {
+  const insets = useSafeAreaInsets();
+  const rootNavigation = useNavigation<NavigationProp<RootStackParamList>>();
   const installedProviders = useVisibleInstalledProviders();
   const focusBorderColor = useTVFocusBorderColor();
   const priorityProviderKeys = useDiscoveryStore(
     state => state.priorityProviderKeys,
+  );
+  const togglePriorityProvider = useDiscoveryStore(
+    state => state.togglePriorityProvider,
   );
 
   const orderedProviders = useMemo(() => {
@@ -177,26 +143,185 @@ export const AvailableSourcesSheet: React.FC<AvailableSourcesSheetProps> = ({
     return sorted;
   }, [installedProviders, priorityProviderKeys]);
 
+  const [prefs, setPrefs] = useState<SourcesPreferences>(() =>
+    getSourcesPreferences(),
+  );
+  const [customizeOpen, setCustomizeOpen] = useState(false);
   const [manualOpen, setManualOpen] = useState(false);
   const [manualQuery, setManualQuery] = useState(item.title);
   const [activeQuery, setActiveQuery] = useState(item.title);
-  const [selectedProviderFilter, setSelectedProviderFilter] = useState<string>('all');
+  const [categoryFilter, setCategoryFilter] =
+    useState<SmartCategoryFilter>('all');
+  const [selectedProviderFilter, setSelectedProviderFilter] =
+    useState<string>('all');
   const [matches, setMatches] = useState<MatchedProviderPost[]>([]);
   const [showOtherMatches, setShowOtherMatches] = useState(false);
   const [statuses, setStatuses] = useState<ProviderStatusEntry[]>([]);
   const [isSearching, setIsSearching] = useState(false);
-  const [resolvingMatchKey, setResolvingMatchKey] = useState<string | null>(null);
+  const [resolvingMatchKey, setResolvingMatchKey] = useState<string | null>(
+    null,
+  );
   const [actionLoadingKey, setActionLoadingKey] = useState<string | null>(null);
-  const [copiedRowKey, setCopiedRowKey] = useState<string | null>(null);
+  const [expandedActionsKey, setExpandedActionsKey] = useState<string | null>(
+    null,
+  );
+  const [verifyingKey, setVerifyingKey] = useState<string | null>(null);
   const [expandedDubsByKey, setExpandedDubsByKey] = useState<
     Record<string, DubBucketOption[]>
   >({});
-  const [rowErrorByKey, setRowErrorByKey] = useState<Record<string, string>>({});
+  const [diagnosticsExpanded, setDiagnosticsExpanded] = useState(false);
+  const [inlineToast, setInlineToast] = useState<InlineToastState | null>(null);
+
   const abortRef = useRef<AbortController | null>(null);
   const resolveAbortRef = useRef<AbortController | null>(null);
   const manualInputRef = useRef<TextInput>(null);
   const resultsListRef = useRef<FlatList<MatchedProviderPost>>(null);
+  const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const runTokenRef = useRef(0);
+  const prefsRef = useRef(prefs);
+  prefsRef.current = prefs;
+
+  const progressAnim = useSharedValue(0.08);
+  const progressBarAnimatedStyle = useAnimatedStyle(() => ({
+    width: `${Math.round(progressAnim.value * 100)}%`,
+  }));
+
+  const showHubToast = useCallback(
+    (message: string, tone: InlineToastState['tone'] = 'amber') => {
+      const cleanMessage = message?.trim();
+      if (!cleanMessage) return;
+      if (toastTimerRef.current) {
+        clearTimeout(toastTimerRef.current);
+      }
+      setInlineToast({message: cleanMessage, tone});
+      toastTimerRef.current = setTimeout(() => {
+        setInlineToast(null);
+      }, 3400);
+      showPrismToast({
+        title: cleanMessage,
+        message: cleanMessage,
+        variant: tone === 'emerald' ? 'emerald' : tone === 'sky' ? 'sky' : 'orange',
+        icon:
+          tone === 'emerald'
+            ? 'check-circle'
+            : tone === 'sky'
+              ? 'information'
+              : 'alert-circle',
+      });
+    },
+    [],
+  );
+
+  const priorityRankMap = useMemo(
+    () => new Map(priorityProviderKeys.map((k, idx) => [k, idx])),
+    [priorityProviderKeys],
+  );
+  const priorityKeySet = useMemo(
+    () => new Set(priorityProviderKeys),
+    [priorityProviderKeys],
+  );
+  const healthByProviderKey = useMemo(() => {
+    const map = new Map<string, ProviderHealthEntry | undefined>();
+    for (const p of orderedProviders) {
+      map.set(providerOrderKey(p), getCachedProviderHealth(p));
+    }
+    return map;
+  }, [orderedProviders]);
+
+  const updatePreference = useCallback(
+    (patch: Partial<SourcesPreferences>) => {
+      const next = setSourcesPreferences(patch);
+      setPrefs(next);
+    },
+    [],
+  );
+
+  const searchOneProvider = useCallback(
+    async (
+      provider: ProviderExtension,
+      signal: AbortSignal,
+      queries: string[],
+      isManualRun: boolean,
+    ): Promise<Post[]> => {
+      const primary = queries[0] || item.title;
+      let posts = await providerManager.getSearchPosts({
+        searchQuery: primary,
+        page: 1,
+        providerValue: provider.value,
+        signal,
+      });
+
+      if (!isManualRun && queries.length > 1) {
+        const hasMatch = posts.some(p => scoreProviderMatch(item, p) !== null);
+        if (!hasMatch && !signal.aborted) {
+          const altPosts = await providerManager
+            .getSearchPosts({
+              searchQuery: queries[1],
+              page: 1,
+              providerValue: provider.value,
+              signal,
+            })
+            .catch(() => [] as Post[]);
+          if (altPosts.length > 0) {
+            posts = [...posts, ...altPosts];
+          }
+        }
+      }
+      return posts;
+    },
+    [item],
+  );
+
+  const scoreAndCollectPosts = useCallback(
+    (
+      provider: ProviderExtension,
+      posts: Post[],
+      queries: string[],
+      isManualRun: boolean,
+      cleanManual: string,
+    ): MatchedProviderPost[] => {
+      const pKey = providerOrderKey(provider);
+      const seenLinks = new Set<string>();
+      const scored: MatchedProviderPost[] = [];
+      const manualNormalized = normalizeTitle(cleanManual);
+
+      for (const post of posts) {
+        if (!post?.link || seenLinks.has(post.link)) continue;
+        seenLinks.add(post.link);
+
+        const match = scoreProviderMatch(item, post);
+        if (match) {
+          scored.push({
+            providerKey: pKey,
+            providerValue: provider.value,
+            providerName: provider.display_name,
+            providerIcon: provider.icon,
+            post,
+            score: match.score + (priorityKeySet.has(pKey) ? 15 : 0),
+            matchQuality: match.matchQuality,
+            matchedQuery: queries[0] || item.title,
+          });
+        } else if (
+          isManualRun &&
+          manualNormalized &&
+          normalizeTitle(post.title).includes(manualNormalized)
+        ) {
+          scored.push({
+            providerKey: pKey,
+            providerValue: provider.value,
+            providerName: provider.display_name,
+            providerIcon: provider.icon,
+            post,
+            score: 45 + (priorityKeySet.has(pKey) ? 15 : 0),
+            matchQuality: 'partial',
+            matchedQuery: cleanManual,
+          });
+        }
+      }
+      return scored;
+    },
+    [item, priorityKeySet],
+  );
 
   const startSearch = useCallback(
     (queryOverride?: string, seededMatch?: MatchedProviderPost) => {
@@ -216,17 +341,22 @@ export const AvailableSourcesSheet: React.FC<AvailableSourcesSheetProps> = ({
       setMatches(seededMatch ? [seededMatch] : []);
       setShowOtherMatches(false);
       setSelectedProviderFilter('all');
-      setRowErrorByKey({});
+      setCategoryFilter('all');
+      setExpandedActionsKey(null);
+      setDiagnosticsExpanded(false);
 
-      const prioritySet = new Set(priorityProviderKeys);
       setStatuses(
-        orderedProviders.map(p => ({
-          key: providerOrderKey(p),
-          name: p.display_name,
-          priority: prioritySet.has(providerOrderKey(p)),
-          status: 'searching',
-          count: 0,
-        })),
+        orderedProviders.map(p => {
+          const pKey = providerOrderKey(p);
+          return {
+            key: pKey,
+            name: p.display_name,
+            priority: priorityKeySet.has(pKey),
+            status: 'searching',
+            count: 0,
+            provider: p,
+          };
+        }),
       );
 
       if (orderedProviders.length === 0) {
@@ -235,97 +365,43 @@ export const AvailableSourcesSheet: React.FC<AvailableSourcesSheetProps> = ({
       }
 
       setIsSearching(true);
-      const rank = new Map(priorityProviderKeys.map((k, idx) => [k, idx]));
-
-      const searchOneProvider = async (
-        provider: ProviderExtension,
-        signal: AbortSignal,
-      ): Promise<Post[]> => {
-        const primary = queries[0] || item.title;
-        let posts = await providerManager.getSearchPosts({
-          searchQuery: primary,
-          page: 1,
-          providerValue: provider.value,
-          signal,
-        });
-
-        if (!isManualRun && queries.length > 1) {
-          const hasMatch = posts.some(p => scoreProviderMatch(item, p) !== null);
-          if (!hasMatch && !signal.aborted) {
-            const altPosts = await providerManager
-              .getSearchPosts({
-                searchQuery: queries[1],
-                page: 1,
-                providerValue: provider.value,
-                signal,
-              })
-              .catch(() => [] as Post[]);
-            if (altPosts.length > 0) {
-              posts = [...posts, ...altPosts];
-            }
-          }
-        }
-        return posts;
-      };
 
       runProviderSearches({
         providers: orderedProviders,
         concurrency: 4,
         timeoutMs: 8000,
         signal: controller.signal,
-        search: searchOneProvider,
+        suppressVerificationPrompts: prefsRef.current.silentVerificationSkip,
+        search: (provider, signal) =>
+          searchOneProvider(provider, signal, queries, isManualRun),
         onSettled: (provider, outcome) => {
           if (runTokenRef.current !== runToken) return;
           const pKey = providerOrderKey(provider);
 
           if ('error' in outcome) {
+            const needsVerify = Boolean(outcome.verificationRequired);
             setStatuses(prev =>
               prev.map(s =>
                 s.key === pKey
-                  ? {...s, status: 'error', error: outcome.error}
+                  ? {
+                      ...s,
+                      status: needsVerify ? 'verify' : 'error',
+                      error: outcome.error,
+                      verifyUrl: outcome.verificationRequired?.url,
+                    }
                   : s,
               ),
             );
             return;
           }
 
-          const seenLinks = new Set<string>();
-          const scored: MatchedProviderPost[] = [];
-          const manualNormalized = normalizeTitle(cleanManual);
-
-          for (const post of outcome.posts) {
-            if (!post?.link || seenLinks.has(post.link)) continue;
-            seenLinks.add(post.link);
-
-            const match = scoreProviderMatch(item, post);
-            if (match) {
-              scored.push({
-                providerKey: pKey,
-                providerValue: provider.value,
-                providerName: provider.display_name,
-                providerIcon: provider.icon,
-                post,
-                score: match.score + (prioritySet.has(pKey) ? 15 : 0),
-                matchQuality: match.matchQuality,
-                matchedQuery: queries[0] || item.title,
-              });
-            } else if (
-              isManualRun &&
-              manualNormalized &&
-              normalizeTitle(post.title).includes(manualNormalized)
-            ) {
-              scored.push({
-                providerKey: pKey,
-                providerValue: provider.value,
-                providerName: provider.display_name,
-                providerIcon: provider.icon,
-                post,
-                score: 45 + (prioritySet.has(pKey) ? 15 : 0),
-                matchQuality: 'partial',
-                matchedQuery: cleanManual,
-              });
-            }
-          }
+          const scored = scoreAndCollectPosts(
+            provider,
+            outcome.posts,
+            queries,
+            isManualRun,
+            cleanManual,
+          );
 
           setStatuses(prev =>
             prev.map(s =>
@@ -334,6 +410,8 @@ export const AvailableSourcesSheet: React.FC<AvailableSourcesSheetProps> = ({
                     ...s,
                     status: scored.length > 0 ? 'done' : 'empty',
                     count: scored.length,
+                    verifyUrl: undefined,
+                    error: undefined,
                   }
                 : s,
             ),
@@ -343,12 +421,18 @@ export const AvailableSourcesSheet: React.FC<AvailableSourcesSheetProps> = ({
             setMatches(prev => {
               const byKey = new Map<string, MatchedProviderPost>();
               for (const existing of prev) {
-                byKey.set(`${existing.providerKey}:${existing.post.link}`, existing);
+                byKey.set(
+                  `${existing.providerKey}:${existing.post.link}`,
+                  existing,
+                );
               }
               for (const incoming of scored) {
-                byKey.set(`${incoming.providerKey}:${incoming.post.link}`, incoming);
+                byKey.set(
+                  `${incoming.providerKey}:${incoming.post.link}`,
+                  incoming,
+                );
               }
-              return sortMatchedProviderPosts(Array.from(byKey.values()), rank);
+              return Array.from(byKey.values());
             });
           }
         },
@@ -360,7 +444,98 @@ export const AvailableSourcesSheet: React.FC<AvailableSourcesSheetProps> = ({
           }
         });
     },
-    [item, orderedProviders, priorityProviderKeys],
+    [
+      item,
+      orderedProviders,
+      priorityKeySet,
+      scoreAndCollectPosts,
+      searchOneProvider,
+    ],
+  );
+
+  const handleManualVerifyProvider = useCallback(
+    async (entry: ProviderStatusEntry) => {
+      if (!entry.provider || !entry.verifyUrl || verifyingKey) return;
+      haptics.lightTap();
+      setVerifyingKey(entry.key);
+      const controller = new AbortController();
+      try {
+        await openWebView(
+          entry.verifyUrl,
+          {force: true},
+          entry.provider.source?.author,
+          controller.signal,
+          entry.provider.value,
+        );
+        setStatuses(prev =>
+          prev.map(s =>
+            s.key === entry.key
+              ? {...s, status: 'searching', error: undefined}
+              : s,
+          ),
+        );
+        const queries = buildSearchQueries(item);
+        const posts = await searchOneProvider(
+          entry.provider,
+          controller.signal,
+          queries,
+          false,
+        );
+        const scored = scoreAndCollectPosts(
+          entry.provider,
+          posts,
+          queries,
+          false,
+          '',
+        );
+        setStatuses(prev =>
+          prev.map(s =>
+            s.key === entry.key
+              ? {
+                  ...s,
+                  status: scored.length > 0 ? 'done' : 'empty',
+                  count: scored.length,
+                  verifyUrl: undefined,
+                }
+              : s,
+          ),
+        );
+        if (scored.length > 0) {
+          setMatches(prev => {
+            const byKey = new Map<string, MatchedProviderPost>();
+            for (const existing of prev) {
+              byKey.set(
+                `${existing.providerKey}:${existing.post.link}`,
+                existing,
+              );
+            }
+            for (const incoming of scored) {
+              byKey.set(
+                `${incoming.providerKey}:${incoming.post.link}`,
+                incoming,
+              );
+            }
+            return Array.from(byKey.values());
+          });
+          showHubToast(
+            `${entry.name} verified • ${scored.length} match${scored.length === 1 ? '' : 'es'} added`,
+            'emerald',
+          );
+        }
+      } catch (err: any) {
+        if (!controller.signal.aborted) {
+          showHubToast(
+            err?.message === 'WAF_DIALOG_CANCELLED'
+              ? 'Verification skipped'
+              : err?.message || 'Verification cancelled',
+            'amber',
+          );
+        }
+      } finally {
+        setVerifyingKey(prev => (prev === entry.key ? null : prev));
+      }
+    },
+    [item, scoreAndCollectPosts, searchOneProvider, showHubToast, verifyingKey],
   );
 
   const handleResolveMatch = useCallback(
@@ -372,12 +547,6 @@ export const AvailableSourcesSheet: React.FC<AvailableSourcesSheetProps> = ({
       resolveAbortRef.current = controller;
 
       setResolvingMatchKey(rowKey);
-      setRowErrorByKey(prev => {
-        if (!(rowKey in prev)) return prev;
-        const next = {...prev};
-        delete next[rowKey];
-        return next;
-      });
 
       const memory = getShowMemory(item.id);
       const preferredDubLabel = dubOption
@@ -423,12 +592,12 @@ export const AvailableSourcesSheet: React.FC<AvailableSourcesSheetProps> = ({
         return;
       }
 
-      setRowErrorByKey(prev => ({
-        ...prev,
-        [rowKey]: result.error,
-      }));
+      showHubToast(
+        `${match.providerName}: ${result.error || 'Could not resolve stream'}`,
+        'amber',
+      );
     },
-    [episodeNumber, item, onPlayStream, seasonNumber],
+    [episodeNumber, item, onPlayStream, seasonNumber, showHubToast],
   );
 
   const handleSourceHandoff = useCallback(
@@ -445,12 +614,6 @@ export const AvailableSourcesSheet: React.FC<AvailableSourcesSheetProps> = ({
       resolveAbortRef.current = controller;
 
       setActionLoadingKey(loadingKey);
-      setRowErrorByKey(prev => {
-        if (!(rowKey in prev)) return prev;
-        const next = {...prev};
-        delete next[rowKey];
-        return next;
-      });
 
       try {
         const memory = getShowMemory(item.id);
@@ -477,28 +640,22 @@ export const AvailableSourcesSheet: React.FC<AvailableSourcesSheetProps> = ({
             ...prev,
             [rowKey]: result.dubBuckets,
           }));
-          setRowErrorByKey(prev => ({
-            ...prev,
-            [rowKey]: 'Select an audio track above first, then tap again.',
-          }));
+          showHubToast('Pick an audio track first, then retry', 'sky');
           return;
         }
 
         if (result.status !== 'ready') {
-          setRowErrorByKey(prev => ({
-            ...prev,
-            [rowKey]: result.error,
-          }));
+          showHubToast(
+            `${match.providerName}: ${result.error || 'Unavailable'}`,
+            'amber',
+          );
           return;
         }
 
         const ep =
           result.streamParams.episodeList[result.streamParams.linkIndex];
         if (!ep?.link) {
-          setRowErrorByKey(prev => ({
-            ...prev,
-            [rowKey]: 'No stream link available on this source.',
-          }));
+          showHubToast('No stream link available on this source', 'amber');
           return;
         }
 
@@ -520,25 +677,15 @@ export const AvailableSourcesSheet: React.FC<AvailableSourcesSheetProps> = ({
           pool.find(s => /^https?:\/\//i.test(s.link)) || pool[0];
 
         if (!directStream?.link) {
-          setRowErrorByKey(prev => ({
-            ...prev,
-            [rowKey]: 'No direct stream URL returned by this provider.',
-          }));
+          showHubToast('No direct stream URL returned', 'amber');
           return;
         }
 
         if (action === 'copy') {
           copyStreamUrlToClipboard(directStream.link);
           haptics.bouncySuccess();
-          setCopiedRowKey(rowKey);
-          showPrismToast({
-            title: 'Stream URL copied to clipboard',
-            variant: 'emerald',
-            icon: 'content-copy',
-          });
-          setTimeout(() => {
-            setCopiedRowKey(prev => (prev === rowKey ? null : prev));
-          }, 2200);
+          setExpandedActionsKey(null);
+          showHubToast('Stream URL copied to clipboard', 'emerald');
           return;
         }
 
@@ -550,19 +697,15 @@ export const AvailableSourcesSheet: React.FC<AvailableSourcesSheetProps> = ({
           headers: directStream.headers,
           title,
         });
-        showPrismToast({
-          title: 'Opening in external player...',
-          variant: 'sky',
-          icon: 'open-in-new',
-        });
+        setExpandedActionsKey(null);
+        showHubToast('Opening in external player...', 'sky');
         onClose();
       } catch (err: any) {
         if (!controller.signal.aborted) {
-          setRowErrorByKey(prev => ({
-            ...prev,
-            [rowKey]:
-              err?.message || 'Unable to resolve stream URL from this source.',
-          }));
+          showHubToast(
+            err?.message || 'Unable to resolve stream URL from this source',
+            'amber',
+          );
         }
       } finally {
         if (!controller.signal.aborted) {
@@ -570,17 +713,21 @@ export const AvailableSourcesSheet: React.FC<AvailableSourcesSheetProps> = ({
         }
       }
     },
-    [episodeNumber, item, onClose, seasonNumber, subtitleHint],
+    [episodeNumber, item, onClose, seasonNumber, showHubToast, subtitleHint],
   );
 
   useEffect(() => {
     if (visible) {
+      setPrefs(getSourcesPreferences());
+      setCustomizeOpen(false);
       setManualOpen(false);
+      setExpandedActionsKey(null);
+      setDiagnosticsExpanded(false);
+      setInlineToast(null);
       setManualQuery(item.title);
       setResolvingMatchKey(null);
       setActionLoadingKey(null);
-      setCopiedRowKey(null);
-      setRowErrorByKey({});
+      setVerifyingKey(null);
       if (initialDubPrompt) {
         const promptKey = `${initialDubPrompt.matchedPost.providerKey}:${initialDubPrompt.matchedPost.post.link}`;
         setExpandedDubsByKey({[promptKey]: initialDubPrompt.dubBuckets});
@@ -598,8 +745,15 @@ export const AvailableSourcesSheet: React.FC<AvailableSourcesSheetProps> = ({
         resolveAbortRef.current.abort();
         resolveAbortRef.current = null;
       }
+      if (toastTimerRef.current) {
+        clearTimeout(toastTimerRef.current);
+        toastTimerRef.current = null;
+      }
       setResolvingMatchKey(null);
       setActionLoadingKey(null);
+      setCustomizeOpen(false);
+      setManualOpen(false);
+      setExpandedActionsKey(null);
     }
     return () => {
       if (abortRef.current) {
@@ -610,1234 +764,1326 @@ export const AvailableSourcesSheet: React.FC<AvailableSourcesSheetProps> = ({
         resolveAbortRef.current.abort();
         resolveAbortRef.current = null;
       }
+      if (toastTimerRef.current) {
+        clearTimeout(toastTimerRef.current);
+        toastTimerRef.current = null;
+      }
     };
   }, [visible, item.id, initialDubPrompt, startSearch]);
 
-  const totalCount = orderedProviders.length;
-  const completedCount = statuses.filter(
-    s => s.status === 'done' || s.status === 'empty' || s.status === 'error',
-  ).length;
-  const progressPercent =
-    totalCount > 0 ? Math.round((completedCount / totalCount) * 100) : 100;
-
-  const providerFiltered = useMemo(
+  const rankedMatches = useMemo(
     () =>
-      selectedProviderFilter === 'all'
-        ? matches
-        : matches.filter(m => m.providerKey === selectedProviderFilter),
-    [matches, selectedProviderFilter],
+      sortAndRankSources(matches, prefs, priorityRankMap, healthByProviderKey),
+    [matches, prefs, priorityRankMap, healthByProviderKey],
   );
+
+  const hasExactMatch = useMemo(
+    () => rankedMatches.some(m => m.matchQuality === 'exact'),
+    [rankedMatches],
+  );
+
+  const bestMatchCount = useMemo(
+    () =>
+      rankedMatches.filter(
+        m => m.matchQuality === 'exact' || m.matchQuality === 'year',
+      ).length,
+    [rankedMatches],
+  );
+  const hindiDualCount = useMemo(
+    () =>
+      rankedMatches.filter(m =>
+        matchesAudioPreference(m.post.title, 'hindi'),
+      ).length,
+    [rankedMatches],
+  );
+  const hd4kCount = useMemo(
+    () =>
+      rankedMatches.filter(m =>
+        /\b(1080p|4k|2160p|uhd)\b/i.test(m.post.title || ''),
+      ).length,
+    [rankedMatches],
+  );
+
+  const categoryAndProviderFiltered = useMemo(() => {
+    return rankedMatches.filter(m => {
+      if (
+        selectedProviderFilter !== 'all' &&
+        m.providerKey !== selectedProviderFilter
+      ) {
+        return false;
+      }
+      if (categoryFilter === 'best') {
+        return m.matchQuality === 'exact' || m.matchQuality === 'year';
+      }
+      if (categoryFilter === 'hindi') {
+        return matchesAudioPreference(m.post.title, 'hindi');
+      }
+      if (categoryFilter === 'hd') {
+        return /\b(1080p|4k|2160p|uhd)\b/i.test(m.post.title || '');
+      }
+      return true;
+    });
+  }, [rankedMatches, selectedProviderFilter, categoryFilter]);
 
   const strongMatches = useMemo(
-    () => providerFiltered.filter(m => m.matchQuality !== 'partial'),
-    [providerFiltered],
+    () =>
+      categoryAndProviderFiltered.filter(m => m.matchQuality !== 'partial'),
+    [categoryAndProviderFiltered],
   );
   const weakMatches = useMemo(
-    () => providerFiltered.filter(m => m.matchQuality === 'partial'),
-    [providerFiltered],
+    () =>
+      categoryAndProviderFiltered.filter(m => m.matchQuality === 'partial'),
+    [categoryAndProviderFiltered],
   );
-  const visibleMatches = showOtherMatches ? providerFiltered : strongMatches;
+  const visibleMatches =
+    !prefs.exactAndStrongOnly || showOtherMatches
+      ? categoryAndProviderFiltered
+      : strongMatches;
+
+  const verifyEntries = useMemo(
+    () => statuses.filter(s => s.status === 'verify' && Boolean(s.verifyUrl)),
+    [statuses],
+  );
+
+  const timedOutOrFailedEntries = useMemo(
+    () => statuses.filter(s => s.status === 'error'),
+    [statuses],
+  );
+
+  const totalCount = orderedProviders.length;
+  const completedCount = statuses.filter(
+    s =>
+      s.status === 'done' ||
+      s.status === 'empty' ||
+      s.status === 'verify' ||
+      s.status === 'error',
+  ).length;
+  const targetProgress =
+    totalCount > 0 ? Math.max(0.08, Math.min(1, completedCount / totalCount)) : 1;
+
+  useEffect(() => {
+    progressAnim.value = withTiming(targetProgress, {duration: 240});
+  }, [progressAnim, targetProgress]);
+
+  const episodeSubtitle = useMemo(
+    () =>
+      formatEpisodeSubtitle({
+        subtitleHint,
+        seasonNumber,
+        episodeNumber,
+        fallbackYear: item.year,
+      }),
+    [episodeNumber, item.year, seasonNumber, subtitleHint],
+  );
+
+  const isCompactDensity = prefs.cardDensity === 'compact';
+
+  const renderFilterPill = ({
+    id,
+    label,
+    count,
+    selected,
+    loading = false,
+    onPress,
+  }: {
+    id: string;
+    label: string;
+    count?: number;
+    selected: boolean;
+    loading?: boolean;
+    onPress: () => void;
+  }) => {
+    const labelText =
+      typeof count === 'number' ? `${label} (${count})` : label;
+
+    const pillContent = selected ? (
+      <LinearGradient
+        colors={[...SKY_EMERALD_GRADIENT]}
+        start={{x: 0, y: 0}}
+        end={{x: 1, y: 0}}
+        style={[styles.filterPill, styles.filterPillActive]}>
+        {loading ? <LiquidRingSpinner size={13} strokeWidth={2} /> : null}
+        <Text
+          numberOfLines={1}
+          style={[styles.filterPillText, styles.filterPillTextActive]}>
+          {labelText}
+        </Text>
+      </LinearGradient>
+    ) : (
+      <View style={[styles.filterPill, styles.filterPillInactive]}>
+        {loading ? <LiquidRingSpinner size={13} strokeWidth={2} /> : null}
+        <Text
+          numberOfLines={1}
+          style={[styles.filterPillText, styles.filterPillTextInactive]}>
+          {labelText}
+        </Text>
+      </View>
+    );
+
+    if (isTV) {
+      return (
+        <TVFocusable
+          key={id}
+          registerScreenFocus={false}
+          onPress={onPress}
+          focusBorderColor={focusBorderColor}
+          borderRadius={18}
+          accessibilityRole="button"
+          accessibilityState={{selected}}
+          accessibilityLabel={labelText}>
+          {pillContent}
+        </TVFocusable>
+      );
+    }
+
+    return (
+      <BouncyPressable
+        key={id}
+        onPress={onPress}
+        pressScale={0.92}
+        hapticPreset="softSelect"
+        accessibilityRole="button"
+        accessibilityState={{selected}}
+        accessibilityLabel={labelText}>
+        {pillContent}
+      </BouncyPressable>
+    );
+  };
+
+  const handlePickProviders = useCallback(() => {
+    haptics.lightTap();
+    onClose();
+    try {
+      const parentNav =
+        rootNavigation.getParent?.<NavigationProp<RootStackParamList>>() ||
+        rootNavigation;
+      (parentNav as any).navigate('TabStack', {
+        screen: 'SettingsStack',
+        params: {screen: 'Extensions'},
+      });
+    } catch {}
+  }, [onClose, rootNavigation]);
+
+  const renderDiagnosticsFooter = () => {
+    const hasPartialsToggle =
+      prefs.exactAndStrongOnly && weakMatches.length > 0;
+    const failedCount = timedOutOrFailedEntries.length;
+    const verifyCount = verifyEntries.length;
+    const hasDiagnostics = failedCount > 0 || verifyCount > 0;
+
+    const summaryParts: string[] = [];
+    if (failedCount > 0) {
+      summaryParts.push(`${failedCount} timed out`);
+    }
+    if (verifyCount > 0) {
+      summaryParts.push(`${verifyCount} needs verify ↗`);
+    }
+
+    return (
+      <View style={styles.footerContainer}>
+        {hasPartialsToggle ? (
+          <BouncyPressable
+            onPress={() => {
+              haptics.softSelect();
+              setShowOtherMatches(prev => !prev);
+            }}
+            pressScale={0.94}
+            hapticPreset="softSelect"
+            accessibilityRole="button"
+            accessibilityLabel={
+              showOtherMatches
+                ? 'Hide partial matches'
+                : 'Show other partial matches'
+            }>
+            <View style={styles.partialTogglePill}>
+              <MaterialCommunityIcons
+                name={showOtherMatches ? 'chevron-up' : 'chevron-down'}
+                size={18}
+                color="#B45309"
+              />
+              <Text style={styles.partialToggleText}>
+                {showOtherMatches
+                  ? `Hide partial matches (${weakMatches.length})`
+                  : `Show other matches (${weakMatches.length})`}
+              </Text>
+            </View>
+          </BouncyPressable>
+        ) : null}
+
+        {hasDiagnostics ? (
+          <View style={styles.diagnosticsBox}>
+            <BouncyPressable
+              onPress={() => {
+                haptics.lightTap();
+                setDiagnosticsExpanded(prev => !prev);
+              }}
+              pressScale={0.96}
+              hapticPreset="lightTap"
+              accessibilityRole="button"
+              accessibilityState={{expanded: diagnosticsExpanded}}
+              accessibilityLabel="Toggle provider verification and timeout details">
+              <View style={styles.diagnosticsSummaryPill}>
+                <MaterialCommunityIcons
+                  name={
+                    verifyCount > 0
+                      ? 'shield-alert-outline'
+                      : 'clock-alert-outline'
+                  }
+                  size={16}
+                  color={ALTSTREAM_COLORS.text.secondary}
+                />
+                <Text style={styles.diagnosticsSummaryText}>
+                  {summaryParts.join(' • ')}
+                </Text>
+                <MaterialCommunityIcons
+                  name={diagnosticsExpanded ? 'chevron-up' : 'chevron-down'}
+                  size={18}
+                  color={ALTSTREAM_COLORS.text.secondary}
+                />
+              </View>
+            </BouncyPressable>
+
+            {diagnosticsExpanded ? (
+              <Animated.View
+                entering={FadeInDown.duration(160)}
+                style={styles.diagnosticsBody}>
+                {verifyCount > 0 ? (
+                  <View style={styles.verifyRowWrap}>
+                    <Text style={styles.diagnosticsGroupTitle}>
+                      Tap a provider to complete browser verification:
+                    </Text>
+                    <View style={styles.verifyPillsWrap}>
+                      {verifyEntries.map(entry => (
+                        <BouncyPressable
+                          key={`verify-${entry.key}`}
+                          onPress={() => void handleManualVerifyProvider(entry)}
+                          disabled={verifyingKey !== null}
+                          pressScale={0.94}
+                          hapticPreset="lightTap"
+                          accessibilityRole="button"
+                          accessibilityLabel={`Verify ${entry.name}`}>
+                          <View style={styles.verifyActionPill}>
+                            {verifyingKey === entry.key ? (
+                              <LiquidRingSpinner size={14} strokeWidth={2} />
+                            ) : (
+                              <MaterialCommunityIcons
+                                name="shield-check-outline"
+                                size={16}
+                                color="#B45309"
+                              />
+                            )}
+                            <Text style={styles.verifyActionText}>
+                              {entry.name} · Verify ↗
+                            </Text>
+                          </View>
+                        </BouncyPressable>
+                      ))}
+                    </View>
+                  </View>
+                ) : null}
+
+                {failedCount > 0 ? (
+                  <View style={styles.failedProvidersWrap}>
+                    <Text style={styles.diagnosticsGroupTitle}>
+                      Skipped / Timed Out Providers ({failedCount}):
+                    </Text>
+                    <Text numberOfLines={3} style={styles.failedProvidersList}>
+                      {timedOutOrFailedEntries.map(e => e.name).join(' · ')}
+                    </Text>
+                  </View>
+                ) : null}
+              </Animated.View>
+            ) : null}
+          </View>
+        ) : null}
+
+        <View style={styles.karanFooterPill}>
+          <MaterialCommunityIcons name="heart" size={14} color="#F43F5E" />
+          <Text style={styles.karanFooterText}>
+            Powered by AltStream • Made by Karan
+          </Text>
+        </View>
+      </View>
+    );
+  };
 
   return (
     <Modal
       visible={visible}
-      transparent
+      transparent={false}
+      presentationStyle="fullScreen"
+      statusBarTranslucent
       animationType="slide"
       onRequestClose={onClose}>
-      <View
-        style={{
-          flex: 1,
-          backgroundColor: 'rgba(15, 23, 42, 0.38)',
-          justifyContent: 'flex-end',
-        }}>
-        <Pressable style={{flex: 1}} onPress={onClose} focusable={false} />
-        <TVFocusGuide
-          autoFocus={true}
-          trapFocusLeft={true}
-          trapFocusRight={true}
-          trapFocusUp={true}
-          trapFocusDown={true}
-          style={{
-            maxHeight: '86%',
-            minHeight: '54%',
-            borderTopLeftRadius: 28,
-            borderTopRightRadius: 28,
-            backgroundColor: 'rgba(248, 250, 252, 0.98)',
-            borderWidth: 1,
-            borderColor: ALTSTREAM_BORDERS.hairlineWhite,
-            borderBottomWidth: 0,
-            overflow: 'hidden',
-            ...ALTSTREAM_SHADOWS.sky,
-          }}>
-          <LinearGradient
-            colors={[
-              'rgba(224, 242, 254, 0.72)',
-              'rgba(255, 255, 255, 0.96)',
-              'rgba(236, 253, 245, 0.78)',
-            ]}
-            start={{x: 0, y: 0}}
-            end={{x: 1, y: 1}}
-            style={{position: 'absolute', inset: 0}}
-          />
+      <TVFocusGuide
+        autoFocus={true}
+        trapFocusLeft={true}
+        trapFocusRight={true}
+        trapFocusUp={true}
+        trapFocusDown={true}
+        style={styles.fullScreenRoot}>
+        {/* Prism Light-Glass Base + Sky / Emerald Ambient Glow */}
+        <LinearGradient
+          colors={[...CANVAS_GRADIENT]}
+          start={{x: 0, y: 0}}
+          end={{x: 1, y: 1}}
+          style={StyleSheet.absoluteFill}
+        />
+        <View pointerEvents="none" style={styles.ambientOrbSky} />
+        <View pointerEvents="none" style={styles.ambientOrbEmerald} />
+        <StatusBar style="dark" />
 
-          {/* Grab handle */}
-          <View style={{alignItems: 'center', paddingTop: 10, paddingBottom: 6}}>
-            <View
-              style={{
-                width: 40,
-                height: 4,
-                borderRadius: 2,
-                backgroundColor: 'rgba(15, 23, 42, 0.16)',
-              }}
-            />
-          </View>
+        {/* Full-Screen Header + Inline Progress & Accordions */}
+        <View
+          style={[
+            styles.headerContainer,
+            {paddingTop: Math.max(insets.top + 8, 18)},
+          ]}>
+          {/* Top Navigation Bar */}
+          <View style={styles.topBarRow}>
+            {isTV ? (
+              <TVFocusable
+                registerScreenFocus={false}
+                onPress={onClose}
+                focusBorderColor={focusBorderColor}
+                borderRadius={21}
+                accessibilityRole="button"
+                accessibilityLabel="Back from available sources">
+                <View style={styles.backBtn}>
+                  <MaterialCommunityIcons
+                    name="arrow-left"
+                    size={22}
+                    color={ALTSTREAM_COLORS.text.primary}
+                  />
+                </View>
+              </TVFocusable>
+            ) : (
+              <BouncyPressable
+                onPress={onClose}
+                pressScale={0.9}
+                hapticPreset="lightTap"
+                accessibilityRole="button"
+                accessibilityLabel="Back from available sources">
+                <View style={styles.backBtn}>
+                  <MaterialCommunityIcons
+                    name="arrow-left"
+                    size={22}
+                    color={ALTSTREAM_COLORS.text.primary}
+                  />
+                </View>
+              </BouncyPressable>
+            )}
 
-          {/* Header */}
-          <View
-            style={{
-              paddingHorizontal: 18,
-              paddingBottom: 12,
-              gap: 10,
-            }}>
-            <View
-              style={{
-                flexDirection: 'row',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-                gap: 10,
-              }}>
-              <View style={{flex: 1}}>
-                <AppText
-                  role="titleMediumEmphasized"
-                  style={{color: ALTSTREAM_COLORS.text.primary, fontWeight: '800'}}>
-                  Available Sources
-                </AppText>
-                {subtitleHint ? (
-                  <AppText
-                    role="labelSmall"
-                    numberOfLines={1}
-                    style={{
-                      color: ALTSTREAM_COLORS.accents.skyDeep,
-                      fontWeight: '700',
-                      marginTop: 1,
-                    }}>
-                    For {subtitleHint}
-                  </AppText>
-                ) : null}
-                <AppText
-                  role="labelSmall"
-                  numberOfLines={1}
-                  style={{color: ALTSTREAM_COLORS.text.secondary, marginTop: 2}}>
-                  {isSearching
-                    ? `Searching ${completedCount}/${totalCount} providers for "${activeQuery}"`
-                    : `${strongMatches.length} strong source${strongMatches.length === 1 ? '' : 's'} matched across ${totalCount} providers`}
-                </AppText>
-              </View>
+            <View style={styles.headerTitleCol}>
+              <Text numberOfLines={1} style={styles.headerShowTitle}>
+                {item.title}
+              </Text>
+              <Text numberOfLines={1} style={styles.headerEpisodeSub}>
+                {episodeSubtitle}
+              </Text>
+            </View>
 
-              {isTV ? (
-                <>
-                  <TVFocusable
-                    registerScreenFocus={false}
-                    onPress={() => setManualOpen(prev => !prev)}
-                    focusBorderColor={focusBorderColor}
-                    borderRadius={999}
-                    accessibilityRole="button"
-                    accessibilityLabel="Manual Search"
-                    style={{
-                      flexDirection: 'row',
-                      alignItems: 'center',
-                      gap: 5,
-                      paddingHorizontal: 12,
-                      paddingVertical: 7,
-                      borderRadius: 999,
-                      backgroundColor: manualOpen
-                        ? ALTSTREAM_COLORS.accents.skySoft
-                        : ALTSTREAM_GLASS.surfaceElevated,
-                      borderWidth: 1,
-                      borderColor: manualOpen
-                        ? ALTSTREAM_COLORS.accents.sky
-                        : ALTSTREAM_BORDERS.subtleSlate,
-                    }}>
+            <View style={styles.headerControlsRow}>
+              <BouncyPressable
+                onPress={() => {
+                  setCustomizeOpen(false);
+                  setManualOpen(prev => !prev);
+                }}
+                pressScale={0.92}
+                hapticPreset="softSelect"
+                accessibilityRole="button"
+                accessibilityState={{expanded: manualOpen}}
+                accessibilityLabel="Refine search query">
+                {manualOpen ? (
+                  <LinearGradient
+                    colors={[...SKY_EMERALD_GRADIENT]}
+                    start={{x: 0, y: 0}}
+                    end={{x: 1, y: 0}}
+                    style={[styles.headerPillBtn, styles.headerPillBtnActive]}>
                     <MaterialCommunityIcons
                       name="magnify"
-                      size={15}
+                      size={16}
+                      color="#FFFFFF"
+                    />
+                    <Text
+                      style={[
+                        styles.headerPillText,
+                        styles.headerPillTextActive,
+                      ]}>
+                      Refine
+                    </Text>
+                  </LinearGradient>
+                ) : (
+                  <View
+                    style={[styles.headerPillBtn, styles.headerPillBtnDefault]}>
+                    <MaterialCommunityIcons
+                      name="magnify"
+                      size={16}
                       color={ALTSTREAM_COLORS.accents.skyDeep}
                     />
-                    <AppText
-                      role="labelSmall"
-                      style={{
-                        color: ALTSTREAM_COLORS.accents.skyDeep,
-                        fontWeight: '700',
-                      }}>
+                    <Text
+                      style={[
+                        styles.headerPillText,
+                        styles.headerPillTextDefault,
+                      ]}>
                       Refine
-                    </AppText>
-                  </TVFocusable>
+                    </Text>
+                  </View>
+                )}
+              </BouncyPressable>
 
-                  <TVFocusable
-                    registerScreenFocus={false}
-                    onPress={onClose}
-                    focusBorderColor={focusBorderColor}
-                    borderRadius={17}
-                    accessibilityRole="button"
-                    accessibilityLabel="Close sources"
-                    style={{
-                      width: 34,
-                      height: 34,
-                      borderRadius: 17,
-                      backgroundColor: ALTSTREAM_GLASS.surfaceElevated,
-                      borderWidth: 1,
-                      borderColor: ALTSTREAM_BORDERS.subtleSlate,
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                    }}>
+              <BouncyPressable
+                onPress={() => {
+                  setManualOpen(false);
+                  setCustomizeOpen(prev => !prev);
+                }}
+                pressScale={0.92}
+                hapticPreset="softSelect"
+                accessibilityRole="button"
+                accessibilityState={{expanded: customizeOpen}}
+                accessibilityLabel="Customize source filters">
+                {customizeOpen ? (
+                  <LinearGradient
+                    colors={[...SKY_EMERALD_GRADIENT]}
+                    start={{x: 0, y: 0}}
+                    end={{x: 1, y: 0}}
+                    style={[styles.headerPillBtn, styles.headerPillBtnActive]}>
                     <MaterialCommunityIcons
-                      name="close"
-                      size={18}
+                      name="tune-variant"
+                      size={16}
+                      color="#FFFFFF"
+                    />
+                    <Text
+                      style={[
+                        styles.headerPillText,
+                        styles.headerPillTextActive,
+                      ]}>
+                      Filters
+                    </Text>
+                  </LinearGradient>
+                ) : (
+                  <View
+                    style={[styles.headerPillBtn, styles.headerPillBtnDefault]}>
+                    <MaterialCommunityIcons
+                      name="tune-variant"
+                      size={16}
                       color={ALTSTREAM_COLORS.text.primary}
                     />
-                  </TVFocusable>
+                    <Text
+                      style={[
+                        styles.headerPillText,
+                        styles.headerPillTextDefault,
+                      ]}>
+                      Filters
+                    </Text>
+                  </View>
+                )}
+              </BouncyPressable>
+            </View>
+          </View>
+
+          {/* Animated Live Search Progress -> Compact Ready Badge */}
+          {isSearching ? (
+            <View style={styles.progressSection}>
+              <View style={styles.progressLabelRow}>
+                <View style={styles.progressLabelLeft}>
+                  <LiquidRingSpinner size={15} strokeWidth={2} />
+                  <Text numberOfLines={1} style={styles.progressStatusText}>
+                    Searching {completedCount}/{totalCount} providers...
+                  </Text>
+                </View>
+                <Text style={styles.progressFoundCount}>
+                  {rankedMatches.length} found
+                </Text>
+              </View>
+              <View style={styles.progressTrack}>
+                <Animated.View
+                  style={[styles.progressFillWrap, progressBarAnimatedStyle]}>
+                  <LinearGradient
+                    colors={[...SKY_EMERALD_GRADIENT]}
+                    start={{x: 0, y: 0}}
+                    end={{x: 1, y: 0}}
+                    style={StyleSheet.absoluteFill}
+                  />
+                </Animated.View>
+              </View>
+            </View>
+          ) : (
+            <Animated.View
+              entering={FadeIn.duration(220)}
+              style={styles.readySummaryRow}>
+              <View style={styles.readyBadgePill}>
+                <MaterialCommunityIcons
+                  name="check-circle"
+                  size={15}
+                  color="#047857"
+                />
+                <Text style={styles.readyBadgeText}>
+                  {visibleMatches.length} source
+                  {visibleMatches.length === 1 ? '' : 's'} ready
+                </Text>
+              </View>
+              <Text numberOfLines={1} style={styles.readyMetaText}>
+                {totalCount} providers checked · "{activeQuery}"
+              </Text>
+            </Animated.View>
+          )}
+
+          {/* Optional caller notice banner */}
+          {statusMessage ? (
+            <View style={styles.statusNoticeRow}>
+              <MaterialCommunityIcons
+                name="information-outline"
+                size={16}
+                color="#B45309"
+              />
+              <Text numberOfLines={2} style={styles.statusNoticeText}>
+                {statusMessage}
+              </Text>
+            </View>
+          ) : null}
+
+          {/* Expandable Inline Accordions (NO second modal popup) */}
+          {manualOpen ? (
+            <SourcesRefineAccordion
+              query={manualQuery}
+              onChangeQuery={setManualQuery}
+              onSubmitQuery={() => {
+                setManualOpen(false);
+                startSearch(manualQuery);
+              }}
+              inputRef={manualInputRef}
+            />
+          ) : null}
+
+          {customizeOpen ? (
+            <SourcesCustomizeAccordion
+              prefs={prefs}
+              onUpdatePrefs={updatePreference}
+              onResetPrefs={() => setPrefs(resetSourcesPreferences())}
+              onClose={() => setCustomizeOpen(false)}
+            />
+          ) : null}
+
+          {/* Chunky 40px-Tall Horizontal Filter Pills */}
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={styles.filterScrollContent}>
+            {renderFilterPill({
+              id: 'cat-all',
+              label: 'All',
+              count: rankedMatches.length,
+              selected:
+                categoryFilter === 'all' && selectedProviderFilter === 'all',
+              onPress: () => {
+                setCategoryFilter('all');
+                setSelectedProviderFilter('all');
+              },
+            })}
+            {renderFilterPill({
+              id: 'cat-best',
+              label: '⚡ Best Match',
+              count: bestMatchCount,
+              selected: categoryFilter === 'best',
+              onPress: () =>
+                setCategoryFilter(prev => (prev === 'best' ? 'all' : 'best')),
+            })}
+            {renderFilterPill({
+              id: 'cat-hindi',
+              label: '🇮🇳 Hindi / Dual',
+              count: hindiDualCount,
+              selected: categoryFilter === 'hindi',
+              onPress: () =>
+                setCategoryFilter(prev =>
+                  prev === 'hindi' ? 'all' : 'hindi',
+                ),
+            })}
+            {renderFilterPill({
+              id: 'cat-hd',
+              label: '🎬 1080p / 4K',
+              count: hd4kCount,
+              selected: categoryFilter === 'hd',
+              onPress: () =>
+                setCategoryFilter(prev => (prev === 'hd' ? 'all' : 'hd')),
+            })}
+
+            {statuses
+              .filter(st => st.status === 'done' || st.status === 'searching')
+              .map(st =>
+                renderFilterPill({
+                  id: `prov-${st.key}`,
+                  label: st.name,
+                  count: st.status === 'done' ? st.count : undefined,
+                  selected: selectedProviderFilter === st.key,
+                  loading: st.status === 'searching',
+                  onPress: () =>
+                    setSelectedProviderFilter(prev =>
+                      prev === st.key ? 'all' : st.key,
+                    ),
+                }),
+              )}
+          </ScrollView>
+        </View>
+
+        {/* Source Cards List */}
+        <FlatList
+          ref={resultsListRef}
+          data={visibleMatches}
+          keyExtractor={m => `${m.providerKey}:${m.post.link}`}
+          showsVerticalScrollIndicator={false}
+          onScrollToIndexFailed={() => {}}
+          contentContainerStyle={[
+            styles.listContent,
+            {paddingBottom: Math.max(insets.bottom + 24, 32)},
+          ]}
+          ListFooterComponent={renderDiagnosticsFooter}
+          ListEmptyComponent={
+            <View style={styles.emptyStateBox}>
+              {isSearching ? (
+                <>
+                  <LiquidRingSpinner
+                    size={46}
+                    accessibilityLabel="Searching providers"
+                  />
+                  <Text style={styles.emptyTitle}>Finding Streams</Text>
+                  <Text style={styles.emptySubtitle}>
+                    Matching "{activeQuery}" across {totalCount} providers...
+                  </Text>
+                </>
+              ) : totalCount === 0 ? (
+                <View style={styles.zeroProviderCard}>
+                  <View style={styles.zeroProviderIconBadge}>
+                    <MaterialCommunityIcons
+                      name="puzzle-outline"
+                      size={30}
+                      color={ALTSTREAM_COLORS.accents.skyDeep}
+                    />
+                  </View>
+                  <Text style={styles.emptyTitle}>
+                    Ready to Stream in Seconds
+                  </Text>
+                  <Text style={styles.emptySubtitle}>
+                    vega-org repo is ready — install your favorite providers to
+                    start streaming
+                  </Text>
+                  <BouncyPressable
+                    onPress={handlePickProviders}
+                    pressScale={0.94}
+                    hapticPreset="lightTap"
+                    accessibilityRole="button"
+                    accessibilityLabel="Pick Providers">
+                    <LinearGradient
+                      colors={[...SKY_EMERALD_GRADIENT]}
+                      start={{x: 0, y: 0}}
+                      end={{x: 1, y: 0}}
+                      style={styles.pickProvidersBtn}>
+                      <MaterialCommunityIcons
+                        name="plus-circle-outline"
+                        size={19}
+                        color="#FFFFFF"
+                      />
+                      <Text style={styles.pickProvidersText}>
+                        + Pick Providers
+                      </Text>
+                    </LinearGradient>
+                  </BouncyPressable>
+                </View>
+              ) : weakMatches.length > 0 && !showOtherMatches ? (
+                <>
+                  <MaterialCommunityIcons
+                    name="filter-variant"
+                    size={36}
+                    color={ALTSTREAM_COLORS.accents.amber}
+                  />
+                  <Text style={styles.emptyTitle}>Only Partial Matches</Text>
+                  <Text style={styles.emptySubtitle}>
+                    Tap "Show other matches ({weakMatches.length})" below or
+                    use Refine above to adjust the query.
+                  </Text>
                 </>
               ) : (
                 <>
-                  <BouncyPressable
-                    onPress={() => setManualOpen(prev => !prev)}
-                    hapticPreset="lightTap"
-                    accessibilityRole="button"
-                    accessibilityLabel="Manual Search"
-                    style={{
-                      flexDirection: 'row',
-                      alignItems: 'center',
-                      gap: 5,
-                      paddingHorizontal: 12,
-                      paddingVertical: 7,
-                      borderRadius: 999,
-                      backgroundColor: manualOpen
-                        ? ALTSTREAM_COLORS.accents.skySoft
-                        : ALTSTREAM_GLASS.surfaceElevated,
-                      borderWidth: 1,
-                      borderColor: manualOpen
-                        ? ALTSTREAM_COLORS.accents.sky
-                        : ALTSTREAM_BORDERS.subtleSlate,
-                    }}>
-                    <MaterialCommunityIcons
-                      name="magnify"
-                      size={15}
-                      color={ALTSTREAM_COLORS.accents.skyDeep}
-                    />
-                    <AppText
-                      role="labelSmall"
-                      style={{
-                        color: ALTSTREAM_COLORS.accents.skyDeep,
-                        fontWeight: '700',
-                      }}>
-                      Refine
-                    </AppText>
-                  </BouncyPressable>
-
-                  <BouncyPressable
-                    onPress={onClose}
-                    hapticPreset="lightTap"
-                    accessibilityRole="button"
-                    accessibilityLabel="Close sources"
-                    style={{
-                      width: 34,
-                      height: 34,
-                      borderRadius: 17,
-                      backgroundColor: ALTSTREAM_GLASS.surfaceElevated,
-                      borderWidth: 1,
-                      borderColor: ALTSTREAM_BORDERS.subtleSlate,
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                    }}>
-                    <MaterialCommunityIcons
-                      name="close"
-                      size={18}
-                      color={ALTSTREAM_COLORS.text.primary}
-                    />
-                  </BouncyPressable>
+                  <MaterialCommunityIcons
+                    name="movie-search-outline"
+                    size={36}
+                    color={ALTSTREAM_COLORS.accents.sky}
+                  />
+                  <Text style={styles.emptyTitle}>No Matching Sources</Text>
+                  <Text style={styles.emptySubtitle}>
+                    Tap Refine above to search a shorter or alternate title.
+                  </Text>
                 </>
               )}
             </View>
-
-            {/* Manual Query Input */}
-            {manualOpen ? (
-              <View
-                style={{
-                  flexDirection: 'row',
-                  alignItems: 'center',
-                  gap: 8,
-                  backgroundColor: 'rgba(255, 255, 255, 0.94)',
-                  borderRadius: 16,
-                  borderWidth: 1,
-                  borderColor: ALTSTREAM_BORDERS.sky,
-                  paddingHorizontal: 12,
-                  paddingVertical: 4,
-                }}>
-                {isTV ? (
-                  <>
-                    <TVFocusable
-                      registerScreenFocus={false}
-                      onPress={() => manualInputRef.current?.focus()}
-                      focusBorderColor={focusBorderColor}
-                      borderRadius={12}
-                      accessibilityRole="button"
-                      accessibilityLabel="Edit provider search query"
-                      style={{flex: 1}}>
-                      <TextInput
-                        ref={manualInputRef}
-                        value={manualQuery}
-                        onChangeText={setManualQuery}
-                        onSubmitEditing={() => startSearch(manualQuery)}
-                        placeholder="Enter exact provider search query..."
-                        placeholderTextColor={ALTSTREAM_COLORS.text.muted}
-                        returnKeyType="search"
-                        style={{
-                          flex: 1,
-                          color: ALTSTREAM_COLORS.text.primary,
-                          fontSize: 13,
-                          paddingVertical: 8,
-                        }}
-                      />
-                    </TVFocusable>
-                    <TVFocusable
-                      registerScreenFocus={false}
-                      onPress={() => startSearch(manualQuery)}
-                      focusBorderColor={focusBorderColor}
-                      borderRadius={999}
-                      accessibilityRole="button"
-                      accessibilityLabel="Search providers"
-                      style={{borderRadius: 999, overflow: 'hidden'}}>
-                      <LinearGradient
-                        colors={[...ALTSTREAM_GRADIENTS.ocean.colors]}
-                        start={{x: 0, y: 0}}
-                        end={{x: 1, y: 0}}
-                        style={{paddingHorizontal: 14, paddingVertical: 7}}>
-                        <AppText
-                          role="labelMedium"
-                          style={{color: '#FFFFFF', fontWeight: '800'}}>
-                          Search
-                        </AppText>
-                      </LinearGradient>
-                    </TVFocusable>
-                  </>
-                ) : (
-                  <>
-                    <TextInput
-                      ref={manualInputRef}
-                      value={manualQuery}
-                      onChangeText={setManualQuery}
-                      onSubmitEditing={() => startSearch(manualQuery)}
-                      placeholder="Enter exact provider search query..."
-                      placeholderTextColor={ALTSTREAM_COLORS.text.muted}
-                      returnKeyType="search"
-                      style={{
-                        flex: 1,
-                        color: ALTSTREAM_COLORS.text.primary,
-                        fontSize: 13,
-                        paddingVertical: 8,
-                      }}
-                    />
-                    <BouncyPressable
-                      onPress={() => startSearch(manualQuery)}
-                      hapticPreset="lightTap"
-                      style={{borderRadius: 999, overflow: 'hidden'}}>
-                      <LinearGradient
-                        colors={[...ALTSTREAM_GRADIENTS.ocean.colors]}
-                        start={{x: 0, y: 0}}
-                        end={{x: 1, y: 0}}
-                        style={{paddingHorizontal: 14, paddingVertical: 7}}>
-                        <AppText
-                          role="labelMedium"
-                          style={{color: '#FFFFFF', fontWeight: '800'}}>
-                          Search
-                        </AppText>
-                      </LinearGradient>
-                    </BouncyPressable>
-                  </>
-                )}
-              </View>
-            ) : null}
-
-            {/* Progress Bar */}
-            <View
-              style={{
-                height: 6,
-                width: '100%',
-                borderRadius: 999,
-                backgroundColor: 'rgba(15, 23, 42, 0.08)',
-                overflow: 'hidden',
-              }}>
-              <LinearGradient
-                colors={[...ALTSTREAM_GRADIENTS.emeraldSky.colors]}
-                start={{x: 0, y: 0}}
-                end={{x: 1, y: 0}}
-                style={{
-                  height: '100%',
-                  width: `${Math.max(6, progressPercent)}%`,
-                  borderRadius: 999,
+          }
+          renderItem={({item: match, index}) => {
+            const rowKey = `${match.providerKey}:${match.post.link}`;
+            return (
+              <SourceResultCard
+                match={match}
+                index={index}
+                compact={isCompactDensity}
+                autoExpandTags={prefs.cardDensity === 'auto-expand'}
+                hasExactMatch={hasExactMatch}
+                preferredAudio={prefs.preferredAudio}
+                isPinned={priorityKeySet.has(match.providerKey)}
+                health={healthByProviderKey.get(match.providerKey)}
+                isResolving={resolvingMatchKey === rowKey}
+                actionLoadingKey={actionLoadingKey}
+                dubBuckets={expandedDubsByKey[rowKey]}
+                actionsOpen={expandedActionsKey === rowKey}
+                focusBorderColor={focusBorderColor}
+                onToggleActions={() =>
+                  setExpandedActionsKey(prev =>
+                    prev === rowKey ? null : rowKey,
+                  )
+                }
+                onPlay={dub => void handleResolveMatch(match, dub)}
+                onExternalPlayer={() =>
+                  void handleSourceHandoff(match, 'external')
+                }
+                onCopyLink={() => void handleSourceHandoff(match, 'copy')}
+                onTogglePin={() => {
+                  const nextPinned = !priorityKeySet.has(match.providerKey);
+                  togglePriorityProvider(match.providerKey);
+                  setExpandedActionsKey(null);
+                  showHubToast(
+                    nextPinned
+                      ? `Pinned ${match.providerName} to top`
+                      : `Unpinned ${match.providerName}`,
+                    'emerald',
+                  );
+                }}
+                onOpenRawPage={() => {
+                  setExpandedActionsKey(null);
+                  onOpenProviderInfo(match);
+                }}
+                onFocusCard={() => {
+                  try {
+                    resultsListRef.current?.scrollToIndex({
+                      index,
+                      viewPosition: 0.35,
+                      animated: true,
+                    });
+                  } catch {}
                 }}
               />
-            </View>
+            );
+          }}
+        />
 
-            {statusMessage ? (
+        {/* Subtle Dismissible In-Modal Toast */}
+        {inlineToast && inlineToast.message.trim().length > 0 ? (
+          <Animated.View
+            entering={FadeInDown.duration(160)}
+            exiting={FadeOut.duration(140)}
+            pointerEvents="box-none"
+            style={[
+              styles.inlineToastWrap,
+              {bottom: Math.max(insets.bottom + 16, 24)},
+            ]}>
+            <BouncyPressable
+              onPress={() => setInlineToast(null)}
+              pressScale={0.96}
+              accessibilityRole="button"
+              accessibilityLabel="Dismiss notification">
               <View
-                style={{
-                  flexDirection: 'row',
-                  alignItems: 'center',
-                  gap: 8,
-                  paddingHorizontal: 12,
-                  paddingVertical: 8,
-                  borderRadius: 14,
-                  backgroundColor: ALTSTREAM_COLORS.accents.amberSoft,
-                  borderWidth: 1,
-                  borderColor: ALTSTREAM_BORDERS.amber,
-                }}>
+                style={[
+                  styles.inlineToastPill,
+                  inlineToast.tone === 'emerald'
+                    ? styles.inlineToastEmerald
+                    : inlineToast.tone === 'sky'
+                      ? styles.inlineToastSky
+                      : styles.inlineToastAmber,
+                ]}>
                 <MaterialCommunityIcons
-                  name="information-outline"
-                  size={16}
-                  color={ALTSTREAM_COLORS.accents.amberDeep}
-                />
-                <AppText
-                  role="labelSmall"
-                  style={{
-                    flex: 1,
-                    color: ALTSTREAM_COLORS.accents.amberDeep,
-                    fontWeight: '700',
-                  }}>
-                  {statusMessage}
-                </AppText>
-              </View>
-            ) : null}
-
-            {/* Interactive Provider Filter & Live Status Strip */}
-            {statuses.length > 0 ? (
-              <ScrollView
-                horizontal
-                showsHorizontalScrollIndicator={false}
-                contentContainerStyle={{gap: 6}}>
-                {isTV ? (
-                  <TVFocusable
-                    registerScreenFocus={false}
-                    onPress={() => setSelectedProviderFilter('all')}
-                    focusBorderColor={focusBorderColor}
-                    borderRadius={999}
-                    accessibilityRole="button"
-                    accessibilityLabel="Show all matched providers"
-                    style={{
-                      paddingHorizontal: 11,
-                      paddingVertical: 5,
-                      borderRadius: 999,
-                      backgroundColor:
-                        selectedProviderFilter === 'all'
-                          ? ALTSTREAM_COLORS.accents.skySoft
-                          : 'rgba(15, 23, 42, 0.06)',
-                      borderWidth: 1,
-                      borderColor:
-                        selectedProviderFilter === 'all'
-                          ? ALTSTREAM_COLORS.accents.sky
-                          : 'transparent',
-                    }}>
-                    <AppText
-                      role="labelSmall"
-                      style={{
-                        color:
-                          selectedProviderFilter === 'all'
-                            ? ALTSTREAM_COLORS.accents.skyDeep
-                            : ALTSTREAM_COLORS.text.secondary,
-                        fontWeight: '800',
-                      }}>
-                      All ({matches.length})
-                    </AppText>
-                  </TVFocusable>
-                ) : (
-                  <BouncyPressable
-                    onPress={() => setSelectedProviderFilter('all')}
-                    hapticPreset="softSelect"
-                    style={{
-                      paddingHorizontal: 11,
-                      paddingVertical: 5,
-                      borderRadius: 999,
-                      backgroundColor:
-                        selectedProviderFilter === 'all'
-                          ? ALTSTREAM_COLORS.accents.skySoft
-                          : 'rgba(15, 23, 42, 0.06)',
-                      borderWidth: 1,
-                      borderColor:
-                        selectedProviderFilter === 'all'
-                          ? ALTSTREAM_COLORS.accents.sky
-                          : 'transparent',
-                    }}>
-                    <AppText
-                      role="labelSmall"
-                      style={{
-                        color:
-                          selectedProviderFilter === 'all'
-                            ? ALTSTREAM_COLORS.accents.skyDeep
-                            : ALTSTREAM_COLORS.text.secondary,
-                        fontWeight: '800',
-                      }}>
-                      All ({matches.length})
-                    </AppText>
-                  </BouncyPressable>
-                )}
-
-                {statuses.map(st => {
-                  const selected = selectedProviderFilter === st.key;
-                  const chipBg =
-                    selected
-                      ? ALTSTREAM_COLORS.accents.emeraldSoft
-                      : st.status === 'done'
-                        ? 'rgba(16, 185, 129, 0.12)'
-                        : st.status === 'error'
-                          ? ALTSTREAM_COLORS.accents.coralSoft
-                          : st.status === 'searching'
-                            ? ALTSTREAM_COLORS.accents.skySoft
-                            : 'rgba(15, 23, 42, 0.05)';
-                  const chipColor =
-                    selected || st.status === 'done'
-                      ? ALTSTREAM_COLORS.accents.emeraldDeep
-                      : st.status === 'error'
-                        ? ALTSTREAM_COLORS.accents.coralDeep
-                        : st.status === 'searching'
-                          ? ALTSTREAM_COLORS.accents.skyDeep
-                          : ALTSTREAM_COLORS.text.muted;
-                  if (isTV) {
-                    return (
-                      <TVFocusable
-                        key={st.key}
-                        registerScreenFocus={false}
-                        disabled={st.status !== 'done'}
-                        onPress={() =>
-                          setSelectedProviderFilter(prev =>
-                            prev === st.key ? 'all' : st.key,
-                          )
-                        }
-                        focusBorderColor={focusBorderColor}
-                        borderRadius={999}
-                        accessibilityRole="button"
-                        accessibilityLabel={`Filter by ${st.name}`}
-                        style={{
-                          flexDirection: 'row',
-                          alignItems: 'center',
-                          gap: 5,
-                          paddingHorizontal: 10,
-                          paddingVertical: 5,
-                          borderRadius: 999,
-                          backgroundColor: chipBg,
-                          borderWidth: 1,
-                          borderColor: selected
-                            ? ALTSTREAM_COLORS.accents.emerald
-                            : 'transparent',
-                        }}>
-                        {st.priority ? (
-                          <MaterialCommunityIcons
-                            name="star"
-                            size={12}
-                            color={ALTSTREAM_COLORS.accents.amber}
-                          />
-                        ) : null}
-                        {st.status === 'searching' ? (
-                          <ActivityIndicator size="small" color={chipColor} />
-                        ) : null}
-                        <AppText
-                          role="labelSmall"
-                          style={{color: chipColor, fontWeight: '700'}}>
-                          {st.name}
-                          {st.status === 'done' ? ` (${st.count})` : ''}
-                          {st.status === 'error' ? ' (timeout)' : ''}
-                        </AppText>
-                      </TVFocusable>
-                    );
+                  name={
+                    inlineToast.tone === 'emerald'
+                      ? 'check-circle'
+                      : inlineToast.tone === 'sky'
+                        ? 'information'
+                        : 'alert-circle'
                   }
-                  return (
-                    <BouncyPressable
-                      key={st.key}
-                      disabled={st.status !== 'done'}
-                      onPress={() =>
-                        setSelectedProviderFilter(prev =>
-                          prev === st.key ? 'all' : st.key,
-                        )
-                      }
-                      hapticPreset="softSelect"
-                      style={{
-                        flexDirection: 'row',
-                        alignItems: 'center',
-                        gap: 5,
-                        paddingHorizontal: 10,
-                        paddingVertical: 5,
-                        borderRadius: 999,
-                        backgroundColor: chipBg,
-                        borderWidth: 1,
-                        borderColor: selected
-                          ? ALTSTREAM_COLORS.accents.emerald
-                          : 'transparent',
-                      }}>
-                      {st.priority ? (
-                        <MaterialCommunityIcons
-                          name="star"
-                          size={12}
-                          color={ALTSTREAM_COLORS.accents.amber}
-                        />
-                      ) : null}
-                      {st.status === 'searching' ? (
-                        <ActivityIndicator size="small" color={chipColor} />
-                      ) : null}
-                      <AppText
-                        role="labelSmall"
-                        style={{color: chipColor, fontWeight: '700'}}>
-                        {st.name}
-                        {st.status === 'done' ? ` (${st.count})` : ''}
-                        {st.status === 'error' ? ' (timeout)' : ''}
-                      </AppText>
-                    </BouncyPressable>
-                  );
-                })}
-              </ScrollView>
-            ) : null}
-          </View>
-
-          {/* Matched Results */}
-          <FlatList
-            ref={resultsListRef}
-            data={visibleMatches}
-            keyExtractor={m => `${m.providerKey}:${m.post.link}`}
-            showsVerticalScrollIndicator={false}
-            onScrollToIndexFailed={() => {}}
-            contentContainerStyle={{
-              paddingHorizontal: 18,
-              paddingBottom: 28,
-              gap: 10,
-            }}
-            ListFooterComponent={
-              weakMatches.length > 0 ? (
-                isTV ? (
-                  <TVFocusable
-                    registerScreenFocus={false}
-                    onPress={() => setShowOtherMatches(prev => !prev)}
-                    focusBorderColor={focusBorderColor}
-                    borderRadius={999}
-                    accessibilityRole="button"
-                    accessibilityLabel={
-                      showOtherMatches
-                        ? 'Hide partial matches'
-                        : 'Show other matches'
-                    }
-                    style={{
-                      alignSelf: 'center',
-                      marginTop: 6,
-                      paddingHorizontal: 14,
-                      paddingVertical: 8,
-                      borderRadius: 999,
-                      backgroundColor: ALTSTREAM_COLORS.accents.amberSoft,
-                      borderWidth: 1,
-                      borderColor: 'rgba(245, 158, 11, 0.35)',
-                    }}>
-                    <AppText
-                      role="labelSmall"
-                      style={{
-                        color: ALTSTREAM_COLORS.accents.amberDeep,
-                        fontWeight: '800',
-                      }}>
-                      {showOtherMatches
-                        ? `Hide partial matches (${weakMatches.length})`
-                        : `Show other matches (${weakMatches.length})`}
-                    </AppText>
-                  </TVFocusable>
-                ) : (
-                  <BouncyPressable
-                    onPress={() => setShowOtherMatches(prev => !prev)}
-                    hapticPreset="softSelect"
-                    style={{
-                      alignSelf: 'center',
-                      marginTop: 6,
-                      paddingHorizontal: 14,
-                      paddingVertical: 8,
-                      borderRadius: 999,
-                      backgroundColor: ALTSTREAM_COLORS.accents.amberSoft,
-                      borderWidth: 1,
-                      borderColor: 'rgba(245, 158, 11, 0.35)',
-                    }}>
-                    <AppText
-                      role="labelSmall"
-                      style={{
-                        color: ALTSTREAM_COLORS.accents.amberDeep,
-                        fontWeight: '800',
-                      }}>
-                      {showOtherMatches
-                        ? `Hide partial matches (${weakMatches.length})`
-                        : `Show other matches (${weakMatches.length})`}
-                    </AppText>
-                  </BouncyPressable>
-                )
-              ) : null
-            }
-            ListEmptyComponent={
-              <View style={{alignItems: 'center', paddingVertical: 32, gap: 10}}>
-                {isSearching ? (
-                  <>
-                    <ActivityIndicator
-                      size="large"
-                      color={ALTSTREAM_COLORS.accents.sky}
-                    />
-                    <AppText
-                      role="bodyMedium"
-                      style={{
-                        color: ALTSTREAM_COLORS.text.secondary,
-                        textAlign: 'center',
-                      }}>
-                      Matching "{activeQuery}" across your installed providers...
-                    </AppText>
-                  </>
-                ) : totalCount === 0 ? (
-                  <AppText
-                    role="bodyMedium"
-                    style={{
-                      color: ALTSTREAM_COLORS.text.secondary,
-                      textAlign: 'center',
-                    }}>
-                    No installed providers found. Install providers in Settings → Provider Manager.
-                  </AppText>
-                ) : weakMatches.length > 0 && !showOtherMatches ? (
-                  <AppText
-                    role="bodyMedium"
-                    style={{
-                      color: ALTSTREAM_COLORS.text.secondary,
-                      textAlign: 'center',
-                    }}>
-                    No exact or strong matches found. Tap below to inspect{' '}
-                    {weakMatches.length} partial match
-                    {weakMatches.length === 1 ? '' : 'es'}.
-                  </AppText>
-                ) : (
-                  <AppText
-                    role="bodyMedium"
-                    style={{
-                      color: ALTSTREAM_COLORS.text.secondary,
-                      textAlign: 'center',
-                    }}>
-                    No automatic matches found. Tap "Refine" above to adjust the search query.
-                  </AppText>
-                )}
+                  size={18}
+                  color={
+                    inlineToast.tone === 'emerald'
+                      ? '#047857'
+                      : inlineToast.tone === 'sky'
+                        ? '#0369A1'
+                        : '#B45309'
+                  }
+                />
+                <Text numberOfLines={2} style={styles.inlineToastText}>
+                  {inlineToast.message}
+                </Text>
+                <MaterialCommunityIcons
+                  name="close"
+                  size={16}
+                  color={ALTSTREAM_COLORS.text.secondary}
+                />
               </View>
-            }
-            renderItem={({item: match, index}) => {
-              const rowKey = `${match.providerKey}:${match.post.link}`;
-              const badge = QUALITY_BADGES[match.matchQuality];
-              const streamTags = extractAudioStreamTags(match.post.title);
-              const isResolvingRow = resolvingMatchKey === rowKey;
-              const dubBuckets = expandedDubsByKey[rowKey];
-              const rowError = rowErrorByKey[rowKey];
-
-              const rowMainContent = (
-                <>
-                  <View
-                    style={{
-                      width: 54,
-                      height: 76,
-                      borderRadius: 12,
-                      backgroundColor: '#E2E8F0',
-                      overflow: 'hidden',
-                    }}>
-                    {match.post.image ? (
-                      <Image
-                        source={{uri: match.post.image}}
-                        resizeMode="cover"
-                        style={{width: '100%', height: '100%'}}
-                      />
-                    ) : (
-                      <View
-                        style={{
-                          flex: 1,
-                          alignItems: 'center',
-                          justifyContent: 'center',
-                        }}>
-                        <MaterialCommunityIcons
-                          name="filmstrip"
-                          size={22}
-                          color={ALTSTREAM_COLORS.text.muted}
-                        />
-                      </View>
-                    )}
-                  </View>
-
-                  <View style={{flex: 1, gap: 5}}>
-                    <AppText
-                      role="titleSmall"
-                      numberOfLines={2}
-                      style={{
-                        color: ALTSTREAM_COLORS.text.primary,
-                        fontWeight: '700',
-                      }}>
-                      {match.post.title}
-                    </AppText>
-                    <View
-                      style={{
-                        flexDirection: 'row',
-                        flexWrap: 'wrap',
-                        alignItems: 'center',
-                        gap: 5,
-                      }}>
-                      <View
-                        style={{
-                          flexDirection: 'row',
-                          alignItems: 'center',
-                          gap: 4,
-                          paddingHorizontal: 8,
-                          paddingVertical: 3,
-                          borderRadius: 999,
-                          backgroundColor: ALTSTREAM_COLORS.accents.cyanSoft,
-                        }}>
-                        <MaterialCommunityIcons
-                          name="server-network"
-                          size={12}
-                          color={ALTSTREAM_COLORS.accents.cyanDeep}
-                        />
-                        <AppText
-                          role="labelSmall"
-                          style={{
-                            color: ALTSTREAM_COLORS.accents.cyanDeep,
-                            fontWeight: '800',
-                          }}>
-                          {match.providerName}
-                        </AppText>
-                      </View>
-
-                      <View
-                        style={{
-                          paddingHorizontal: 8,
-                          paddingVertical: 3,
-                          borderRadius: 999,
-                          backgroundColor: badge.bg,
-                          borderWidth: 1,
-                          borderColor: badge.border,
-                        }}>
-                        <AppText
-                          role="labelSmall"
-                          style={{color: badge.text, fontWeight: '700'}}>
-                          {badge.label}
-                        </AppText>
-                      </View>
-
-                      {streamTags.map(tag => (
-                        <View
-                          key={tag}
-                          style={{
-                            paddingHorizontal: 7,
-                            paddingVertical: 2.5,
-                            borderRadius: 999,
-                            backgroundColor:
-                              tag === 'Dual Audio' || tag === 'Hindi'
-                                ? ALTSTREAM_COLORS.accents.emeraldSoft
-                                : tag === '4K' || tag === '1080p'
-                                  ? ALTSTREAM_COLORS.accents.skySoft
-                                  : ALTSTREAM_COLORS.accents.amberSoft,
-                          }}>
-                          <AppText
-                            role="labelSmall"
-                            style={{
-                              color:
-                                tag === 'Dual Audio' || tag === 'Hindi'
-                                  ? ALTSTREAM_COLORS.accents.emeraldDeep
-                                  : tag === '4K' || tag === '1080p'
-                                    ? ALTSTREAM_COLORS.accents.skyDeep
-                                    : ALTSTREAM_COLORS.accents.amberDeep,
-                              fontWeight: '800',
-                            }}>
-                            {tag}
-                          </AppText>
-                        </View>
-                      ))}
-                    </View>
-                  </View>
-
-                  <View
-                    style={{
-                      width: 34,
-                      height: 34,
-                      borderRadius: 17,
-                      backgroundColor: ALTSTREAM_COLORS.accents.skySoft,
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                    }}>
-                    {isResolvingRow ? (
-                      <ActivityIndicator
-                        size="small"
-                        color={ALTSTREAM_COLORS.accents.skyDeep}
-                      />
-                    ) : (
-                      <MaterialCommunityIcons
-                        name="play"
-                        size={19}
-                        color={ALTSTREAM_COLORS.accents.skyDeep}
-                      />
-                    )}
-                  </View>
-                </>
-              );
-
-              const dubSection =
-                dubBuckets && dubBuckets.length > 0 ? (
-                  <View
-                    style={{
-                      paddingTop: 6,
-                      borderTopWidth: 1,
-                      borderTopColor: 'rgba(14, 165, 233, 0.16)',
-                      gap: 6,
-                    }}>
-                    <AppText
-                      role="labelSmall"
-                      style={{
-                        color: ALTSTREAM_COLORS.text.secondary,
-                        fontWeight: '700',
-                      }}>
-                      Select audio / dub track to play:
-                    </AppText>
-                    <View
-                      style={{
-                        flexDirection: 'row',
-                        flexWrap: 'wrap',
-                        gap: 6,
-                      }}>
-                      {dubBuckets.map((dub, idx) => {
-                        const tone = DUB_PILL_TONES[idx % DUB_PILL_TONES.length];
-                        if (isTV) {
-                          return (
-                            <TVFocusable
-                              key={dub.id}
-                              registerScreenFocus={false}
-                              hasTVPreferredFocus={index === 0 && idx === 0}
-                              onPress={() => handleResolveMatch(match, dub)}
-                              focusBorderColor={focusBorderColor}
-                              borderRadius={999}
-                              accessibilityRole="button"
-                              accessibilityLabel={`Play ${dub.label} on ${match.providerName}`}
-                              style={{
-                                flexDirection: 'row',
-                                alignItems: 'center',
-                                gap: 4,
-                                paddingHorizontal: 11,
-                                paddingVertical: 6,
-                                borderRadius: 999,
-                                backgroundColor: tone.bg,
-                                borderWidth: 1,
-                                borderColor: tone.border,
-                              }}>
-                              <MaterialCommunityIcons
-                                name="play-circle-outline"
-                                size={14}
-                                color={tone.text}
-                              />
-                              <AppText
-                                role="labelSmall"
-                                style={{color: tone.text, fontWeight: '800'}}>
-                                {dub.label}
-                              </AppText>
-                            </TVFocusable>
-                          );
-                        }
-                        return (
-                          <BouncyPressable
-                            key={dub.id}
-                            onPress={event => {
-                              event?.stopPropagation?.();
-                              handleResolveMatch(match, dub);
-                            }}
-                            hapticPreset="softSelect"
-                            accessibilityRole="button"
-                            accessibilityLabel={`Play ${dub.label} on ${match.providerName}`}
-                            style={{
-                              flexDirection: 'row',
-                              alignItems: 'center',
-                              gap: 4,
-                              paddingHorizontal: 11,
-                              paddingVertical: 6,
-                              borderRadius: 999,
-                              backgroundColor: tone.bg,
-                              borderWidth: 1,
-                              borderColor: tone.border,
-                            }}>
-                            <MaterialCommunityIcons
-                              name="play-circle-outline"
-                              size={14}
-                              color={tone.text}
-                            />
-                            <AppText
-                              role="labelSmall"
-                              style={{color: tone.text, fontWeight: '800'}}>
-                              {dub.label}
-                            </AppText>
-                          </BouncyPressable>
-                        );
-                      })}
-                    </View>
-                  </View>
-                ) : null;
-
-              const errorSection = rowError ? (
-                <View
-                  style={{
-                    paddingHorizontal: 10,
-                    paddingVertical: 6,
-                    borderRadius: 12,
-                    backgroundColor: ALTSTREAM_COLORS.accents.coralSoft,
-                    borderWidth: 1,
-                    borderColor: ALTSTREAM_BORDERS.coral,
-                  }}>
-                  <AppText
-                    role="labelSmall"
-                    style={{
-                      color: ALTSTREAM_COLORS.accents.coralDeep,
-                      fontWeight: '700',
-                    }}>
-                    {rowError}
-                  </AppText>
-                </View>
-              ) : null;
-
-              const handoffActionsSection = (
-                <View
-                  style={{
-                    flexDirection: 'row',
-                    flexWrap: 'wrap',
-                    alignItems: 'center',
-                    gap: 6,
-                    paddingTop: 4,
-                  }}>
-                  <FluidPressable
-                    onPress={event => {
-                      event?.stopPropagation?.();
-                      void handleSourceHandoff(match, 'external');
-                    }}
-                    disabled={actionLoadingKey !== null || isResolvingRow}
-                    hapticPreset="softSelect"
-                    sheenBorderRadius={999}
-                    accessibilityRole="button"
-                    accessibilityLabel={`Open ${match.post.title} in External Player (VLC / mpvKt / MX)`}
-                    style={{
-                      flexDirection: 'row',
-                      alignItems: 'center',
-                      gap: 5,
-                      paddingHorizontal: 10,
-                      paddingVertical: 5,
-                      borderRadius: 999,
-                      backgroundColor: ALTSTREAM_COLORS.accents.skySoft,
-                      borderWidth: 1,
-                      borderColor: ALTSTREAM_BORDERS.sky,
-                    }}>
-                    {actionLoadingKey === `${rowKey}:external` ? (
-                      <ActivityIndicator
-                        size="small"
-                        color={ALTSTREAM_COLORS.accents.skyDeep}
-                      />
-                    ) : (
-                      <MaterialCommunityIcons
-                        name="open-in-new"
-                        size={13}
-                        color={ALTSTREAM_COLORS.accents.skyDeep}
-                      />
-                    )}
-                    <AppText
-                      role="labelSmall"
-                      style={{
-                        color: ALTSTREAM_COLORS.accents.skyDeep,
-                        fontWeight: '800',
-                      }}>
-                      Open in External Player (VLC / mpvKt / MX)
-                    </AppText>
-                  </FluidPressable>
-
-                  <FluidPressable
-                    onPress={event => {
-                      event?.stopPropagation?.();
-                      void handleSourceHandoff(match, 'copy');
-                    }}
-                    disabled={actionLoadingKey !== null || isResolvingRow}
-                    hapticPreset="softSelect"
-                    sheenBorderRadius={999}
-                    accessibilityRole="button"
-                    accessibilityLabel={`Copy Stream URL for ${match.post.title}`}
-                    style={{
-                      flexDirection: 'row',
-                      alignItems: 'center',
-                      gap: 4,
-                      paddingHorizontal: 10,
-                      paddingVertical: 5,
-                      borderRadius: 999,
-                      backgroundColor: ALTSTREAM_COLORS.accents.emeraldSoft,
-                      borderWidth: 1,
-                      borderColor: ALTSTREAM_BORDERS.emerald,
-                    }}>
-                    {actionLoadingKey === `${rowKey}:copy` ? (
-                      <ActivityIndicator
-                        size="small"
-                        color={ALTSTREAM_COLORS.accents.emeraldDeep}
-                      />
-                    ) : (
-                      <MaterialCommunityIcons
-                        name={copiedRowKey === rowKey ? 'check' : 'content-copy'}
-                        size={13}
-                        color={ALTSTREAM_COLORS.accents.emeraldDeep}
-                      />
-                    )}
-                    <AppText
-                      role="labelSmall"
-                      style={{
-                        color: ALTSTREAM_COLORS.accents.emeraldDeep,
-                        fontWeight: '800',
-                      }}>
-                      {copiedRowKey === rowKey ? 'Copied!' : 'Copy Stream URL'}
-                    </AppText>
-                  </FluidPressable>
-                </View>
-              );
-
-              if (isTV) {
-                return (
-                  <View
-                    style={{
-                      padding: 10,
-                      borderRadius: 20,
-                      backgroundColor: dubBuckets
-                        ? ALTSTREAM_GLASS.surfaceSky
-                        : ALTSTREAM_GLASS.surfaceElevated,
-                      borderWidth: 1,
-                      borderColor: dubBuckets
-                        ? ALTSTREAM_BORDERS.sky
-                        : ALTSTREAM_BORDERS.hairlineWhite,
-                      gap: 8,
-                    }}>
-                    <View
-                      style={{
-                        flexDirection: 'row',
-                        alignItems: 'center',
-                        gap: 8,
-                      }}>
-                      <TVFocusable
-                        registerScreenFocus={false}
-                        hasTVPreferredFocus={index === 0 && !dubBuckets}
-                        onPress={() => handleResolveMatch(match)}
-                        onFocus={() => {
-                          try {
-                            resultsListRef.current?.scrollToIndex({
-                              index,
-                              viewPosition: 0.35,
-                              animated: true,
-                            });
-                          } catch {
-                            // Ignore before layout
-                          }
-                        }}
-                        disabled={isResolvingRow}
-                        focusBorderColor={focusBorderColor}
-                        borderRadius={16}
-                        accessibilityRole="button"
-                        accessibilityLabel={`Play ${match.post.title} from ${match.providerName}`}
-                        style={{
-                          flex: 1,
-                          flexDirection: 'row',
-                          alignItems: 'center',
-                          gap: 12,
-                          padding: 2,
-                        }}>
-                        {rowMainContent}
-                      </TVFocusable>
-
-                      <TVFocusable
-                        registerScreenFocus={false}
-                        onPress={() => onOpenProviderInfo(match)}
-                        focusBorderColor={focusBorderColor}
-                        borderRadius={14}
-                        accessibilityRole="button"
-                        accessibilityLabel={`Inspect ${match.providerName} page`}
-                        style={{
-                          width: 32,
-                          height: 32,
-                          borderRadius: 16,
-                          backgroundColor: 'rgba(15, 23, 42, 0.06)',
-                          borderWidth: 1,
-                          borderColor: ALTSTREAM_BORDERS.subtleSlate,
-                          alignItems: 'center',
-                          justifyContent: 'center',
-                        }}>
-                        <MaterialCommunityIcons
-                          name="arrow-top-right"
-                          size={15}
-                          color={ALTSTREAM_COLORS.text.secondary}
-                        />
-                      </TVFocusable>
-                    </View>
-                    {dubSection}
-                    {handoffActionsSection}
-                    {errorSection}
-                  </View>
-                );
-              }
-
-              return (
-                <BouncyPressable
-                  onPress={() => handleResolveMatch(match)}
-                  disabled={isResolvingRow}
-                  hapticPreset="lightTap"
-                  accessibilityRole="button"
-                  accessibilityLabel={`Play ${match.post.title} from ${match.providerName}`}
-                  style={{
-                    padding: 10,
-                    borderRadius: 20,
-                    backgroundColor: dubBuckets
-                      ? ALTSTREAM_GLASS.surfaceSky
-                      : ALTSTREAM_GLASS.surfaceElevated,
-                    borderWidth: 1,
-                    borderColor: dubBuckets
-                      ? ALTSTREAM_BORDERS.sky
-                      : ALTSTREAM_BORDERS.hairlineWhite,
-                    gap: 8,
-                    ...ALTSTREAM_SHADOWS.soft,
-                  }}>
-                  <View
-                    style={{
-                      flexDirection: 'row',
-                      alignItems: 'center',
-                      gap: 12,
-                    }}>
-                    {rowMainContent}
-
-                    <BouncyPressable
-                      onPress={event => {
-                        event?.stopPropagation?.();
-                        onOpenProviderInfo(match);
-                      }}
-                      hapticPreset="lightTap"
-                      hitSlop={6}
-                      accessibilityRole="button"
-                      accessibilityLabel={`Inspect ${match.providerName} page`}
-                      style={{
-                        width: 28,
-                        height: 28,
-                        borderRadius: 14,
-                        backgroundColor: 'rgba(15, 23, 42, 0.06)',
-                        borderWidth: 1,
-                        borderColor: ALTSTREAM_BORDERS.subtleSlate,
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                      }}>
-                      <MaterialCommunityIcons
-                        name="arrow-top-right"
-                        size={14}
-                        color={ALTSTREAM_COLORS.text.secondary}
-                      />
-                    </BouncyPressable>
-                  </View>
-                  {dubSection}
-                  {handoffActionsSection}
-                  {errorSection}
-                </BouncyPressable>
-              );
-            }}
-          />
-        </TVFocusGuide>
-      </View>
+            </BouncyPressable>
+          </Animated.View>
+        ) : null}
+      </TVFocusGuide>
     </Modal>
   );
 };
+
+const styles = StyleSheet.create({
+  fullScreenRoot: {
+    flex: 1,
+    backgroundColor: '#F8FAFC',
+  },
+  ambientOrbSky: {
+    position: 'absolute',
+    top: -80,
+    left: -60,
+    width: 280,
+    height: 280,
+    borderRadius: 140,
+    backgroundColor: 'rgba(14, 165, 233, 0.14)',
+  },
+  ambientOrbEmerald: {
+    position: 'absolute',
+    top: 40,
+    right: -80,
+    width: 260,
+    height: 260,
+    borderRadius: 130,
+    backgroundColor: 'rgba(16, 185, 129, 0.12)',
+  },
+  headerContainer: {
+    paddingHorizontal: 16,
+    paddingBottom: 10,
+    gap: 10,
+  },
+  topBarRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+  },
+  backBtn: {
+    width: 42,
+    height: 42,
+    borderRadius: 21,
+    backgroundColor: 'rgba(255, 255, 255, 0.94)',
+    borderWidth: 1.5,
+    borderColor: 'rgba(14, 165, 233, 0.28)',
+    alignItems: 'center',
+    justifyContent: 'center',
+    shadowColor: '#0F172A',
+    shadowOffset: {width: 0, height: 3},
+    shadowOpacity: 0.08,
+    shadowRadius: 8,
+    elevation: 3,
+  },
+  headerTitleCol: {
+    flex: 1,
+    minWidth: 0,
+    gap: 2,
+  },
+  headerShowTitle: {
+    fontSize: 20,
+    lineHeight: 24,
+    fontWeight: '800',
+    color: ALTSTREAM_COLORS.text.primary,
+  },
+  headerEpisodeSub: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: '#0369A1',
+  },
+  headerControlsRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  headerPillBtn: {
+    height: 38,
+    borderRadius: 19,
+    paddingHorizontal: 12,
+    overflow: 'hidden',
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    borderWidth: 1.5,
+    shadowColor: '#0F172A',
+    shadowOffset: {width: 0, height: 3},
+    shadowOpacity: 0.07,
+    shadowRadius: 6,
+    elevation: 2,
+  },
+  headerPillBtnDefault: {
+    backgroundColor: 'rgba(255, 255, 255, 0.92)',
+    borderColor: 'rgba(14, 165, 233, 0.28)',
+  },
+  headerPillBtnActive: {
+    backgroundColor: '#0EA5E9',
+    borderColor: 'rgba(255, 255, 255, 0.55)',
+  },
+  headerPillText: {
+    fontSize: 13,
+    fontWeight: '800',
+  },
+  headerPillTextDefault: {
+    color: ALTSTREAM_COLORS.text.primary,
+  },
+  headerPillTextActive: {
+    color: '#FFFFFF',
+  },
+  progressSection: {
+    backgroundColor: 'rgba(255, 255, 255, 0.86)',
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: 'rgba(14, 165, 233, 0.24)',
+    paddingHorizontal: 12,
+    paddingVertical: 9,
+    gap: 7,
+  },
+  progressLabelRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+  },
+  progressLabelLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 7,
+    flex: 1,
+  },
+  progressStatusText: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: ALTSTREAM_COLORS.text.primary,
+  },
+  progressFoundCount: {
+    fontSize: 12,
+    fontWeight: '800',
+    color: '#0369A1',
+  },
+  progressTrack: {
+    height: 6,
+    width: '100%',
+    borderRadius: 999,
+    backgroundColor: 'rgba(15, 23, 42, 0.08)',
+    overflow: 'hidden',
+  },
+  progressFillWrap: {
+    height: '100%',
+    borderRadius: 999,
+    overflow: 'hidden',
+  },
+  readySummaryRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+  },
+  readyBadgePill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    paddingHorizontal: 11,
+    paddingVertical: 5,
+    borderRadius: 999,
+    backgroundColor: 'rgba(16, 185, 129, 0.14)',
+    borderWidth: 1,
+    borderColor: 'rgba(16, 185, 129, 0.36)',
+  },
+  readyBadgeText: {
+    fontSize: 12,
+    fontWeight: '800',
+    color: '#047857',
+  },
+  readyMetaText: {
+    flex: 1,
+    fontSize: 12,
+    fontWeight: '600',
+    color: ALTSTREAM_COLORS.text.secondary,
+  },
+  statusNoticeRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: 14,
+    backgroundColor: 'rgba(254, 243, 199, 0.88)',
+    borderWidth: 1,
+    borderColor: 'rgba(245, 158, 11, 0.36)',
+  },
+  statusNoticeText: {
+    flex: 1,
+    fontSize: 12,
+    fontWeight: '700',
+    color: '#B45309',
+  },
+  filterScrollContent: {
+    paddingVertical: 4,
+    paddingRight: 16,
+  },
+  filterPill: {
+    height: 36,
+    paddingHorizontal: 14,
+    marginRight: 8,
+    borderRadius: 18,
+    overflow: 'hidden',
+    borderWidth: 1.5,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 5,
+    shadowColor: '#0F172A',
+    shadowOffset: {width: 0, height: 3},
+    shadowOpacity: 0.06,
+    shadowRadius: 6,
+    elevation: 2,
+  },
+  filterPillActive: {
+    backgroundColor: '#0EA5E9',
+    borderColor: 'rgba(255, 255, 255, 0.65)',
+    shadowColor: '#0EA5E9',
+    shadowOpacity: 0.24,
+  },
+  filterPillInactive: {
+    backgroundColor: 'rgba(255, 255, 255, 0.88)',
+    borderColor: 'rgba(14, 165, 233, 0.28)',
+  },
+  filterPillText: {
+    fontSize: 13.5,
+    fontWeight: '800',
+  },
+  filterPillTextActive: {
+    color: '#FFFFFF',
+  },
+  filterPillTextInactive: {
+    color: ALTSTREAM_COLORS.text.primary,
+  },
+  listContent: {
+    paddingHorizontal: 16,
+    paddingTop: 6,
+  },
+  emptyStateBox: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 48,
+    paddingHorizontal: 24,
+    marginTop: 12,
+    borderRadius: 24,
+    backgroundColor: 'rgba(255, 255, 255, 0.82)',
+    borderWidth: 1.5,
+    borderColor: 'rgba(255, 255, 255, 0.98)',
+    gap: 10,
+  },
+  emptyTitle: {
+    fontSize: 17,
+    fontWeight: '800',
+    color: ALTSTREAM_COLORS.text.primary,
+    textAlign: 'center',
+  },
+  emptySubtitle: {
+    fontSize: 13,
+    lineHeight: 19,
+    fontWeight: '600',
+    color: ALTSTREAM_COLORS.text.secondary,
+    textAlign: 'center',
+  },
+  footerContainer: {
+    gap: 10,
+    paddingTop: 4,
+    paddingBottom: 12,
+  },
+  partialTogglePill: {
+    alignSelf: 'center',
+    minHeight: 40,
+    paddingHorizontal: 16,
+    paddingVertical: 9,
+    borderRadius: 999,
+    backgroundColor: 'rgba(254, 243, 199, 0.9)',
+    borderWidth: 1.5,
+    borderColor: 'rgba(245, 158, 11, 0.42)',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  partialToggleText: {
+    fontSize: 13,
+    fontWeight: '800',
+    color: '#B45309',
+  },
+  diagnosticsBox: {
+    alignItems: 'center',
+    gap: 8,
+  },
+  diagnosticsSummaryPill: {
+    minHeight: 36,
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    borderRadius: 999,
+    overflow: 'hidden',
+    backgroundColor: 'rgba(255, 255, 255, 0.9)',
+    borderWidth: 1.5,
+    borderColor: 'rgba(15, 23, 42, 0.12)',
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+  },
+  diagnosticsSummaryText: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: ALTSTREAM_COLORS.text.secondary,
+  },
+  diagnosticsBody: {
+    width: '100%',
+    backgroundColor: 'rgba(255, 255, 255, 0.9)',
+    borderRadius: 18,
+    borderWidth: 1.5,
+    borderColor: 'rgba(15, 23, 42, 0.1)',
+    padding: 13,
+    gap: 10,
+  },
+  verifyRowWrap: {
+    gap: 8,
+  },
+  diagnosticsGroupTitle: {
+    fontSize: 12,
+    fontWeight: '800',
+    color: ALTSTREAM_COLORS.text.secondary,
+  },
+  verifyPillsWrap: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+  },
+  verifyActionPill: {
+    height: 38,
+    paddingHorizontal: 14,
+    borderRadius: 999,
+    backgroundColor: 'rgba(254, 243, 199, 0.94)',
+    borderWidth: 1.5,
+    borderColor: 'rgba(245, 158, 11, 0.45)',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  verifyActionText: {
+    fontSize: 13,
+    fontWeight: '800',
+    color: '#B45309',
+  },
+  failedProvidersWrap: {
+    gap: 4,
+  },
+  failedProvidersList: {
+    fontSize: 12,
+    lineHeight: 17,
+    fontWeight: '600',
+    color: ALTSTREAM_COLORS.text.secondary,
+  },
+  zeroProviderCard: {
+    width: '100%',
+    alignItems: 'center',
+    gap: 12,
+    paddingVertical: 8,
+    paddingHorizontal: 8,
+  },
+  zeroProviderIconBadge: {
+    width: 60,
+    height: 60,
+    borderRadius: 20,
+    backgroundColor: 'rgba(224, 242, 254, 0.9)',
+    borderWidth: 1.5,
+    borderColor: 'rgba(14, 165, 233, 0.34)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  pickProvidersBtn: {
+    minHeight: 48,
+    paddingHorizontal: 22,
+    borderRadius: 999,
+    overflow: 'hidden',
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    marginTop: 4,
+    borderWidth: 1.5,
+    borderColor: 'rgba(255, 255, 255, 0.6)',
+    shadowColor: '#0EA5E9',
+    shadowOffset: {width: 0, height: 5},
+    shadowOpacity: 0.25,
+    shadowRadius: 10,
+    elevation: 4,
+  },
+  pickProvidersText: {
+    fontSize: 15,
+    fontWeight: '800',
+    color: '#FFFFFF',
+  },
+  karanFooterPill: {
+    alignSelf: 'center',
+    marginTop: 6,
+    paddingHorizontal: 14,
+    paddingVertical: 7,
+    borderRadius: 999,
+    backgroundColor: 'rgba(255, 255, 255, 0.84)',
+    borderWidth: 1,
+    borderColor: 'rgba(14, 165, 233, 0.22)',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  karanFooterText: {
+    fontSize: 11.5,
+    fontWeight: '800',
+    color: ALTSTREAM_COLORS.text.secondary,
+  },
+  inlineToastWrap: {
+    position: 'absolute',
+    left: 16,
+    right: 16,
+    alignItems: 'center',
+    zIndex: 50,
+  },
+  inlineToastPill: {
+    maxWidth: '100%',
+    minHeight: 44,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    borderRadius: 999,
+    borderWidth: 1.5,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    shadowColor: '#0F172A',
+    shadowOffset: {width: 0, height: 6},
+    shadowOpacity: 0.14,
+    shadowRadius: 14,
+    elevation: 6,
+  },
+  inlineToastAmber: {
+    backgroundColor: 'rgba(255, 251, 235, 0.98)',
+    borderColor: 'rgba(245, 158, 11, 0.45)',
+  },
+  inlineToastSky: {
+    backgroundColor: 'rgba(240, 249, 255, 0.98)',
+    borderColor: 'rgba(14, 165, 233, 0.45)',
+  },
+  inlineToastEmerald: {
+    backgroundColor: 'rgba(236, 253, 245, 0.98)',
+    borderColor: 'rgba(16, 185, 129, 0.45)',
+  },
+  inlineToastText: {
+    flexShrink: 1,
+    fontSize: 13,
+    lineHeight: 18,
+    fontWeight: '600',
+    color: '#0F172A',
+  },
+});
 
 export default AvailableSourcesSheet;

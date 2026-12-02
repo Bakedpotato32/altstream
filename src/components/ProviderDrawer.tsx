@@ -1,8 +1,9 @@
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
-import {View, Text, BackHandler, findNodeHandle} from 'react-native';
+import {View, Text, BackHandler, findNodeHandle, Switch} from 'react-native';
 // The gesture handler ScrollView lets a held row take over from scrolling.
 import {ScrollView} from 'react-native-gesture-handler';
-import React, {useEffect} from 'react';
+import React, {useEffect, useMemo} from 'react';
+import LinearGradient from 'react-native-linear-gradient';
 import useContentStore from '../lib/zustand/contentStore';
 import {MaterialIcons} from '@expo/vector-icons';
 import {useM3Colors} from '../theme/M3PaletteContext';
@@ -15,7 +16,7 @@ import {useBrowsingProvider, useVisibleInstalledProviders} from '../lib/hooks/us
 import ReorderableProviderList from './ReorderableProviderList';
 import {ALTSTREAM_BORDERS, ALTSTREAM_COLORS, ALTSTREAM_GLASS} from './ui/altstreamTheme';
 import {haptics} from './ui/haptics';
-import {FluidPressable, PrismGlassCard, PrismPill} from './ui';
+import {PrismGlassCard, PrismPill} from './ui';
 import {
   getCachedProviderHealth,
   getProviderHealthKey,
@@ -24,7 +25,6 @@ import {
   setSkipOfflineProvidersEnabled,
   type ProviderHealthEntry,
 } from '../lib/providers/providerHealth';
-import {Switch} from 'react-native';
 import {useFloatingTabBarInset} from './navigation/FloatingTabBarInsetContext';
 
 interface ProviderDrawerProps {
@@ -91,6 +91,19 @@ const ProviderDrawer = ({
     runHealthCheck(false);
   }, [isOpen, runHealthCheck]);
 
+  const healthCounts = useMemo(() => {
+    let fast = 0;
+    let slow = 0;
+    let offline = 0;
+    for (const item of installedProviders) {
+      const entry = healthMap[getProviderHealthKey(item)];
+      if (entry?.status === 'fast') fast += 1;
+      else if (entry?.status === 'slow') slow += 1;
+      else if (entry?.status === 'offline') offline += 1;
+    }
+    return {fast, slow, offline};
+  }, [healthMap, installedProviders]);
+
   const handleClose = React.useCallback(() => {
     if (Date.now() - mountTimeRef.current < 350) return;
     onClose();
@@ -127,10 +140,25 @@ const ProviderDrawer = ({
       trapFocusDown={true}
       style={{
         flex: 1,
-        backgroundColor: isTV ? ALTSTREAM_COLORS.canvas.alabaster : 'rgba(248, 250, 252, 0.96)',
-        borderRightColor: ALTSTREAM_BORDERS.subtleSlate,
+        backgroundColor: isTV
+          ? ALTSTREAM_COLORS.canvas.alabaster
+          : 'rgba(248, 250, 252, 0.96)',
+        borderRightColor: ALTSTREAM_BORDERS.hairlineWhite,
         borderRightWidth: 1,
       }}>
+      {!isTV && (
+        <LinearGradient
+          pointerEvents="none"
+          colors={[
+            'rgba(224, 242, 254, 0.52)',
+            'rgba(248, 250, 252, 0.92)',
+            'rgba(236, 253, 245, 0.48)',
+          ]}
+          start={{x: 0, y: 0}}
+          end={{x: 1, y: 1}}
+          style={{position: 'absolute', top: 0, left: 0, right: 0, bottom: 0}}
+        />
+      )}
       <View
         style={{
           borderBottomColor: ALTSTREAM_BORDERS.subtleSlate,
@@ -145,13 +173,14 @@ const ProviderDrawer = ({
             flexDirection: 'row',
             justifyContent: 'space-between',
             alignItems: 'center',
+            gap: 8,
           }}>
-          <View>
+          <View style={{flex: 1}}>
             <Text style={{color: ALTSTREAM_COLORS.text.primary}} className="text-xl font-extrabold">
               Sources
             </Text>
             <Text style={{color: ALTSTREAM_COLORS.text.secondary}} className="text-xs font-medium">
-              Live provider health & order
+              Live latency & 1-tap priority order
             </Text>
           </View>
           {isTV ? (
@@ -180,9 +209,17 @@ const ProviderDrawer = ({
             </TVFocusable>
           ) : (
             <PrismPill
-              label={pinging ? 'Pinging' : 'Ping'}
-              icon="radar"
+              label={pinging ? 'Pinging…' : 'Ping All'}
+              icon={
+                <MaterialIcons
+                  name="network-check"
+                  size={15}
+                  color={ALTSTREAM_COLORS.accents.skyDeep}
+                />
+              }
               accent="sky"
+              disabled={pinging}
+              accessibilityLabel="Ping All"
               onPress={() => {
                 haptics.lightTap();
                 runHealthCheck(true);
@@ -191,15 +228,69 @@ const ProviderDrawer = ({
           )}
         </View>
 
+        {/* Live Latency Summary Badges */}
+        {installedProviders.length > 0 && (
+          <View style={{flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap'}}>
+            <View
+              style={{
+                flexDirection: 'row',
+                alignItems: 'center',
+                gap: 4,
+                paddingHorizontal: 8,
+                paddingVertical: 3,
+                borderRadius: 999,
+                backgroundColor: ALTSTREAM_COLORS.accents.emeraldSoft,
+              }}>
+              <View style={{width: 6, height: 6, borderRadius: 3, backgroundColor: '#10B981'}} />
+              <Text style={{color: '#059669', fontSize: 10.5, fontWeight: '800'}}>
+                Fast {healthCounts.fast}
+              </Text>
+            </View>
+            <View
+              style={{
+                flexDirection: 'row',
+                alignItems: 'center',
+                gap: 4,
+                paddingHorizontal: 8,
+                paddingVertical: 3,
+                borderRadius: 999,
+                backgroundColor: ALTSTREAM_COLORS.accents.amberSoft,
+              }}>
+              <View style={{width: 6, height: 6, borderRadius: 3, backgroundColor: '#F59E0B'}} />
+              <Text style={{color: '#D97706', fontSize: 10.5, fontWeight: '800'}}>
+                Slow {healthCounts.slow}
+              </Text>
+            </View>
+            <View
+              style={{
+                flexDirection: 'row',
+                alignItems: 'center',
+                gap: 4,
+                paddingHorizontal: 8,
+                paddingVertical: 3,
+                borderRadius: 999,
+                backgroundColor: ALTSTREAM_COLORS.accents.coralSoft,
+              }}>
+              <View style={{width: 6, height: 6, borderRadius: 3, backgroundColor: '#F43F5E'}} />
+              <Text style={{color: '#E11D48', fontSize: 10.5, fontWeight: '800'}}>
+                Offline {healthCounts.offline}
+              </Text>
+            </View>
+          </View>
+        )}
+
         {!isTV && (
-          <PrismGlassCard accent={skipOffline ? 'emerald' : 'neutral'} radius={16}>
+          <PrismGlassCard
+            accent={skipOffline ? 'emerald' : 'neutral'}
+            radius={16}
+            padding={0}>
             <View
               style={{
                 flexDirection: 'row',
                 alignItems: 'center',
                 justifyContent: 'space-between',
-                paddingHorizontal: 10,
-                paddingVertical: 7,
+                paddingHorizontal: 11,
+                paddingVertical: 8,
                 gap: 8,
               }}>
               <Text
@@ -242,10 +333,18 @@ const ProviderDrawer = ({
           {isTV &&
             installedProviders.map((item, index) => {
               const isSelected = provider.value === item.value;
-              // One preferred item only: the selected provider, else the first.
               const isPreferred = hasSelectedProvider
                 ? isSelected
                 : index === 0;
+              const health = healthMap[getProviderHealthKey(item)];
+              const healthLabel =
+                health?.status === 'fast'
+                  ? `Fast • ${health.latencyMs ?? 80}ms`
+                  : health?.status === 'slow'
+                    ? `Slow • ${health.latencyMs ?? 800}ms`
+                    : health?.status === 'offline'
+                      ? 'Offline'
+                      : undefined;
 
               return (
                 <TVFocusable
@@ -277,7 +376,7 @@ const ProviderDrawer = ({
                   {({focused}) => (
                     <>
                       <View
-                        style={{alignItems: 'center', flexDirection: 'row'}}>
+                        style={{alignItems: 'center', flexDirection: 'row', flex: 1}}>
                         <ProviderIcon
                           uri={item.icon}
                           name={item.display_name}
@@ -285,17 +384,25 @@ const ProviderDrawer = ({
                           background={ALTSTREAM_COLORS.canvas.skyMist}
                           color={focused || isSelected ? ALTSTREAM_COLORS.accents.sky : ALTSTREAM_COLORS.text.secondary}
                         />
-                        <Text
-                          style={{
-                            color:
-                              focused || isSelected ? ALTSTREAM_COLORS.text.primary : ALTSTREAM_COLORS.text.secondary,
-                            fontSize: 16.5,
-                            fontWeight: focused || isSelected ? '700' : '500',
-                            marginLeft: 10,
-                          }}>
-                          {item.display_name}
-                        </Text>
-                        {item.adult === true && <ProviderAdultBadge />}
+                        <View style={{marginLeft: 10, flex: 1}}>
+                          <View style={{flexDirection: 'row', alignItems: 'center', gap: 4}}>
+                            <Text
+                              style={{
+                                color:
+                                  focused || isSelected ? ALTSTREAM_COLORS.text.primary : ALTSTREAM_COLORS.text.secondary,
+                                fontSize: 16.5,
+                                fontWeight: focused || isSelected ? '700' : '500',
+                              }}>
+                              {item.display_name}
+                            </Text>
+                            {item.adult === true && <ProviderAdultBadge />}
+                          </View>
+                          {healthLabel ? (
+                            <Text style={{fontSize: 10.5, color: ALTSTREAM_COLORS.text.muted}}>
+                              {healthLabel}
+                            </Text>
+                          ) : null}
+                        </View>
                       </View>
                       {isSelected && (
                         <MaterialIcons name="check" size={22} color={ALTSTREAM_COLORS.accents.sky} />

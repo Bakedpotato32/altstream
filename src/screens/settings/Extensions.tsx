@@ -1,13 +1,16 @@
 import {useFocusEffect} from '@react-navigation/native';
 import React, {useState, useEffect, useMemo, useCallback, useRef} from 'react';
 import {
-  View,
-  ScrollView,
+  BackHandler,
   FlatList,
   RefreshControl,
-  BackHandler,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
   findNodeHandle,
 } from 'react-native';
+import LinearGradient from 'react-native-linear-gradient';
 import {useIsFocused} from '@react-navigation/native';
 import {NativeStackScreenProps} from '@react-navigation/native-stack';
 import {SettingsStackParamList} from '../../App';
@@ -43,7 +46,8 @@ import ProviderTestProgressDialog, {
 } from '../../components/ProviderTestProgressDialog';
 import ProviderSettingsModal from './components/ProviderSettingsModal';
 import type {ProviderDiagnosticProgress} from '../../lib/services/providerDiagnostics';
-import {AmbientMeshBackground} from '../../components/ui';
+import {AmbientMeshBackground, BouncyPressable} from '../../components/ui';
+import {ALTSTREAM_COLORS} from '../../components/ui/altstreamTheme';
 import AppText from '../../components/ui/Text';
 import {useM3Colors} from '../../theme/M3PaletteContext';
 import {TVFocusable, TVFocusGuide} from '../../components/tv';
@@ -145,6 +149,9 @@ const Extensions = ({navigation, route}: Props) => {
   >({});
   const [activeSourceAuthor, setActiveSourceAuthor] = useState<string>(
     extensionStorage.getProviderSource()?.author || '',
+  );
+  const [providerTab, setProviderTab] = useState<'available' | 'installed'>(
+    'available',
   );
   const [deprecatedKeys, setDeprecatedKeys] = useState<Set<string>>(new Set());
   const showDialog = (
@@ -583,6 +590,17 @@ const Extensions = ({navigation, route}: Props) => {
     () => new Set(installedProviders.map(providerListKey)),
     [installedProviders],
   );
+  const visibleInstalledData = useMemo(
+    () =>
+      (installedProviders || []).filter(
+        item => item && item.value && isProviderVisible(item, hideAdultProviders),
+      ),
+    [hideAdultProviders, installedProviders],
+  );
+  const displayData = useMemo(
+    () => (providerTab === 'installed' ? visibleInstalledData : currentData),
+    [currentData, providerTab, visibleInstalledData],
+  );
   const updatesByKey = useMemo(
     () => new Map(updateInfos.map(info => [providerListKey(info.provider), info])),
     [updateInfos],
@@ -727,21 +745,55 @@ const Extensions = ({navigation, route}: Props) => {
         }}
       />
 
-      <View className="mb-1 mt-6 flex-row items-center justify-between px-5">
-        <AppText role="titleLargeEmphasized" className="text-m3-on-background">
-          Available providers
-        </AppText>
-        <View
-          className="min-w-9 items-center px-2.5 py-1.5"
-          style={{
-            backgroundColor: colors.secondaryContainer,
-            borderRadius: 14,
-          }}>
-          <AppText
-            role="labelMediumEmphasized"
-            style={{color: colors.onSecondaryContainer}}>
-            {currentData.length}
-          </AppText>
+      <View style={extStyles.sectionHeaderWrap}>
+        <View style={extStyles.tabsRow}>
+          {[
+            {
+              key: 'available' as const,
+              label: `Available (${currentData.length})`,
+            },
+            {
+              key: 'installed' as const,
+              label: `Installed (${visibleInstalledData.length})`,
+            },
+          ].map(tab => {
+            const active = providerTab === tab.key;
+            return (
+              <BouncyPressable
+                key={tab.key}
+                onPress={() => setProviderTab(tab.key)}
+                pressScale={0.94}
+                hapticPreset="softSelect"
+                accessibilityRole="tab"
+                accessibilityState={{selected: active}}
+                containerStyle={extStyles.tabFlex}>
+                {active ? (
+                  <LinearGradient
+                    colors={['#0EA5E9', '#10B981']}
+                    start={{x: 0, y: 0}}
+                    end={{x: 1, y: 0}}
+                    style={[extStyles.tabPill, extStyles.tabPillActive]}>
+                    <Text
+                      numberOfLines={1}
+                      style={[extStyles.tabPillText, extStyles.tabPillTextActive]}>
+                      {tab.label}
+                    </Text>
+                  </LinearGradient>
+                ) : (
+                  <View style={[extStyles.tabPill, extStyles.tabPillInactive]}>
+                    <Text
+                      numberOfLines={1}
+                      style={[
+                        extStyles.tabPillText,
+                        extStyles.tabPillTextInactive,
+                      ]}>
+                      {tab.label}
+                    </Text>
+                  </View>
+                )}
+              </BouncyPressable>
+            );
+          })}
         </View>
       </View>
 
@@ -764,7 +816,7 @@ const Extensions = ({navigation, route}: Props) => {
             enabled={isAtTop || refreshing}
           />
         }>
-        {currentData.length === 0 ? (
+        {displayData.length === 0 ? (
           <View className="flex-1 justify-center items-center py-20">
             <MaterialCommunityIcons
               name="package-variant"
@@ -774,16 +826,20 @@ const Extensions = ({navigation, route}: Props) => {
             <AppText
               role="titleLargeEmphasized"
               className="mt-4 text-m3-on-surface">
-              No providers available
+              {providerTab === 'installed'
+                ? 'No installed providers yet'
+                : 'No providers available'}
             </AppText>
             <AppText
               role="bodyMedium"
               className="mt-2 px-8 text-center text-m3-on-surface-variant">
-              Add or refresh a source to check for available providers
+              {providerTab === 'installed'
+                ? 'Switch to Available above and tap Install on the providers you want'
+                : 'Add or refresh a source to check for available providers'}
             </AppText>
           </View>
         ) : (
-          currentData.map((item, index) => (
+          displayData.map((item, index) => (
             <View
               key={`${item?.source?.author || 'none'}:${item?.value || index}`}>
               {renderProviderCard({item})}
@@ -795,7 +851,7 @@ const Extensions = ({navigation, route}: Props) => {
       <FlatList
         style={{flex: 1, marginTop: 12}}
         contentContainerStyle={{paddingBottom: 48}}
-        data={currentData}
+        data={displayData}
         keyExtractor={providerListKey}
         renderItem={renderProviderCard}
         initialNumToRender={3}
@@ -861,3 +917,55 @@ const Extensions = ({navigation, route}: Props) => {
 };
 
 export default Extensions;
+
+const extStyles = StyleSheet.create({
+  sectionHeaderWrap: {
+    marginTop: 18,
+    marginBottom: 4,
+    paddingHorizontal: 20,
+  },
+  tabsRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  tabFlex: {
+    flex: 1,
+  },
+  tabPill: {
+    width: '100%',
+    height: 42,
+    borderRadius: 21,
+    overflow: 'hidden',
+    borderWidth: 1.5,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 12,
+    shadowColor: '#0F172A',
+    shadowOffset: {width: 0, height: 3},
+    shadowOpacity: 0.06,
+    shadowRadius: 6,
+    elevation: 2,
+  },
+  tabPillActive: {
+    backgroundColor: '#0EA5E9',
+    borderColor: 'rgba(255, 255, 255, 0.56)',
+    shadowColor: '#0EA5E9',
+    shadowOpacity: 0.24,
+  },
+  tabPillInactive: {
+    backgroundColor: 'rgba(255, 255, 255, 0.9)',
+    borderColor: 'rgba(14, 165, 233, 0.28)',
+  },
+  tabPillText: {
+    fontSize: 13.5,
+    fontWeight: '800',
+  },
+  tabPillTextActive: {
+    color: '#FFFFFF',
+  },
+  tabPillTextInactive: {
+    color: ALTSTREAM_COLORS.text.primary,
+  },
+});

@@ -496,3 +496,8 @@ Created by Karan (@Bakedpotato32).
 - src/theme/typography.ts
 - src/types/omdb.ts
 - src/types/react-native.d.ts
+
+## Critical React Native / NativeWind Styling Rules (Zero Exceptions)
+5. **NEVER use `className` on `LinearGradient`, `Animated.*`, `AnimatedPressable`, or custom spring buttons:** NativeWind drops `className` on these components, causing sharp corners, zero padding, and vertical icon/text stacking. ALWAYS use explicit `StyleSheet.create(...)` objects passed via `style={...}`.
+6. **Enforce Pill & Button Geometry Explicitly:** Every button, tab, and pill MUST explicitly define `flexDirection: 'row'`, `alignItems: 'center'`, `justifyContent: 'center'`, `gap`, `paddingHorizontal`, `minHeight`, `borderRadius`, and `overflow: 'hidden'` directly on the visible container (and on `<LinearGradient>` itself). Never stack an icon vertically above a label inside a pill or action button.
+7. **Never Drop `style` in Spring Wrappers:** When animating press scale with Reanimated, wrap `<Pressable>` in an outer `<Animated.View style={animatedScaleStyle}>` and apply visual `StyleSheet` styling (`backgroundColor`, `borderWidth`, `borderColor`, `borderRadius`, `overflow: 'hidden'`, `padding*`, `flexDirection: 'row'`) to the inner `<View>` or `<LinearGradient>`.

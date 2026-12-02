@@ -34,20 +34,32 @@ const CurrentDownloadsSection = ({
   return (
     <View className="mb-5">
       <View className="mb-3 flex-row items-center justify-between">
-        <Text
-          className="text-xl font-bold"
-          style={{color: colors.onBackground}}>
-          Current Downloads
-        </Text>
+        <View style={{flexDirection: 'row', alignItems: 'center', gap: 8}}>
+          <View
+            style={{
+              width: 8,
+              height: 8,
+              borderRadius: 4,
+              backgroundColor: '#0EA5E9',
+            }}
+          />
+          <Text
+            className="text-xl font-bold"
+            style={{color: colors.onBackground}}>
+            Current Downloads
+          </Text>
+        </View>
         <View
-          className="min-w-8 items-center px-2 py-1"
+          className="min-w-8 items-center px-2.5 py-1"
           style={{
-            backgroundColor: colors.secondaryContainer,
-            borderRadius: 12,
+            backgroundColor: 'rgba(14, 165, 233, 0.14)',
+            borderColor: 'rgba(14, 165, 233, 0.34)',
+            borderWidth: 1,
+            borderRadius: 999,
           }}>
           <Text
             className="text-xs font-bold"
-            style={{color: colors.onSecondaryContainer}}>
+            style={{color: '#0EA5E9'}}>
             {downloads.length}
           </Text>
         </View>

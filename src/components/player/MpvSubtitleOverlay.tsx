@@ -25,15 +25,16 @@ export interface SubtitleSyncState {
   rate: number;
 }
 
+// Normalize diagonal vectors (~0.72) so corners never bloat relative to cardinal offsets.
 const EIGHT_DIRECTION_OFFSETS: ReadonlyArray<readonly [number, number]> = [
-  [-1, -1],
+  [-0.72, -0.72],
   [0, -1],
-  [1, -1],
+  [0.72, -0.72],
   [-1, 0],
   [1, 0],
-  [-1, 1],
+  [-0.72, 0.72],
   [0, 1],
-  [1, 1],
+  [0.72, 0.72],
 ];
 
 const NO_TEXT_SHADOW: TextStyle = {
@@ -81,6 +82,7 @@ export const StyledSubtitleCue = ({
     letterSpacing: 0.15,
     textAlign: prefs.alignment,
     includeFontPadding: false,
+    maxWidth: '100%',
   };
 
   const clampedOutline = clampSubtitleOutlineWidth(prefs.outlineWidth);
@@ -89,8 +91,8 @@ export const StyledSubtitleCue = ({
     (prefs.edgeType === 'outline' || prefs.edgeType === 'heavyOutline');
   const outlineWeight = hasOutline
     ? Math.max(
-        0.25,
-        Math.min(2.5, Number((clampedOutline * fontScale).toFixed(2))),
+        0.5,
+        Math.min(2.0, Number((clampedOutline * 0.8 * fontScale).toFixed(2))),
       )
     : 0;
   const hasDropShadow =
@@ -100,8 +102,8 @@ export const StyledSubtitleCue = ({
   if (hasDropShadow) {
     foregroundShadowStyle = {
       textShadowColor: edgeHex,
-      textShadowOffset: {width: 1, height: 2},
-      textShadowRadius: 2,
+      textShadowOffset: {width: 1, height: 1.5},
+      textShadowRadius: 0,
     };
   } else if (!hasOutline && prefs.edgeType === 'raised') {
     foregroundShadowStyle = {
@@ -134,7 +136,7 @@ export const StyledSubtitleCue = ({
         paddingHorizontal: prefs.backgroundOpacity > 0 && prefs.backgroundColor !== 'transparent' ? 12 : 4,
         paddingVertical: prefs.backgroundOpacity > 0 && prefs.backgroundColor !== 'transparent' ? 5 : 2,
       }}>
-      <View style={{position: 'relative'}}>
+      <View style={{position: 'relative', maxWidth: '100%'}}>
         {hasOutline &&
           EIGHT_DIRECTION_OFFSETS.map(([dx, dy], idx) => (
             <Text
@@ -150,8 +152,8 @@ export const StyledSubtitleCue = ({
                 {
                   color: edgeHex,
                   transform: [
-                    {translateX: dx * outlineWeight},
-                    {translateY: dy * outlineWeight},
+                    {translateX: Number((dx * outlineWeight).toFixed(2))},
+                    {translateY: Number((dy * outlineWeight).toFixed(2))},
                   ],
                 },
               ]}>

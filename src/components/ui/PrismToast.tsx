@@ -9,13 +9,14 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
-import Ionicons from '@expo/vector-icons/Ionicons';
+import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import {
   PRISM_ACCENTS,
   PRISM_GLASS_LAYERS,
   PRISM_RADII,
   PRISM_SPRINGS,
   PRISM_TEXT,
+  type PrismAccent,
   type PrismToastVariant,
 } from '../../theme/prismTheme';
 import usePrismToastStore from '../../lib/zustand/prismToastStore';
@@ -25,8 +26,8 @@ export interface PrismToastProps {
   visible: boolean;
   message: string;
   title?: string;
-  variant?: PrismToastVariant;
-  icon?: React.ComponentProps<typeof Ionicons>['name'];
+  variant?: PrismToastVariant | 'amber';
+  icon?: string;
   actionLabel?: string;
   onAction?: () => void;
   onDismiss?: () => void;
@@ -35,12 +36,22 @@ export interface PrismToastProps {
 
 const VARIANT_ICON: Record<
   PrismToastVariant,
-  React.ComponentProps<typeof Ionicons>['name']
+  React.ComponentProps<typeof MaterialCommunityIcons>['name']
 > = {
-  sky: 'information-circle',
-  emerald: 'checkmark-circle',
-  orange: 'warning',
+  sky: 'information',
+  emerald: 'check-circle',
+  orange: 'alert',
   coral: 'alert-circle',
+};
+
+const normalizeToastIcon = (
+  icon: string | undefined,
+  variant: PrismToastVariant,
+): React.ComponentProps<typeof MaterialCommunityIcons>['name'] => {
+  if (!icon) return VARIANT_ICON[variant];
+  if (icon === 'checkmark-circle') return 'check-circle';
+  if (icon === 'information-circle') return 'information';
+  return icon as React.ComponentProps<typeof MaterialCommunityIcons>['name'];
 };
 
 /**
@@ -86,12 +97,19 @@ export const PrismToast: React.FC<PrismToastProps> = ({
     return null;
   }
 
-  const token = PRISM_ACCENTS[variant];
-  const resolvedIcon = icon ?? VARIANT_ICON[variant];
+  const normalizedVariant: PrismToastVariant =
+    variant === 'amber'
+      ? 'orange'
+      : (variant as PrismToastVariant) in PRISM_ACCENTS
+        ? (variant as PrismToastVariant)
+        : 'sky';
+  const token = PRISM_ACCENTS[normalizedVariant as PrismAccent];
+  const resolvedIcon = normalizeToastIcon(icon, normalizedVariant);
   const edgeStyle =
     position === 'top'
       ? {top: Math.max(14, insets.top + 8)}
       : {bottom: Math.max(20, insets.bottom + 14)};
+  const showSeparateTitle = Boolean(title && title !== message);
 
   return (
     <Animated.View
@@ -125,11 +143,15 @@ export const PrismToast: React.FC<PrismToastProps> = ({
           <View pointerEvents="none" style={styles.innerBorder} />
 
           <View style={[styles.iconBadge, {backgroundColor: token.soft}]}>
-            <Ionicons name={resolvedIcon} size={17} color={token.deep} />
+            <MaterialCommunityIcons
+              name={resolvedIcon}
+              size={18}
+              color={token.deep}
+            />
           </View>
 
           <View style={styles.textCol}>
-            {title ? (
+            {showSeparateTitle ? (
               <Text numberOfLines={1} style={styles.titleText}>
                 {title}
               </Text>
@@ -211,16 +233,16 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
-    paddingVertical: 10,
+    paddingVertical: 11,
     paddingHorizontal: 14,
     borderRadius: PRISM_RADII.pill,
-    backgroundColor: PRISM_GLASS_LAYERS.translucentElevated,
-    borderWidth: 1,
+    backgroundColor: 'rgba(255, 255, 255, 0.94)',
+    borderWidth: 1.5,
     overflow: 'hidden',
     position: 'relative',
   },
   sheen: {
-    opacity: 0.65,
+    opacity: 0.48,
   },
   innerBorder: {
     ...StyleSheet.absoluteFillObject,
@@ -238,15 +260,15 @@ const styles = StyleSheet.create({
   },
   textCol: {
     flexShrink: 1,
-    gap: 1,
+    gap: 2,
   },
   titleText: {
-    color: PRISM_TEXT.primary,
-    fontSize: 12,
+    color: '#0F172A',
+    fontSize: 13,
     fontWeight: '800',
   },
   messageText: {
-    color: PRISM_TEXT.primary,
+    color: '#0F172A',
     fontSize: 13,
     fontWeight: '700',
   },

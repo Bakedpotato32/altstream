@@ -121,6 +121,8 @@ export const BouncyPressable = React.forwardRef<View, BouncyPressableProps>(
       typeof style === 'function' ? undefined : StyleSheet.flatten(style);
     const resolvedRadius =
       typeof flatStyle?.borderRadius === 'number' ? flatStyle.borderRadius : 16;
+    const pressableFlexStyle =
+      typeof flatStyle?.flex === 'number' ? {flex: flatStyle.flex} : undefined;
 
     return (
       <Animated.View style={[containerStyle, animatedStyle]}>
@@ -135,30 +137,30 @@ export const BouncyPressable = React.forwardRef<View, BouncyPressableProps>(
           onPressOut={handlePressOut}
           onFocus={isTV ? handleFocus : onFocus}
           onBlur={isTV ? handleBlur : onBlur}
-          style={state => {
+          style={pressableFlexStyle}>
+          {state => {
             const base = typeof style === 'function' ? style(state) : style;
-            return [base, isTV && focused && {zIndex: 10}];
-          }}>
-          {state => (
-            <>
-              {typeof children === 'function'
-                ? children({focused: isTV && focused, pressed: state.pressed})
-                : children}
-              {isTV && showFocusRing && focused && !disabled && (
-                <View
-                  pointerEvents="none"
-                  style={[
-                    StyleSheet.absoluteFillObject,
-                    {
-                      borderRadius: resolvedRadius,
-                      borderWidth: 2.5,
-                      borderColor: focusBorderColor,
-                    },
-                  ]}
-                />
-              )}
-            </>
-          )}
+            return (
+              <View style={[base, isTV && focused && {zIndex: 10}]}>
+                {typeof children === 'function'
+                  ? children({focused: isTV && focused, pressed: state.pressed})
+                  : children}
+                {isTV && showFocusRing && focused && !disabled && (
+                  <View
+                    pointerEvents="none"
+                    style={[
+                      StyleSheet.absoluteFillObject,
+                      {
+                        borderRadius: resolvedRadius,
+                        borderWidth: 2.5,
+                        borderColor: focusBorderColor,
+                      },
+                    ]}
+                  />
+                )}
+              </View>
+            );
+          }}
         </Pressable>
       </Animated.View>
     );

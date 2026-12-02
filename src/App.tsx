@@ -927,17 +927,17 @@ const App = () => {
     };
   }, [hasFirebase]);
 
-  // Initialize default `"vega-org"` provider source & zero-setup streaming on first launch
+  // Initialize default `"vega-org"` provider repository catalog on first launch (without auto-installing providers)
   useEffect(() => {
     const cancelIdleBootstrap = scheduleWhenIdle(() => {
-      void ensureDefaultSourcesInstalled();
+      void ensureDefaultSourcesInstalled({quiet: true});
     }, 350);
     const bootstrapAppStateSub = AppState.addEventListener('change', state => {
       if (state !== 'active') return;
-      const hasDefaultProviders = extensionStorage
-        .getInstalledProviders()
-        .some(p => p.source?.author?.toLowerCase() === 'vega-org');
-      if (!hasDefaultProviders) {
+      const hasDefaultSource = extensionStorage
+        .getProviderSources()
+        .some(s => s.author.toLowerCase() === 'vega-org');
+      if (!hasDefaultSource) {
         void ensureDefaultSourcesInstalled({quiet: true});
       }
     });

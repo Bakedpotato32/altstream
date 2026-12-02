@@ -2,6 +2,7 @@ import React, {useCallback, useEffect, useMemo, useRef, useState} from 'react';
 import {
   findNodeHandle,
   Image,
+  StyleSheet,
   Text,
   View,
   type LayoutChangeEvent,
@@ -24,7 +25,14 @@ import {isTV} from '../../lib/tv';
 import {ALTSTREAM_SPRING} from '../ui/altstreamTheme';
 import {BouncyPressable} from '../ui/BouncyPressable';
 import {haptics} from '../ui/haptics';
+import {WaterDropButton} from './WaterDropButton';
 import {formatMpvTime, MPV_PALETTE, type MpvGlassTokens} from './mpvTheme';
+
+const SCRUB_TRACK_SPRING = {
+  damping: 12,
+  stiffness: 280,
+  mass: 0.75,
+} as const;
 
 interface MpvScrubBarProps {
   currentTime: number;
@@ -72,7 +80,8 @@ export const MpvScrubBar = ({
   const [dragRatio, setDragRatio] = useState<number | null>(null);
   const barWidthShared = useSharedValue(0);
   const thumbScale = useSharedValue(1);
-  const trackGrow = useSharedValue(1);
+  const thumbGlowOpacity = useSharedValue(0.35);
+  const trackHeight = useSharedValue(4);
   const dragRatioRef = useRef<number | null>(null);
   const minusRef = useRef<View>(null);
   const plusRef = useRef<View>(null);
@@ -174,8 +183,9 @@ export const MpvScrubBar = ({
         .minDistance(0)
         .onStart(e => {
           'worklet';
-          thumbScale.value = withSpring(1.45, ALTSTREAM_SPRING.bouncy);
-          trackGrow.value = withSpring(1.35, ALTSTREAM_SPRING.snappy);
+          thumbScale.value = withSpring(1.42, ALTSTREAM_SPRING.bouncy);
+          thumbGlowOpacity.value = withSpring(0.95, SCRUB_TRACK_SPRING);
+          trackHeight.value = withSpring(10, SCRUB_TRACK_SPRING);
           runOnJS(startDrag)(e.x);
         })
         .onUpdate(e => {
@@ -185,15 +195,26 @@ export const MpvScrubBar = ({
         .onEnd(e => {
           'worklet';
           thumbScale.value = withSpring(1, ALTSTREAM_SPRING.bouncy);
-          trackGrow.value = withSpring(1, ALTSTREAM_SPRING.snappy);
+          thumbGlowOpacity.value = withSpring(0.35, SCRUB_TRACK_SPRING);
+          trackHeight.value = withSpring(4, SCRUB_TRACK_SPRING);
           runOnJS(commitDrag)(e.x);
         })
         .onFinalize(() => {
           'worklet';
           thumbScale.value = withSpring(1, ALTSTREAM_SPRING.bouncy);
-          trackGrow.value = withSpring(1, ALTSTREAM_SPRING.snappy);
+          thumbGlowOpacity.value = withSpring(0.35, SCRUB_TRACK_SPRING);
+          trackHeight.value = withSpring(4, SCRUB_TRACK_SPRING);
         }),
-    [canSeek, isLive, thumbScale, trackGrow, startDrag, updateDrag, commitDrag],
+    [
+      canSeek,
+      isLive,
+      thumbScale,
+      thumbGlowOpacity,
+      trackHeight,
+      startDrag,
+      updateDrag,
+      commitDrag,
+    ],
   );
 
   const tapGesture = useMemo(
@@ -217,12 +238,17 @@ export const MpvScrubBar = ({
     transform: [{scale: thumbScale.value}],
   }));
 
+  const thumbHaloStyle = useAnimatedStyle(() => ({
+    opacity: thumbGlowOpacity.value,
+    transform: [{scale: thumbScale.value * 1.35}],
+  }));
+
   const trackAnimatedStyle = useAnimatedStyle(() => ({
-    transform: [{scaleY: trackGrow.value}],
+    height: trackHeight.value,
   }));
 
   const thumbLeftPx = barWidth > 0 ? activeRatio * barWidth : 0;
-  const previewHalfWidth = seekThumbnailUri ? 50 : 38;
+  const previewHalfWidth = seekThumbnailUri ? 52 : 42;
   const previewLeftPx = Math.max(
     previewHalfWidth,
     Math.min(Math.max(previewHalfWidth, barWidth - previewHalfWidth), thumbLeftPx),
@@ -265,16 +291,18 @@ export const MpvScrubBar = ({
       onLayout={handleLayout}
       style={{
         flex: 1,
-        height: 34,
+        height: 36,
         justifyContent: 'center',
       }}>
+      {/* Expanding liquid scrubber track: 4px -> 10px while dragging */}
       <Animated.View
         style={[
           {
             width: '100%',
-            height: 6,
             borderRadius: 999,
             backgroundColor: tokens.trackBg,
+            borderWidth: 0.75,
+            borderColor: 'rgba(255, 255, 255, 0.24)',
             overflow: 'hidden',
           },
           trackAnimatedStyle,
@@ -288,8 +316,8 @@ export const MpvScrubBar = ({
             bottom: 0,
             width: `${Math.round(cachedRatio * 1000) / 10}%` as `${number}%`,
             backgroundColor: tokens.isDark
-              ? 'rgba(255, 255, 255, 0.28)'
-              : 'rgba(14, 165, 233, 0.22)',
+              ? 'rgba(255, 255, 255, 0.30)'
+              : 'rgba(14, 165, 233, 0.24)',
             borderRadius: 999,
           }}
         />
@@ -311,10 +339,10 @@ export const MpvScrubBar = ({
             if (widthPct <= 0.2) return null;
             const markerColor =
               skip.type === 'recap'
-                ? 'rgba(56, 189, 248, 0.65)'
+                ? 'rgba(56, 189, 248, 0.72)'
                 : skip.type === 'ed' || skip.type === 'outro'
-                  ? 'rgba(244, 63, 94, 0.62)'
-                  : 'rgba(245, 158, 11, 0.62)';
+                  ? 'rgba(244, 63, 94, 0.70)'
+                  : 'rgba(245, 158, 11, 0.72)';
             return (
               <View
                 key={`${skip.type}-${idx}`}
@@ -330,7 +358,7 @@ export const MpvScrubBar = ({
             );
           })}
 
-        {/* Sky-Blue-to-Emerald active progress */}
+        {/* Sky-to-Cyan-to-Emerald active liquid progress */}
         <View
           style={{
             position: 'absolute',
@@ -342,7 +370,7 @@ export const MpvScrubBar = ({
             overflow: 'hidden',
           }}>
           <LinearGradient
-            colors={[MPV_PALETTE.sky, MPV_PALETTE.emerald]}
+            colors={[MPV_PALETTE.sky, MPV_PALETTE.cyan, MPV_PALETTE.emerald]}
             start={{x: 0, y: 0}}
             end={{x: 1, y: 0}}
             style={{flex: 1}}
@@ -350,42 +378,60 @@ export const MpvScrubBar = ({
         </View>
       </Animated.View>
 
-      {/* Spring-enlarging thumb */}
+      {/* Glowing liquid thumb bead + outer glow halo */}
       {!isLive && barWidth > 0 && (
-        <Animated.View
-          pointerEvents="none"
-          style={[
-            {
-              position: 'absolute',
-              left: Math.max(-8, Math.min(barWidth - 8, thumbLeftPx - 8)),
-              width: 16,
-              height: 16,
-              borderRadius: 8,
-              backgroundColor: '#FFFFFF',
-              borderWidth: 2.5,
-              borderColor: MPV_PALETTE.emerald,
-              shadowColor: MPV_PALETTE.sky,
-              shadowOffset: {width: 0, height: 2},
-              shadowOpacity: 0.55,
-              shadowRadius: 4,
-              elevation: 5,
-            },
-            thumbAnimatedStyle,
-          ]}
-        />
+        <>
+          <Animated.View
+            pointerEvents="none"
+            style={[
+              {
+                position: 'absolute',
+                left: Math.max(-10, Math.min(barWidth - 10, thumbLeftPx - 10)),
+                width: 20,
+                height: 20,
+                borderRadius: 10,
+                backgroundColor: 'rgba(56, 189, 248, 0.35)',
+                borderWidth: 1,
+                borderColor: 'rgba(186, 230, 253, 0.55)',
+              },
+              thumbHaloStyle,
+            ]}
+          />
+          <Animated.View
+            pointerEvents="none"
+            style={[
+              {
+                position: 'absolute',
+                left: Math.max(-7, Math.min(barWidth - 7, thumbLeftPx - 7)),
+                width: 14,
+                height: 14,
+                borderRadius: 7,
+                backgroundColor: '#FFFFFF',
+                borderWidth: 2,
+                borderColor: MPV_PALETTE.cyan,
+                shadowColor: '#38BDF8',
+                shadowOffset: {width: 0, height: 0},
+                shadowOpacity: 0.9,
+                shadowRadius: 8,
+                elevation: 8,
+              },
+              thumbAnimatedStyle,
+            ]}
+          />
+        </>
       )}
     </View>
   );
 
   return (
     <View style={{width: '100%'}}>
-      {/* Floating scrub time + optional thumbnail bubble while dragging */}
+      {/* Floating water-drop timestamp bubble while dragging */}
       {dragging && safeDuration > 0 && !isLive && (
         <View
           pointerEvents="none"
           style={{
             position: 'absolute',
-            bottom: 46,
+            bottom: 48,
             left: previewLeftPx - previewHalfWidth,
             width: previewHalfWidth * 2,
             alignItems: 'center',
@@ -393,27 +439,34 @@ export const MpvScrubBar = ({
           }}>
           <View
             style={{
-              borderRadius: 14,
+              borderRadius: 18,
               overflow: 'hidden',
               backgroundColor: tokens.surfaceStrongBg,
-              borderWidth: 1.5,
-              borderColor: tokens.iconSky,
-              paddingHorizontal: seekThumbnailUri ? 4 : 11,
-              paddingVertical: seekThumbnailUri ? 4 : 6,
+              borderWidth: 1,
+              borderColor: 'rgba(255, 255, 255, 0.45)',
+              paddingHorizontal: seekThumbnailUri ? 5 : 13,
+              paddingVertical: seekThumbnailUri ? 5 : 7,
               alignItems: 'center',
-              shadowColor: '#000',
+              shadowColor: MPV_PALETTE.sky,
               shadowOffset: {width: 0, height: 6},
-              shadowOpacity: 0.42,
-              shadowRadius: 10,
+              shadowOpacity: 0.45,
+              shadowRadius: 12,
               elevation: 10,
             }}>
+            <LinearGradient
+              pointerEvents="none"
+              colors={tokens.sheenColors}
+              start={{x: 0, y: 0}}
+              end={{x: 1, y: 1}}
+              style={StyleSheet.absoluteFill}
+            />
             {seekThumbnailUri ? (
               <Image
                 source={{uri: seekThumbnailUri}}
                 style={{
-                  width: 90,
-                  height: 50,
-                  borderRadius: 10,
+                  width: 92,
+                  height: 52,
+                  borderRadius: 12,
                   marginBottom: 4,
                   backgroundColor: '#0F172A',
                 }}
@@ -453,9 +506,9 @@ export const MpvScrubBar = ({
             focusBorderColor={tokens.iconAmber}
             onPress={() => stepSeekBy(-seekIntervalSec)}
             style={{
-              width: 30,
-              height: 30,
-              borderRadius: 15,
+              width: 32,
+              height: 32,
+              borderRadius: 16,
               alignItems: 'center',
               justifyContent: 'center',
               backgroundColor: tokens.chipBg,
@@ -487,9 +540,9 @@ export const MpvScrubBar = ({
             focusBorderColor={tokens.iconSky}
             onPress={() => stepSeekBy(seekIntervalSec)}
             style={{
-              width: 30,
-              height: 30,
-              borderRadius: 15,
+              width: 32,
+              height: 32,
+              borderRadius: 16,
               alignItems: 'center',
               justifyContent: 'center',
               backgroundColor: tokens.chipBg,
@@ -500,31 +553,29 @@ export const MpvScrubBar = ({
           </BouncyPressable>
         )}
 
-        {/* Tappable Timestamp: Elapsed / Total <-> -Remaining / Total */}
-        <BouncyPressable
+        {/* Tappable Water-Drop Timestamp Capsule */}
+        <WaterDropButton
           ref={timerRef}
           onLayout={refreshHandles}
           onFocus={resetControlTimeout}
           nextFocusUp={nextFocusUp ?? undefined}
           nextFocusDown={nextFocusDown ?? undefined}
           nextFocusLeft={handles.plus ?? handles.minus ?? undefined}
-          accessibilityRole="button"
           accessibilityLabel={isLive ? 'Live indicator' : 'Toggle remaining time'}
-          focusBorderColor={tokens.iconSky}
+          backgroundColor={tokens.chipBg}
+          rimColor={tokens.border}
+          sheenColors={tokens.sheenColors}
+          pressScale={0.9}
           onPress={() => {
-            haptics.lightTap();
             onInteraction?.();
             onToggleTimer();
             resetControlTimeout();
           }}
           hitSlop={10}
           style={{
-            paddingHorizontal: 10,
+            paddingHorizontal: 11,
             paddingVertical: 5,
             borderRadius: 999,
-            backgroundColor: tokens.chipBg,
-            borderWidth: 1,
-            borderColor: tokens.border,
           }}>
           <Text
             style={{
@@ -535,7 +586,7 @@ export const MpvScrubBar = ({
             }}>
             {isLive ? '● LIVE' : `${leftTimeText} / ${totalTimeText}`}
           </Text>
-        </BouncyPressable>
+        </WaterDropButton>
       </View>
     </View>
   );

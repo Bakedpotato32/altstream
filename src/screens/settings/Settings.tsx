@@ -371,11 +371,46 @@ const Settings = ({navigation}: Props) => {
             flexGrow: 1,
           }}>
           <View className="p-5">
-            <AppText
-              role="headlineLargeEmphasized"
-              className="mb-6 text-m3-on-background">
-              Settings
-            </AppText>
+            <View style={{marginBottom: 16, gap: 12}}>
+              <AppText
+                role="headlineLargeEmphasized"
+                className="text-m3-on-background">
+                Settings
+              </AppText>
+              <PrismGlassCard accent="sky" elevated radius={20} padding={0}>
+                <View
+                  style={{
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    gap: 10,
+                    paddingHorizontal: 14,
+                    paddingVertical: 11,
+                  }}>
+                  <View
+                    style={{
+                      width: 32,
+                      height: 32,
+                      borderRadius: 10,
+                      backgroundColor: 'rgba(14, 165, 233, 0.14)',
+                      borderWidth: 1,
+                      borderColor: 'rgba(14, 165, 233, 0.3)',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                    }}>
+                    <MaterialIcons name="auto-awesome" size={17} color="#0284C7" />
+                  </View>
+                  <AppText
+                    role="labelLarge"
+                    style={{
+                      flex: 1,
+                      color: ALTSTREAM_COLORS.text.primary,
+                      fontWeight: '800',
+                    }}>
+                    AltStream • Crafted by Karan
+                  </AppText>
+                </View>
+              </PrismGlassCard>
+            </View>
 
             <PrismGlassCard
               accent="sky"

@@ -752,18 +752,49 @@ const DiscoveryDetails = ({route, navigation}: Props) => {
                   style={{
                     alignSelf: 'flex-start',
                     maxWidth: '100%',
-                    borderRadius: 16,
-                    paddingHorizontal: 12,
-                    paddingVertical: 8,
-                    backgroundColor: 'rgba(15, 23, 42, 0.56)',
-                    borderWidth: 1,
-                    borderColor: 'rgba(255, 255, 255, 0.28)',
-                    shadowColor: '#0F172A',
-                    shadowOffset: {width: 0, height: 6},
-                    shadowOpacity: 0.2,
-                    shadowRadius: 12,
-                    elevation: 6,
+                    paddingHorizontal: 14,
+                    paddingVertical: 10,
+                    justifyContent: 'center',
+                    alignItems: 'center',
+                    position: 'relative',
                   }}>
+                  {/* Feathered dark-slate radial scrim so white logos stay crisp against light glass */}
+                  <View
+                    pointerEvents="none"
+                    style={{
+                      position: 'absolute',
+                      top: -5,
+                      left: -8,
+                      right: -8,
+                      bottom: -5,
+                      borderRadius: 999,
+                      backgroundColor: 'rgba(15, 23, 42, 0.14)',
+                    }}
+                  />
+                  <View
+                    pointerEvents="none"
+                    style={{
+                      position: 'absolute',
+                      top: 0,
+                      left: -2,
+                      right: -2,
+                      bottom: 0,
+                      borderRadius: 999,
+                      backgroundColor: 'rgba(15, 23, 42, 0.24)',
+                    }}
+                  />
+                  <View
+                    pointerEvents="none"
+                    style={{
+                      position: 'absolute',
+                      top: 5,
+                      left: 6,
+                      right: 6,
+                      bottom: 5,
+                      borderRadius: 999,
+                      backgroundColor: 'rgba(15, 23, 42, 0.42)',
+                    }}
+                  />
                   <Image
                     source={{uri: resolvedLogoUrl}}
                     onError={() => setLogoFailed(true)}

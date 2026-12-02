@@ -25,6 +25,7 @@ import {
   Image,
   Pressable,
   ScrollView,
+  StyleSheet,
   Text,
   ToastAndroid,
   TouchableOpacity,
@@ -36,6 +37,7 @@ import {
   useWindowDimensions,
   type LayoutChangeEvent,
 } from 'react-native';
+import LinearGradient from 'react-native-linear-gradient';
 import Animated, {
   FadeIn,
   FadeOut,
@@ -182,7 +184,8 @@ import {
   getLocalVideoAssociationKey,
 } from '../../lib/utils/episodeIdentity';
 import {takePersistableUriPermission} from '../../lib/uriPermission';
-import AnimatedHourglass from '../../components/AnimatedHourglass';
+import {LiquidRingSpinner} from '../../components/player/LiquidRingSpinner';
+import {WaterDropButton} from '../../components/player/WaterDropButton';
 import PlayerMenuRow from '../../components/PlayerMenuRow';
 import PlayerDelayControl from '../../components/PlayerDelayControl';
 import PlayerSpeedControl from '../../components/PlayerSpeedControl';
@@ -4987,6 +4990,7 @@ const Player = ({route}: Props): React.JSX.Element => {
             setShowSettings(true);
           }}
           onOpenEpisodes={() => setShowEpisodeSidebar(true)}
+          onOpenExternalPlayer={handleOpenExternalPlayer}
           onOpenDrawer={openMpvDrawerTab}
           onSkipIntro={targetSec => hud.seekVideo(targetSec)}
           clearControlTimeout={hud.clearControlTimeout}
@@ -5036,6 +5040,7 @@ const Player = ({route}: Props): React.JSX.Element => {
       setActiveTab,
       setShowSettings,
       setShowEpisodeSidebar,
+      handleOpenExternalPlayer,
       openMpvDrawerTab,
     ],
   );
@@ -5128,22 +5133,40 @@ const Player = ({route}: Props): React.JSX.Element => {
             <Animated.View
               style={[loadingContainerStyle]}
               className="justify-center items-center">
-              <View className="mb-2">
-                <AnimatedHourglass sandColor={hourglassSandColor} />
+              <View
+                style={{
+                  marginBottom: 4,
+                  shadowColor: hourglassSandColor,
+                  shadowOffset: {width: 0, height: 0},
+                  shadowOpacity: 0.35,
+                  shadowRadius: 18,
+                }}>
+                <LiquidRingSpinner
+                  size={86}
+                  accessibilityLabel="Loading stream"
+                />
               </View>
               <View
                 style={{
                   marginTop: 14,
-                  paddingHorizontal: 16,
-                  paddingVertical: 7,
+                  paddingHorizontal: 18,
+                  paddingVertical: 8,
                   borderRadius: 999,
-                  backgroundColor: ALTSTREAM_GLASS.surfaceElevated,
+                  overflow: 'hidden',
+                  backgroundColor: 'rgba(15, 23, 42, 0.44)',
                   borderWidth: 1,
-                  borderColor: ALTSTREAM_BORDERS.hairlineWhite,
+                  borderColor: 'rgba(255, 255, 255, 0.32)',
                 }}>
+                <LinearGradient
+                  pointerEvents="none"
+                  colors={['rgba(255, 255, 255, 0.22)', 'rgba(255, 255, 255, 0.03)']}
+                  start={{x: 0, y: 0}}
+                  end={{x: 1, y: 1}}
+                  style={StyleSheet.absoluteFill}
+                />
                 <Text
                   style={{
-                    color: ALTSTREAM_COLORS.text.primary,
+                    color: '#F8FAFC',
                     fontSize: 14,
                     fontWeight: '700',
                   }}>
@@ -5355,21 +5378,33 @@ const Player = ({route}: Props): React.JSX.Element => {
         />
       ) : (
         <View className="flex-1 justify-center items-center">
-          <Animated.View style={[loadingContainerStyle]}>
-            <AnimatedHourglass sandColor={hourglassSandColor} />
+          <Animated.View
+            style={[
+              loadingContainerStyle,
+              {
+                shadowColor: hourglassSandColor,
+                shadowOffset: {width: 0, height: 0},
+                shadowOpacity: 0.35,
+                shadowRadius: 18,
+              },
+            ]}>
+            <LiquidRingSpinner
+              size={86}
+              accessibilityLabel="Preparing stream"
+            />
           </Animated.View>
-          <TouchableOpacity
+          <WaterDropButton
+            containerStyle={{marginTop: 20}}
+            backgroundColor="rgba(15, 23, 42, 0.44)"
+            rimColor="rgba(255, 255, 255, 0.32)"
+            accessibilityLabel={selectedStream?.server || 'Change server'}
             style={{
-              marginTop: 20,
               flexDirection: 'row',
               alignItems: 'center',
               gap: 8,
-              paddingHorizontal: 16,
-              paddingVertical: 9,
+              paddingHorizontal: 18,
+              paddingVertical: 10,
               borderRadius: 999,
-              backgroundColor: ALTSTREAM_GLASS.surfaceElevated,
-              borderWidth: 1,
-              borderColor: ALTSTREAM_BORDERS.hairlineWhite,
             }}
             onPress={() => {
               setActiveTab('server');
@@ -5378,18 +5413,18 @@ const Player = ({route}: Props): React.JSX.Element => {
             <MaterialIcons
               name={selectedPlayerQuality.icon}
               size={20}
-              color={ALTSTREAM_COLORS.accents.skyDeep}
+              color="#38BDF8"
             />
             <Text
               style={{
-                color: ALTSTREAM_COLORS.text.primary,
+                color: '#F8FAFC',
                 fontSize: 13,
                 fontWeight: '700',
                 textTransform: 'capitalize',
               }}>
               {selectedStream?.server || 'Change server'}
             </Text>
-          </TouchableOpacity>
+          </WaterDropButton>
         </View>
       )}
 
@@ -5442,11 +5477,19 @@ const Player = ({route}: Props): React.JSX.Element => {
               paddingHorizontal: 20,
               paddingVertical: 12,
               borderRadius: 999,
-              backgroundColor: 'rgba(15, 23, 42, 0.82)',
-              borderWidth: 1.5,
-              borderColor: remoteDeltaBadge.accent,
+              overflow: 'hidden',
+              backgroundColor: 'rgba(15, 23, 42, 0.46)',
+              borderWidth: 1,
+              borderColor: 'rgba(255, 255, 255, 0.34)',
               ...ALTSTREAM_SHADOWS.sky,
             }}>
+            <LinearGradient
+              pointerEvents="none"
+              colors={['rgba(255, 255, 255, 0.24)', 'rgba(255, 255, 255, 0.03)']}
+              start={{x: 0, y: 0}}
+              end={{x: 1, y: 1}}
+              style={StyleSheet.absoluteFill}
+            />
             <MaterialIcons
               name={remoteDeltaBadge.icon}
               size={24}
@@ -5619,19 +5662,27 @@ const Player = ({route}: Props): React.JSX.Element => {
               flexDirection: 'row',
               alignItems: 'center',
               gap: 10,
-              paddingHorizontal: 14,
+              paddingHorizontal: 15,
               paddingVertical: 10,
               borderRadius: 999,
-              backgroundColor: ALTSTREAM_GLASS.surfaceElevated,
+              overflow: 'hidden',
+              backgroundColor: 'rgba(15, 23, 42, 0.48)',
               borderWidth: 1,
-              borderColor: ALTSTREAM_BORDERS.innerWhite,
+              borderColor: 'rgba(255, 255, 255, 0.32)',
               ...ALTSTREAM_SHADOWS.sky,
             }}>
-            <ActivityIndicator size="small" color={ALTSTREAM_COLORS.accents.sky} />
+            <LinearGradient
+              pointerEvents="none"
+              colors={['rgba(255, 255, 255, 0.22)', 'rgba(255, 255, 255, 0.03)']}
+              start={{x: 0, y: 0}}
+              end={{x: 1, y: 1}}
+              style={StyleSheet.absoluteFill}
+            />
+            <LiquidRingSpinner size={20} strokeWidth={2.5} />
             <Text
               numberOfLines={1}
               style={{
-                color: ALTSTREAM_COLORS.text.primary,
+                color: '#F8FAFC',
                 fontSize: 13,
                 fontWeight: '700',
                 maxWidth: 260,
@@ -5672,9 +5723,9 @@ const Player = ({route}: Props): React.JSX.Element => {
         <Text
           className="px-4 py-2 rounded-full text-base font-semibold"
           style={{
-            color: ALTSTREAM_COLORS.text.primary,
-            backgroundColor: ALTSTREAM_GLASS.surfaceElevated,
-            borderColor: ALTSTREAM_BORDERS.hairlineWhite,
+            color: '#F8FAFC',
+            backgroundColor: 'rgba(15, 23, 42, 0.46)',
+            borderColor: 'rgba(255, 255, 255, 0.34)',
             borderWidth: 1,
             overflow: 'hidden',
           }}>
@@ -6319,17 +6370,19 @@ const Player = ({route}: Props): React.JSX.Element => {
                       <MaterialIcons name="close" size={20} color={ALTSTREAM_COLORS.text.primary} />
                     </TVFocusable>
                   ) : (
-                    <BouncyPressable
-                      hapticPreset="lightTap"
+                    <WaterDropButton
+                      size={36}
+                      backgroundColor={ALTSTREAM_COLORS.accents.skySoft}
+                      rimColor={ALTSTREAM_BORDERS.hairlineWhite}
+                      sheenColors={[
+                        'rgba(255, 255, 255, 0.78)',
+                        'rgba(224, 242, 254, 0.28)',
+                      ]}
+                      accessibilityLabel="Close episodes"
                       onPress={() => setShowEpisodeSidebar(false)}
-                      hitSlop={{top: 10, bottom: 10, left: 10, right: 10}}
-                      style={{
-                        padding: 6,
-                        borderRadius: 20,
-                        backgroundColor: ALTSTREAM_COLORS.accents.skySoft,
-                      }}>
+                      hitSlop={{top: 10, bottom: 10, left: 10, right: 10}}>
                       <MaterialIcons name="close" size={20} color={ALTSTREAM_COLORS.text.primary} />
-                    </BouncyPressable>
+                    </WaterDropButton>
                   )}
                 </View>
 

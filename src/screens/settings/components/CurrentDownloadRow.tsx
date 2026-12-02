@@ -16,7 +16,12 @@ import {useM3Colors} from '../../../theme/M3PaletteContext';
 import DownloadProgressBar from './DownloadProgressBar';
 import DownloadConnectionsPanel from './DownloadConnectionsPanel';
 import useDownloadConnectionsStore from '../../../lib/zustand/downloadConnectionsStore';
-import {FluidPressable, PrismGlassCard} from '../../../components/ui';
+import {
+  ALTSTREAM_COLORS,
+  ALTSTREAM_GLASS,
+  PrismGlassCard,
+} from '../../../components/ui';
+import {WaterDropButton} from '../../../components/player/WaterDropButton';
 
 const statusLabels: Record<DownloadStatus, string> = {
   queued: 'Queued',
@@ -75,12 +80,18 @@ const CurrentDownloadRow = ({
   const [expanded, setExpanded] = useState(false);
   const showDetails = expanded && details && item.totalBytes > 0;
 
+  const progressPct =
+    item.totalBytes > 0
+      ? Math.min(100, Math.round((item.downloadedBytes / item.totalBytes) * 100))
+      : null;
+
   return (
     <PrismGlassCard
-      accent={failed ? 'coral' : 'orange'}
+      accent={failed ? 'coral' : item.status === 'paused' ? 'neutral' : 'sky'}
+      elevated
       radius={22}
-      elevation="soft"
-      style={{marginBottom: 12, padding: 14}}>
+      padding={14}
+      style={{marginBottom: 12}}>
       <TVFocusable
         testID={`download-details-${item.id}`}
         accessibilityRole="button"
@@ -130,19 +141,44 @@ const CurrentDownloadRow = ({
                 {getSubtitle(item)}
               </Text>
             </View>
-            <View className="flex-row items-center">
+            <View
+              style={{
+                flexDirection: 'row',
+                alignItems: 'center',
+                gap: 4,
+                paddingHorizontal: 9,
+                paddingVertical: 4,
+                borderRadius: 999,
+                backgroundColor: failed
+                  ? ALTSTREAM_COLORS.accents.coralSoft
+                  : item.status === 'paused'
+                    ? ALTSTREAM_COLORS.accents.amberSoft
+                    : ALTSTREAM_COLORS.accents.skySoft,
+                borderWidth: 1,
+                borderColor: 'rgba(255, 255, 255, 0.72)',
+              }}>
               <Text
-                className="text-xs font-medium"
                 style={{
-                  color: failed ? colors.error : colors.onSurfaceVariant,
+                  fontSize: 11,
+                  fontWeight: '700',
+                  color: failed
+                    ? ALTSTREAM_COLORS.accents.coral
+                    : item.status === 'paused'
+                      ? ALTSTREAM_COLORS.accents.amber
+                      : ALTSTREAM_COLORS.accents.sky,
                 }}>
                 {statusLabels[item.status]}
+                {progressPct !== null && !failed ? ` • ${progressPct}%` : ''}
               </Text>
               {details ? (
                 <MaterialCommunityIcons
                   name={expanded ? 'chevron-up' : 'chevron-down'}
-                  size={16}
-                  color={colors.onSurfaceVariant}
+                  size={14}
+                  color={
+                    failed
+                      ? ALTSTREAM_COLORS.accents.coral
+                      : ALTSTREAM_COLORS.accents.sky
+                  }
                 />
               ) : null}
             </View>
@@ -191,147 +227,167 @@ const CurrentDownloadRow = ({
         </Text>
       )}
 
-      <View className="mt-3 flex-row justify-end gap-2">
+      <View className="mt-3 flex-row flex-wrap items-center justify-end gap-2">
         {item.status === 'queued' && (
-          <TVFocusable
+          <WaterDropButton
             testID={`start-now-download-${item.id}`}
             accessibilityRole="button"
             accessibilityLabel={`Start ${item.title} now`}
             onPress={onStartNow}
-            borderRadius={14}
-            focusScale={1.05}
-            focusBorderColor={focusBorderColor}
+            borderRadius={999}
+            backgroundColor={ALTSTREAM_COLORS.accents.skySoft}
+            rimColor="rgba(14, 165, 233, 0.42)"
+            sheenColors={['rgba(255, 255, 255, 0.75)', 'rgba(255, 255, 255, 0.16)']}
+            rippleColor="rgba(14, 165, 233, 0.52)"
             style={{
-              alignItems: 'center',
-              backgroundColor: colors.secondaryContainer,
-              borderRadius: 14,
-              flexDirection: 'row',
-              paddingHorizontal: 12,
-              paddingVertical: 8,
-            }}>
+              height: 36,
+              paddingHorizontal: 13,
+            }}
+            contentStyle={{flexDirection: 'row', alignItems: 'center', gap: 5}}>
             <MaterialCommunityIcons
               name="play-circle-outline"
-              size={18}
-              color={colors.onSecondaryContainer}
+              size={17}
+              color={ALTSTREAM_COLORS.accents.sky}
             />
             <Text
-              className="ml-1 text-sm font-bold"
               numberOfLines={1}
-              style={{color: colors.onSecondaryContainer}}>
+              style={{
+                fontSize: 12,
+                fontWeight: '700',
+                color: ALTSTREAM_COLORS.accents.sky,
+              }}>
               Start now
             </Text>
-          </TVFocusable>
+          </WaterDropButton>
         )}
         {item.canPause && item.status === 'downloading' && (
-          <TVFocusable
+          <WaterDropButton
             testID={`pause-download-${item.id}`}
             accessibilityRole="button"
             accessibilityLabel={`Pause download ${item.title}`}
             onPress={onPause}
-            borderRadius={14}
-            focusScale={1.05}
-            focusBorderColor={focusBorderColor}
+            borderRadius={999}
+            backgroundColor={ALTSTREAM_COLORS.accents.amberSoft}
+            rimColor="rgba(245, 158, 11, 0.42)"
+            sheenColors={['rgba(255, 255, 255, 0.75)', 'rgba(255, 255, 255, 0.16)']}
+            rippleColor="rgba(245, 158, 11, 0.48)"
             style={{
-              alignItems: 'center',
-              backgroundColor: colors.surfaceContainerHighest,
-              borderRadius: 14,
-              flexDirection: 'row',
-              paddingHorizontal: 12,
-              paddingVertical: 8,
-            }}>
-            <MaterialCommunityIcons name="pause" size={18} color={primary} />
+              height: 36,
+              paddingHorizontal: 13,
+            }}
+            contentStyle={{flexDirection: 'row', alignItems: 'center', gap: 5}}>
+            <MaterialCommunityIcons
+              name="pause"
+              size={17}
+              color={ALTSTREAM_COLORS.accents.amber}
+            />
             <Text
-              className="ml-1 text-sm font-medium"
               numberOfLines={1}
-              style={{color: colors.onSurface}}>
+              style={{
+                fontSize: 12,
+                fontWeight: '700',
+                color: ALTSTREAM_COLORS.text.primary,
+              }}>
               Pause
             </Text>
-          </TVFocusable>
+          </WaterDropButton>
         )}
         {item.canResume && item.status === 'paused' && (
-          <TVFocusable
+          <WaterDropButton
             testID={`resume-download-${item.id}`}
             accessibilityRole="button"
             accessibilityLabel={`Resume download ${item.title}`}
             onPress={onResume}
-            borderRadius={14}
-            focusScale={1.05}
-            focusBorderColor={focusBorderColor}
+            borderRadius={999}
+            backgroundColor={ALTSTREAM_COLORS.accents.emeraldSoft}
+            rimColor="rgba(16, 185, 129, 0.45)"
+            sheenColors={['rgba(255, 255, 255, 0.75)', 'rgba(255, 255, 255, 0.16)']}
+            rippleColor="rgba(16, 185, 129, 0.52)"
             style={{
-              alignItems: 'center',
-              backgroundColor: colors.surfaceContainerHighest,
-              borderRadius: 14,
-              flexDirection: 'row',
-              paddingHorizontal: 12,
-              paddingVertical: 8,
-            }}>
-            <MaterialCommunityIcons name="play" size={18} color={primary} />
+              height: 36,
+              paddingHorizontal: 13,
+            }}
+            contentStyle={{flexDirection: 'row', alignItems: 'center', gap: 5}}>
+            <MaterialCommunityIcons
+              name="play"
+              size={17}
+              color={ALTSTREAM_COLORS.accents.emerald}
+            />
             <Text
-              className="ml-1 text-sm font-medium"
               numberOfLines={1}
-              style={{color: colors.onSurface}}>
+              style={{
+                fontSize: 12,
+                fontWeight: '700',
+                color: ALTSTREAM_COLORS.accents.emerald,
+              }}>
               Resume
             </Text>
-          </TVFocusable>
+          </WaterDropButton>
         )}
         {failed && item.retryable && (
-          <TVFocusable
+          <WaterDropButton
             accessibilityRole="button"
             accessibilityLabel={`Retry download ${item.title}`}
             onPress={onRetry}
-            borderRadius={14}
-            focusScale={1.05}
-            focusBorderColor={focusBorderColor}
+            borderRadius={999}
+            backgroundColor={ALTSTREAM_GLASS.surfaceElevated}
+            rimColor="rgba(14, 165, 233, 0.4)"
+            sheenColors={['rgba(255, 255, 255, 0.8)', 'rgba(255, 255, 255, 0.18)']}
+            rippleColor="rgba(14, 165, 233, 0.48)"
             style={{
-              alignItems: 'center',
-              backgroundColor: colors.surfaceContainerHighest,
-              borderRadius: 14,
-              flexDirection: 'row',
-              paddingHorizontal: 12,
-              paddingVertical: 8,
-            }}>
-            <MaterialCommunityIcons name="refresh" size={18} color={primary} />
+              height: 36,
+              paddingHorizontal: 13,
+            }}
+            contentStyle={{flexDirection: 'row', alignItems: 'center', gap: 5}}>
+            <MaterialCommunityIcons
+              name="refresh"
+              size={17}
+              color={ALTSTREAM_COLORS.accents.sky}
+            />
             <Text
-              className="ml-1 text-sm font-medium"
               numberOfLines={1}
-              style={{color: colors.onSurface}}>
+              style={{
+                fontSize: 12,
+                fontWeight: '700',
+                color: ALTSTREAM_COLORS.accents.sky,
+              }}>
               Retry
             </Text>
-          </TVFocusable>
+          </WaterDropButton>
         )}
         {canCancel && (
-          <TVFocusable
+          <WaterDropButton
             ref={firstActionRef}
             onLayout={onFirstActionLayout}
             hasTVPreferredFocus={Boolean(firstActionRef)}
             accessibilityRole="button"
             accessibilityLabel={`Cancel download ${item.title}`}
             onPress={onCancel}
-            borderRadius={14}
-            focusScale={1.05}
-            focusBorderColor="#FFFFFF"
+            borderRadius={999}
+            backgroundColor="rgba(255, 228, 230, 0.84)"
+            rimColor="rgba(244, 63, 94, 0.42)"
+            sheenColors={['rgba(255, 255, 255, 0.72)', 'rgba(255, 255, 255, 0.14)']}
+            rippleColor="rgba(244, 63, 94, 0.45)"
             style={{
-              alignItems: 'center',
-              backgroundColor: 'rgba(255, 228, 230, 0.94)',
-              borderColor: 'rgba(244, 63, 94, 0.35)',
-              borderWidth: 1,
-              borderRadius: 14,
-              flexDirection: 'row',
-              paddingHorizontal: 12,
-              paddingVertical: 8,
-            }}>
+              height: 36,
+              paddingHorizontal: 13,
+            }}
+            contentStyle={{flexDirection: 'row', alignItems: 'center', gap: 5}}>
             <MaterialCommunityIcons
               name="close"
-              size={18}
-              color="#E11D48"
+              size={17}
+              color={ALTSTREAM_COLORS.accents.coral}
             />
             <Text
-              className="ml-1 text-sm font-medium"
               numberOfLines={1}
-              style={{color: '#E11D48', fontWeight: '700'}}>
+              style={{
+                fontSize: 12,
+                fontWeight: '700',
+                color: ALTSTREAM_COLORS.accents.coral,
+              }}>
               Cancel
             </Text>
-          </TVFocusable>
+          </WaterDropButton>
         )}
       </View>
     </PrismGlassCard>

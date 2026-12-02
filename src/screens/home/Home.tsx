@@ -13,7 +13,7 @@ import {
   beginUIInteraction,
   endUIInteraction,
 } from '../../lib/performance/idleWork';
-import {RefreshControl, ScrollView, StyleSheet, View, Modal, Pressable} from 'react-native';
+import {RefreshControl, ScrollView, StyleSheet, Text, View, Modal, Pressable} from 'react-native';
 import LinearGradient from 'react-native-linear-gradient';
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
@@ -22,6 +22,7 @@ import {
   ALTSTREAM_GRADIENTS,
   ALTSTREAM_SHADOWS,
   AmbientMeshBackground,
+  BouncyPressable,
   FluidPressable,
   PrismGlassCard,
 } from '../../components/ui';
@@ -542,221 +543,183 @@ const Home = ({navigation}: Props) => {
                 <>
                   {!isTV && (
                     <View
-                      style={{
-                        paddingHorizontal: 16,
-                        paddingTop: insets.top + 8,
-                        paddingBottom: 12,
-                      }}>
+                      style={[
+                        homeStyles.headerOuter,
+                        {paddingTop: insets.top + 8},
+                      ]}>
                       <PrismGlassCard
                         accent="sky"
+                        elevated
                         radius={24}
-                        elevation="medium">
-                        <View
-                          style={{
-                            flexDirection: 'row',
-                            alignItems: 'center',
-                            justifyContent: 'space-between',
-                            paddingHorizontal: 14,
-                            paddingVertical: 10,
-                          }}>
-                          <View style={{flexDirection: 'row', alignItems: 'center', gap: 9}}>
-                            <LinearGradient
-                              colors={[...ALTSTREAM_GRADIENTS.emeraldSky.colors]}
-                              start={{x: 0, y: 0}}
-                              end={{x: 1, y: 1}}
-                              style={{
-                                width: 32,
-                                height: 32,
-                                borderRadius: 11,
-                                alignItems: 'center',
-                                justifyContent: 'center',
-                              }}>
-                              <MaterialCommunityIcons name="play" size={18} color="#FFFFFF" />
-                            </LinearGradient>
-                            <View style={{flexDirection: 'row', alignItems: 'baseline'}}>
-                              <AppText
-                                role="titleMediumEmphasized"
-                                style={{
-                                  color: ALTSTREAM_COLORS.text.primary,
-                                  fontWeight: '800',
-                                  letterSpacing: -0.3,
-                                }}>
-                                Alt
-                              </AppText>
-                              <AppText
-                                role="titleMediumEmphasized"
-                                style={{
-                                  color: ALTSTREAM_COLORS.accents.sky,
-                                  fontWeight: '800',
-                                  letterSpacing: -0.3,
-                                }}>
-                                Stream
-                              </AppText>
+                        padding={0}>
+                        <View style={homeStyles.headerCardInner}>
+                          {/* Row 1: Brand + by Karan Badge + Chunky 42px Search Pill */}
+                          <View style={homeStyles.headerRowTop}>
+                            <View style={homeStyles.brandWrap}>
+                              <LinearGradient
+                                colors={[...ALTSTREAM_GRADIENTS.emeraldSky.colors]}
+                                start={{x: 0, y: 0}}
+                                end={{x: 1, y: 1}}
+                                style={homeStyles.brandIconBox}>
+                                <MaterialCommunityIcons
+                                  name="play"
+                                  size={19}
+                                  color="#FFFFFF"
+                                />
+                              </LinearGradient>
+                              <View style={homeStyles.brandTextCol}>
+                                <View style={homeStyles.brandNameRow}>
+                                  <Text style={homeStyles.brandAlt}>Alt</Text>
+                                  <Text style={homeStyles.brandStream}>Stream</Text>
+                                  <LinearGradient
+                                    colors={['#0EA5E9', '#10B981']}
+                                    start={{x: 0, y: 0}}
+                                    end={{x: 1, y: 0}}
+                                    style={homeStyles.byKaranPill}>
+                                    <Text style={homeStyles.byKaranText}>
+                                      by Karan
+                                    </Text>
+                                  </LinearGradient>
+                                </View>
+                              </View>
                             </View>
+
+                            <BouncyPressable
+                              onPress={() => {
+                                if (isDiscoveryActive) {
+                                  (navigation.getParent() as any)?.navigate(
+                                    'SearchStack',
+                                  );
+                                } else {
+                                  setSearchRequestKey(k => k + 1);
+                                }
+                              }}
+                              pressScale={0.92}
+                              hapticPreset="lightTap"
+                              accessibilityRole="button"
+                              accessibilityLabel={
+                                'Search in ' +
+                                (isDiscoveryActive
+                                  ? 'Discovery'
+                                  : provider?.display_name || 'provider')
+                              }>
+                              <View style={homeStyles.searchPillBtn}>
+                                <MaterialCommunityIcons
+                                  name="magnify"
+                                  size={18}
+                                  color={ALTSTREAM_COLORS.accents.skyDeep}
+                                />
+                                <Text style={homeStyles.searchPillText}>
+                                  Search
+                                </Text>
+                              </View>
+                            </BouncyPressable>
                           </View>
 
-                          <View style={{flexDirection: 'row', alignItems: 'center', gap: 6}}>
-                            {discoveryAvailable && (
-                              <FluidPressable
+                          {/* Row 2: Spacious 36px Quick Control Pills (Zero Clipping) */}
+                          <View style={homeStyles.headerRowControls}>
+                            {discoveryAvailable ? (
+                              <BouncyPressable
                                 onPress={() =>
                                   setHomeSourceMode(
                                     isDiscoveryActive ? 'providers' : 'discovery',
                                   )
                                 }
+                                pressScale={0.92}
                                 hapticPreset="softSelect"
-                                sheenBorderRadius={999}
                                 accessibilityRole="button"
                                 accessibilityLabel={
                                   isDiscoveryActive
                                     ? 'Switch to Providers mode'
                                     : 'Switch to Discovery mode'
-                                }
-                                style={{
-                                  flexDirection: 'row',
-                                  alignItems: 'center',
-                                  gap: 5,
-                                  paddingHorizontal: 10,
-                                  paddingVertical: 7,
-                                  borderRadius: 999,
-                                  backgroundColor: isDiscoveryActive
-                                    ? discoveryMode === 'tmdb'
-                                      ? ALTSTREAM_COLORS.accents.skySoft
-                                      : ALTSTREAM_COLORS.accents.emeraldSoft
-                                    : 'rgba(15, 23, 42, 0.06)',
-                                  borderWidth: 1,
-                                  borderColor: isDiscoveryActive
-                                    ? discoveryMode === 'tmdb'
-                                      ? 'rgba(14, 165, 233, 0.36)'
-                                      : 'rgba(16, 185, 129, 0.36)'
-                                    : 'rgba(15, 23, 42, 0.10)',
-                                }}>
+                                }>
                                 <View
-                                  style={{
-                                    width: 7,
-                                    height: 7,
-                                    borderRadius: 4,
-                                    backgroundColor: isDiscoveryActive
-                                      ? discoveryMode === 'tmdb'
-                                        ? ALTSTREAM_COLORS.accents.sky
-                                        : ALTSTREAM_COLORS.accents.emerald
-                                      : ALTSTREAM_COLORS.accents.amber,
-                                  }}
-                                />
-                                <AppText
-                                  role="labelSmall"
-                                  numberOfLines={1}
-                                  style={{
-                                    color: isDiscoveryActive
-                                      ? discoveryMode === 'tmdb'
-                                        ? ALTSTREAM_COLORS.accents.skyDeep
-                                        : ALTSTREAM_COLORS.accents.emeraldDeep
-                                      : ALTSTREAM_COLORS.text.primary,
-                                    fontWeight: '800',
-                                  }}>
-                                  {isDiscoveryActive
-                                    ? 'Discovery'
-                                    : 'Providers'}
-                                </AppText>
-                              </FluidPressable>
-                            )}
-                            {!disableDrawer && !isDiscoveryActive && (
-                              <FluidPressable
+                                  style={[
+                                    homeStyles.quickPill,
+                                    isDiscoveryActive
+                                      ? homeStyles.quickPillEmerald
+                                      : homeStyles.quickPillNeutral,
+                                  ]}>
+                                  <View
+                                    style={[
+                                      homeStyles.statusDot,
+                                      {
+                                        backgroundColor: isDiscoveryActive
+                                          ? ALTSTREAM_COLORS.accents.emerald
+                                          : ALTSTREAM_COLORS.accents.amber,
+                                      },
+                                    ]}
+                                  />
+                                  <Text
+                                    numberOfLines={1}
+                                    style={homeStyles.quickPillText}>
+                                    {isDiscoveryActive ? 'Discovery' : 'Providers'}
+                                  </Text>
+                                </View>
+                              </BouncyPressable>
+                            ) : null}
+
+                            {!disableDrawer ? (
+                              <BouncyPressable
                                 onPress={openDrawer}
+                                pressScale={0.92}
                                 hapticPreset="lightTap"
-                                sheenBorderRadius={999}
                                 accessibilityRole="button"
                                 accessibilityLabel="Switch content provider"
-                                style={{
-                                  flexDirection: 'row',
-                                  alignItems: 'center',
-                                  gap: 5,
-                                  maxWidth: 120,
-                                  paddingHorizontal: 10,
-                                  paddingVertical: 7,
-                                  borderRadius: 999,
-                                  backgroundColor: 'rgba(14, 165, 233, 0.11)',
-                                  borderWidth: 1,
-                                  borderColor: 'rgba(14, 165, 233, 0.28)',
-                                }}>
+                                containerStyle={homeStyles.switcherFlexWrap}>
                                 <View
-                                  style={{
-                                    width: 7,
-                                    height: 7,
-                                    borderRadius: 4,
-                                    backgroundColor: ALTSTREAM_COLORS.accents.emerald,
-                                  }}
-                                />
-                                <AppText
-                                  role="labelMedium"
-                                  numberOfLines={1}
-                                  style={{
-                                    color: ALTSTREAM_COLORS.text.primary,
-                                    fontWeight: '700',
-                                    flexShrink: 1,
-                                  }}>
-                                  {provider?.display_name || 'Providers'}
-                                </AppText>
-                                <MaterialCommunityIcons
-                                  name="chevron-down"
-                                  size={15}
-                                  color={ALTSTREAM_COLORS.accents.skyDeep}
-                                />
-                              </FluidPressable>
-                            )}
+                                  style={[
+                                    homeStyles.quickPill,
+                                    homeStyles.quickPillSky,
+                                    homeStyles.switcherFullPill,
+                                  ]}>
+                                  <View
+                                    style={[
+                                      homeStyles.statusDot,
+                                      {
+                                        backgroundColor: hasInstalledProviders
+                                          ? ALTSTREAM_COLORS.accents.emerald
+                                          : ALTSTREAM_COLORS.accents.amber,
+                                      },
+                                    ]}
+                                  />
+                                  <Text
+                                    numberOfLines={1}
+                                    style={homeStyles.switcherText}>
+                                    {provider?.display_name || 'Providers'}
+                                  </Text>
+                                  <MaterialCommunityIcons
+                                    name="chevron-down"
+                                    size={15}
+                                    color={ALTSTREAM_COLORS.accents.skyDeep}
+                                  />
+                                </View>
+                              </BouncyPressable>
+                            ) : null}
 
-                            <FluidPressable
+                            <BouncyPressable
                               onPress={() => setRowEditorVisible(true)}
+                              pressScale={0.92}
                               hapticPreset="lightTap"
-                              sheenBorderRadius={19}
                               accessibilityRole="button"
-                              accessibilityLabel="Customize Home rows"
-                              style={{
-                                width: 36,
-                                height: 36,
-                                borderRadius: 18,
-                                alignItems: 'center',
-                                justifyContent: 'center',
-                                backgroundColor: 'rgba(207, 250, 254, 0.86)',
-                                borderWidth: 1,
-                                borderColor: 'rgba(6, 182, 212, 0.34)',
-                                ...ALTSTREAM_SHADOWS.soft,
-                              }}>
-                              <MaterialCommunityIcons
-                                name="tune-variant"
-                                size={18}
-                                color="#0E7490"
-                              />
-                            </FluidPressable>
-
-                            <FluidPressable
-                              onPress={() => {
-                                if (isDiscoveryActive) {
-                                  (navigation.getParent() as any)?.navigate('SearchStack');
-                                } else {
-                                  setSearchRequestKey(k => k + 1);
-                                }
-                              }}
-                              hapticPreset="lightTap"
-                              sheenBorderRadius={19}
-                              accessibilityRole="button"
-                              accessibilityLabel={'Search in ' + (provider?.display_name || 'provider')}
-                              style={{
-                                width: 36,
-                                height: 36,
-                                borderRadius: 18,
-                                alignItems: 'center',
-                                justifyContent: 'center',
-                                backgroundColor: 'rgba(255, 255, 255, 0.92)',
-                                borderWidth: 1,
-                                borderColor: 'rgba(14, 165, 233, 0.24)',
-                                ...ALTSTREAM_SHADOWS.soft,
-                              }}>
-                              <MaterialCommunityIcons
-                                name="magnify"
-                                size={19}
-                                color={ALTSTREAM_COLORS.accents.skyDeep}
-                              />
-                            </FluidPressable>
+                              accessibilityLabel="Customize Home filters and rows">
+                              <View
+                                style={[
+                                  homeStyles.quickPill,
+                                  homeStyles.quickPillCyan,
+                                ]}>
+                                <MaterialCommunityIcons
+                                  name="tune-variant"
+                                  size={16}
+                                  color="#0E7490"
+                                />
+                                <Text
+                                  numberOfLines={1}
+                                  style={homeStyles.filtersPillText}>
+                                  Filters
+                                </Text>
+                              </View>
+                            </BouncyPressable>
                           </View>
                         </View>
                       </PrismGlassCard>
@@ -776,9 +739,39 @@ const Home = ({navigation}: Props) => {
                 </>
               }
               ListFooterComponent={
-                <View className="pb-8">
+                <View style={homeStyles.footerWrap}>
                   {errorComponent}
-                  <View className="h-8" />
+                  <View style={homeStyles.signatureCardOuter}>
+                    <PrismGlassCard
+                      accent="sky"
+                      elevated
+                      radius={22}
+                      padding={0}>
+                      <View style={homeStyles.signatureInner}>
+                        <LinearGradient
+                          colors={['#0EA5E9', '#10B981']}
+                          start={{x: 0, y: 0}}
+                          end={{x: 0, y: 1}}
+                          style={homeStyles.signatureAccentBar}
+                        />
+                        <View style={homeStyles.signatureTextCol}>
+                          <Text style={homeStyles.signatureTitle}>
+                            AltStream • Designed & Built by Karan (@Bakedpotato32)
+                          </Text>
+                          <Text style={homeStyles.signatureSub}>
+                            Prism Light-Glass • Made with ❤️ by Karan
+                          </Text>
+                        </View>
+                        <View style={homeStyles.signatureBadge}>
+                          <MaterialCommunityIcons
+                            name="heart"
+                            size={15}
+                            color="#F43F5E"
+                          />
+                        </View>
+                      </View>
+                    </PrismGlassCard>
+                  </View>
                 </View>
               }
             />
@@ -825,3 +818,210 @@ const Home = ({navigation}: Props) => {
 };
 
 export default React.memo(Home);
+
+const homeStyles = StyleSheet.create({
+  headerOuter: {
+    paddingHorizontal: 14,
+    paddingBottom: 10,
+  },
+  headerCardInner: {
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+    gap: 10,
+  },
+  headerRowTop: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 10,
+  },
+  brandWrap: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 9,
+    flexShrink: 1,
+    minWidth: 0,
+  },
+  brandIconBox: {
+    width: 34,
+    height: 34,
+    borderRadius: 11,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.72)',
+  },
+  brandTextCol: {
+    flexShrink: 1,
+    minWidth: 0,
+  },
+  brandNameRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flexWrap: 'wrap',
+    gap: 6,
+  },
+  brandAlt: {
+    fontSize: 19,
+    fontWeight: '800',
+    letterSpacing: -0.3,
+    color: ALTSTREAM_COLORS.text.primary,
+  },
+  brandStream: {
+    fontSize: 19,
+    fontWeight: '800',
+    letterSpacing: -0.3,
+    color: ALTSTREAM_COLORS.accents.sky,
+    marginLeft: -5,
+  },
+  byKaranPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 9,
+    paddingVertical: 3,
+    borderRadius: 999,
+    overflow: 'hidden',
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.65)',
+  },
+  byKaranText: {
+    fontSize: 10,
+    fontWeight: '800',
+    color: '#FFFFFF',
+    letterSpacing: 0.2,
+  },
+  searchPillBtn: {
+    height: 40,
+    paddingHorizontal: 14,
+    borderRadius: 20,
+    overflow: 'hidden',
+    backgroundColor: 'rgba(255, 255, 255, 0.9)',
+    borderWidth: 1.5,
+    borderColor: 'rgba(14, 165, 233, 0.28)',
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    shadowColor: '#0EA5E9',
+    shadowOffset: {width: 0, height: 4},
+    shadowOpacity: 0.14,
+    shadowRadius: 8,
+    elevation: 3,
+  },
+  searchPillText: {
+    fontSize: 13.5,
+    fontWeight: '800',
+    color: ALTSTREAM_COLORS.text.primary,
+  },
+  headerRowControls: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  quickPill: {
+    height: 36,
+    paddingHorizontal: 12,
+    borderRadius: 18,
+    overflow: 'hidden',
+    borderWidth: 1.5,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    shadowColor: '#0F172A',
+    shadowOffset: {width: 0, height: 2},
+    shadowOpacity: 0.05,
+    shadowRadius: 5,
+    elevation: 2,
+  },
+  switcherFullPill: {
+    width: '100%',
+  },
+  quickPillEmerald: {
+    backgroundColor: 'rgba(209, 250, 229, 0.9)',
+    borderColor: 'rgba(16, 185, 129, 0.38)',
+  },
+  quickPillNeutral: {
+    backgroundColor: 'rgba(255, 255, 255, 0.92)',
+    borderColor: 'rgba(15, 23, 42, 0.14)',
+  },
+  quickPillSky: {
+    backgroundColor: 'rgba(224, 242, 254, 0.9)',
+    borderColor: 'rgba(14, 165, 233, 0.36)',
+  },
+  quickPillCyan: {
+    backgroundColor: 'rgba(207, 250, 254, 0.9)',
+    borderColor: 'rgba(6, 182, 212, 0.36)',
+  },
+  switcherFlexWrap: {
+    flex: 1,
+    minWidth: 0,
+  },
+  statusDot: {
+    width: 7,
+    height: 7,
+    borderRadius: 4,
+  },
+  quickPillText: {
+    fontSize: 12.5,
+    fontWeight: '800',
+    color: ALTSTREAM_COLORS.text.primary,
+  },
+  switcherText: {
+    flexShrink: 1,
+    fontSize: 12.5,
+    fontWeight: '800',
+    color: ALTSTREAM_COLORS.text.primary,
+  },
+  filtersPillText: {
+    fontSize: 12.5,
+    fontWeight: '800',
+    color: '#0E7490',
+  },
+  footerWrap: {
+    paddingBottom: 28,
+    paddingTop: 12,
+  },
+  signatureCardOuter: {
+    marginHorizontal: 16,
+    marginTop: 8,
+  },
+  signatureInner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    paddingHorizontal: 14,
+    paddingVertical: 14,
+  },
+  signatureAccentBar: {
+    width: 5,
+    height: 36,
+    borderRadius: 3,
+  },
+  signatureTextCol: {
+    flex: 1,
+    minWidth: 0,
+    gap: 2,
+  },
+  signatureTitle: {
+    fontSize: 13.5,
+    fontWeight: '800',
+    color: ALTSTREAM_COLORS.text.primary,
+  },
+  signatureSub: {
+    fontSize: 11.5,
+    fontWeight: '700',
+    color: ALTSTREAM_COLORS.accents.skyDeep,
+  },
+  signatureBadge: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    backgroundColor: 'rgba(255, 228, 230, 0.9)',
+    borderWidth: 1,
+    borderColor: 'rgba(244, 63, 94, 0.32)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+});

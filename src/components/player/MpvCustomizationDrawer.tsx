@@ -35,7 +35,6 @@ import {
 import {ALTSTREAM_SPRING} from '../ui/altstreamTheme';
 import {isTV} from '../../lib/tv';
 import {TVFocusable, TVFocusGuide} from '../tv';
-import {BouncyPressable} from '../ui/BouncyPressable';
 import {haptics} from '../ui/haptics';
 import SearchSubtitles, {type FoundSubtitle} from '../SearchSubtitles';
 import type {SavedSubtitle} from '../../lib/subtitles/savedSubtitles';
@@ -44,6 +43,7 @@ import type {SleepTimerOption} from '../../lib/player/sleepTimer';
 import {MpvGlassSlider} from './MpvGlassSlider';
 import {MpvSubtitlePreviewCard} from './MpvSubtitleOverlay';
 import {MpvSubtitleCustomizer} from './MpvSubtitleCustomizer';
+import {WaterDropButton} from './WaterDropButton';
 import type {MpvDrawerTab} from './MpvPlayerHud';
 import {getMpvGlassTokens, MPV_PALETTE} from './mpvTheme';
 
@@ -253,7 +253,7 @@ export const MpvCustomizationDrawer = ({
   useEffect(() => {
     if (visible) {
       backdropOpacity.value = withTiming(1, {duration: 200});
-      translateX.value = withSpring(0, ALTSTREAM_SPRING.gentle);
+      translateX.value = withSpring(0, ALTSTREAM_SPRING.snappy);
       if (isTV) {
         const timer = setTimeout(() => {
           const node = activeTabRef.current as any;
@@ -316,25 +316,15 @@ export const MpvCustomizationDrawer = ({
             Player Studio
           </Text>
         </View>
-        <DrawerPressable
-          onPress={() => {
-            if (!isTV) haptics.lightTap();
-            onClose();
-          }}
-          borderRadius={17}
-          accessibilityLabel="Close Player Studio"
-          style={{
-            width: 34,
-            height: 34,
-            borderRadius: 17,
-            alignItems: 'center',
-            justifyContent: 'center',
-            backgroundColor: tokens.chipBg,
-            borderWidth: 1,
-            borderColor: tokens.border,
-          }}>
+        <WaterDropButton
+          onPress={onClose}
+          size={36}
+          backgroundColor={tokens.chipBg}
+          rimColor={tokens.border}
+          sheenColors={tokens.sheenColors}
+          accessibilityLabel="Close Player Studio">
           <Ionicons name="close" size={18} color={tokens.textPrimary} />
-        </DrawerPressable>
+        </WaterDropButton>
       </View>
 
       {/* Segmented Tab Bar */}
@@ -1115,11 +1105,14 @@ export const MpvCustomizationDrawer = ({
             paddingRight: Math.max(12, insets.right + 4),
             paddingLeft: 14,
             backgroundColor: tokens.drawerBg,
+            borderTopLeftRadius: 24,
+            borderBottomLeftRadius: 24,
             borderLeftWidth: 1,
             borderColor: tokens.border,
-            shadowColor: '#000',
+            overflow: 'hidden',
+            shadowColor: '#0EA5E9',
             shadowOffset: {width: -8, height: 0},
-            shadowOpacity: 0.35,
+            shadowOpacity: 0.28,
             shadowRadius: 20,
             elevation: 16,
           },
@@ -1183,15 +1176,17 @@ const DrawerPressable = React.forwardRef<
       );
     }
     return (
-      <BouncyPressable
+      <WaterDropButton
         ref={ref}
         onPress={onPress}
-        accessibilityRole="button"
+        borderRadius={borderRadius}
+        pressScale={0.92}
+        haptic={false}
         accessibilityLabel={accessibilityLabel}
         containerStyle={containerStyle}
         style={style}>
         {children}
-      </BouncyPressable>
+      </WaterDropButton>
     );
   },
 );

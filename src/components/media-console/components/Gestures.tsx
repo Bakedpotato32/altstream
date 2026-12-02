@@ -2,7 +2,9 @@ import { View, Text, Dimensions } from 'react-native';
 import type { LayoutChangeEvent } from 'react-native';
 import React, { useState, useRef, useEffect, useCallback, useMemo } from 'react';
 import Animated, {
+  Easing,
   useAnimatedStyle,
+  withSpring,
   withTiming,
   withSequence,
   useSharedValue,
@@ -79,51 +81,97 @@ const Ripple = React.memo(
     visible,
     isLeft,
     totalTime,
+    tapPosition,
   }: {
     visible: boolean;
     isLeft: boolean;
     totalTime: number;
+    tapPosition: { x: number; y: number } | null;
   }) => {
-    const scale = useSharedValue(0.9);
-    const opacity = useSharedValue(0);
+    const outerProgress = useSharedValue(0);
+    const innerProgress = useSharedValue(0);
+    const badgeScale = useSharedValue(0.82);
+    const badgeOpacity = useSharedValue(0);
 
     useEffect(() => {
-      cancelAnimation(scale);
-      cancelAnimation(opacity);
+      cancelAnimation(outerProgress);
+      cancelAnimation(innerProgress);
+      cancelAnimation(badgeScale);
+      cancelAnimation(badgeOpacity);
 
       if (visible) {
-        scale.value = 0.88;
-        opacity.value = 0;
-        scale.value = withTiming(1, { duration: 180 });
-        opacity.value = withSequence(
-          withTiming(0.85, { duration: 100 }),
-          withDelay(140, withTiming(0, { duration: 180 })),
+        outerProgress.value = 0;
+        innerProgress.value = 0;
+        badgeScale.value = 0.82;
+        badgeOpacity.value = 0;
+
+        outerProgress.value = withTiming(1, {
+          duration: 480,
+          easing: Easing.out(Easing.cubic),
+        });
+        innerProgress.value = withDelay(
+          75,
+          withTiming(1, {
+            duration: 440,
+            easing: Easing.out(Easing.cubic),
+          }),
+        );
+        badgeScale.value = withSpring(1, {
+          damping: 11,
+          stiffness: 280,
+          mass: 0.72,
+        });
+        badgeOpacity.value = withSequence(
+          withTiming(1, { duration: 100 }),
+          withDelay(180, withTiming(0, { duration: 200 })),
         );
       } else {
-        scale.value = 0.88;
-        opacity.value = 0;
+        outerProgress.value = 0;
+        innerProgress.value = 0;
+        badgeScale.value = 0.82;
+        badgeOpacity.value = 0;
       }
-    }, [visible, totalTime, scale, opacity]);
+    }, [visible, totalTime, outerProgress, innerProgress, badgeScale, badgeOpacity]);
 
-    const rippleStyle = useAnimatedStyle(
-      () => ({
-        opacity: opacity.value * 0.45,
-        transform: [{ scale: scale.value }],
-      }),
-      [],
-    );
+    const outerRingStyle = useAnimatedStyle(() => ({
+      opacity: (1 - outerProgress.value) * 0.82,
+      transform: [{ scale: 0.28 + outerProgress.value * 1.42 }],
+    }));
 
-    const contentRippleStyle = useAnimatedStyle(
-      () => ({
-        opacity: Math.min(opacity.value * 1.2, 1),
-        transform: [{ scale: scale.value }],
-      }),
-      [],
-    );
+    const innerRingStyle = useAnimatedStyle(() => ({
+      opacity: (1 - innerProgress.value) * 0.7,
+      transform: [{ scale: 0.22 + innerProgress.value * 1.15 }],
+    }));
 
-    const accentColor = isLeft ? '#F59E0B' : '#0EA5E9';
+    const contentRippleStyle = useAnimatedStyle(() => ({
+      opacity: badgeOpacity.value,
+      transform: [{ scale: badgeScale.value }],
+    }));
 
-    return visible ? (
+    const accentColor = isLeft ? '#F59E0B' : '#38BDF8';
+    const ringBorderColor = isLeft
+      ? 'rgba(251, 191, 36, 0.78)'
+      : 'rgba(125, 211, 252, 0.85)';
+
+    if (!visible) {
+      return null;
+    }
+
+    const ringCenterStyle = tapPosition
+      ? {
+          left: tapPosition.x - 84,
+          top: tapPosition.y - 84,
+        }
+      : {
+          top: '50%' as const,
+          marginTop: -84,
+          left: isLeft ? ('22%' as const) : undefined,
+          right: isLeft ? undefined : ('22%' as const),
+          marginLeft: isLeft ? -84 : 0,
+          marginRight: isLeft ? 0 : -84,
+        };
+
+    return (
       <View
         style={{
           position: 'absolute',
@@ -134,41 +182,55 @@ const Ripple = React.memo(
           zIndex: 999,
         }}
         pointerEvents="none">
+        {/* Outer radial translucent water ripple */}
         <Animated.View
           style={[
             {
               position: 'absolute',
-              top: '-20%',
-              left: isLeft ? '-48%' : undefined,
-              right: isLeft ? undefined : '-48%',
-              width: '90%',
-              height: '140%',
-              backgroundColor: 'rgba(15, 23, 42, 0.72)',
+              width: 168,
+              height: 168,
+              borderRadius: 84,
+              backgroundColor: 'rgba(224, 242, 254, 0.14)',
               borderWidth: 1.5,
-              borderColor: isLeft
-                ? 'rgba(245, 158, 11, 0.45)'
-                : 'rgba(14, 165, 233, 0.45)',
-              borderRadius: 9999,
+              borderColor: ringBorderColor,
             },
-            rippleStyle,
+            ringCenterStyle,
+            outerRingStyle,
           ]}
         />
+        {/* Inner white-cyan specular water ripple */}
+        <Animated.View
+          style={[
+            {
+              position: 'absolute',
+              width: 168,
+              height: 168,
+              borderRadius: 84,
+              borderWidth: 1.5,
+              borderColor: 'rgba(255, 255, 255, 0.72)',
+            },
+            ringCenterStyle,
+            innerRingStyle,
+          ]}
+        />
+        {/* Floating water-drop seek badge */}
         <Animated.View
           style={[
             {
               position: 'absolute',
               top: '50%',
-              marginTop: -34,
+              marginTop: -24,
               left: isLeft ? '22%' : undefined,
               right: isLeft ? undefined : '22%',
-              marginLeft: isLeft ? -44 : 0,
-              marginRight: isLeft ? 0 : -44,
-              paddingHorizontal: 14,
+              marginLeft: isLeft ? -48 : 0,
+              marginRight: isLeft ? 0 : -48,
+              paddingHorizontal: 15,
               paddingVertical: 10,
               borderRadius: 999,
-              backgroundColor: 'rgba(15, 23, 42, 0.78)',
+              overflow: 'hidden',
+              backgroundColor: 'rgba(15, 23, 42, 0.44)',
               borderWidth: 1,
-              borderColor: 'rgba(255, 255, 255, 0.18)',
+              borderColor: 'rgba(255, 255, 255, 0.34)',
               flexDirection: 'row',
               justifyContent: 'center',
               alignItems: 'center',
@@ -176,16 +238,34 @@ const Ripple = React.memo(
             },
             contentRippleStyle,
           ]}>
-          {isLeft && <AntDesign name="double-left" size={18} color={accentColor} />}
+          <LinearGradient
+            colors={['rgba(255, 255, 255, 0.24)', 'rgba(255, 255, 255, 0.03)']}
+            start={{ x: 0, y: 0 }}
+            end={{ x: 1, y: 1 }}
+            style={{
+              position: 'absolute',
+              top: 0,
+              left: 0,
+              right: 0,
+              bottom: 0,
+            }}
+          />
+          {isLeft && <AntDesign name="double-left" size={17} color={accentColor} />}
           {!isNaN(totalTime) && totalTime > 0 && (
-            <Text style={{ color: '#F8FAFC', fontSize: 16, fontWeight: '800' }}>
+            <Text
+              style={{
+                color: '#F8FAFC',
+                fontSize: 16,
+                fontWeight: '800',
+                fontVariant: ['tabular-nums'],
+              }}>
               {isLeft ? `-${Math.floor(totalTime)}s` : `+${Math.floor(totalTime)}s`}
             </Text>
           )}
-          {!isLeft && <AntDesign name="double-right" size={18} color={accentColor} />}
+          {!isLeft && <AntDesign name="double-right" size={17} color={accentColor} />}
         </Animated.View>
       </View>
-    ) : null;
+    );
   },
 );
 
@@ -202,6 +282,7 @@ const ControlOverlay = React.memo(
     maximum?: number;
   }) => {
     const opacity = useSharedValue(0);
+    const scale = useSharedValue(0.92);
     const [mounted, setMounted] = useState(isVisible);
     const unmountRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -211,18 +292,21 @@ const ControlOverlay = React.memo(
         unmountRef.current = null;
       }
       cancelAnimation(opacity);
+      cancelAnimation(scale);
 
       if (isVisible) {
         setMounted(true);
         opacity.value = withTiming(1, { duration: INDICATOR_FADE_IN });
+        scale.value = withSpring(1, { damping: 12, stiffness: 280, mass: 0.75 });
       } else {
         opacity.value = withTiming(0, { duration: INDICATOR_FADE_OUT });
+        scale.value = withTiming(0.92, { duration: INDICATOR_FADE_OUT });
         unmountRef.current = setTimeout(() => {
           setMounted(false);
           unmountRef.current = null;
         }, INDICATOR_FADE_OUT);
       }
-    }, [isVisible, opacity]);
+    }, [isVisible, opacity, scale]);
 
     useEffect(
       () => () => {
@@ -233,18 +317,24 @@ const ControlOverlay = React.memo(
       [],
     );
 
-    const fadeStyle = useAnimatedStyle(() => ({ opacity: opacity.value }), []);
+    const fadeStyle = useAnimatedStyle(
+      () => ({
+        opacity: opacity.value,
+        transform: [{ scale: scale.value }],
+      }),
+      [],
+    );
 
     const fillColor = isVolume
       ? value > 1
         ? '#F43F5E'
-        : '#0EA5E9'
+        : '#38BDF8'
       : '#F59E0B';
-    const borderColor = isVolume
+    const fillGradient: [string, string] = isVolume
       ? value > 1
-        ? 'rgba(244, 63, 94, 0.5)'
-        : 'rgba(14, 165, 233, 0.5)'
-      : 'rgba(245, 158, 11, 0.5)';
+        ? ['#F59E0B', '#F43F5E']
+        : ['#10B981', '#0EA5E9']
+      : ['#FACC15', '#F59E0B'];
 
     const iconName = useMemo(() => {
       if (isVolume) {
@@ -267,29 +357,31 @@ const ControlOverlay = React.memo(
           {
             position: 'absolute',
             top: '50%',
-            marginTop: -104,
-            left: isVolume ? '7%' : undefined,
-            right: isVolume ? undefined : '7%',
-            borderRadius: 20,
-            width: 58,
+            marginTop: -108,
+            left: isVolume ? '6%' : undefined,
+            right: isVolume ? undefined : '6%',
+            borderRadius: 28,
+            width: 56,
             paddingHorizontal: 8,
             paddingVertical: 14,
             alignItems: 'center',
             zIndex: 1000,
             overflow: 'hidden',
-            backgroundColor: 'rgba(15, 23, 42, 0.78)',
+            backgroundColor: 'rgba(15, 23, 42, 0.42)',
             borderWidth: 1,
-            borderColor,
-            shadowColor: '#000',
+            borderColor: 'rgba(255, 255, 255, 0.32)',
+            shadowColor: fillColor,
             shadowOffset: { width: 0, height: 6 },
-            shadowOpacity: 0.35,
-            shadowRadius: 12,
+            shadowOpacity: 0.32,
+            shadowRadius: 14,
             elevation: 8,
           },
           fadeStyle,
         ]}>
         <LinearGradient
-          colors={['rgba(255,255,255,0.14)', 'rgba(255,255,255,0.02)']}
+          colors={['rgba(255, 255, 255, 0.24)', 'rgba(255, 255, 255, 0.03)']}
+          start={{ x: 0, y: 0 }}
+          end={{ x: 1, y: 1 }}
           style={{
             position: 'absolute',
             top: 0,
@@ -301,29 +393,48 @@ const ControlOverlay = React.memo(
         <Text
           style={{
             color: '#F8FAFC',
-            marginBottom: 9,
+            marginBottom: 10,
             fontSize: 12,
             fontWeight: '800',
+            fontVariant: ['tabular-nums'],
           }}>
           {Math.round(value * 100)}%
         </Text>
         <View
           style={{
-            width: 8,
-            height: 120,
-            borderRadius: 4,
+            width: 9,
+            height: 124,
+            borderRadius: 999,
             overflow: 'hidden',
             justifyContent: 'flex-end',
-            backgroundColor: 'rgba(255, 255, 255, 0.18)',
+            backgroundColor: 'rgba(255, 255, 255, 0.16)',
+            borderWidth: 0.75,
+            borderColor: 'rgba(255, 255, 255, 0.24)',
           }}>
           <View
             style={{
               width: '100%',
               height: `${pct}%` as `${number}%`,
-              borderRadius: 4,
-              backgroundColor: fillColor,
-            }}
-          />
+              borderRadius: 999,
+              overflow: 'hidden',
+            }}>
+            <LinearGradient
+              colors={fillGradient}
+              start={{ x: 0, y: 1 }}
+              end={{ x: 0, y: 0 }}
+              style={{ flex: 1 }}
+            />
+            <View
+              style={{
+                position: 'absolute',
+                top: 0,
+                left: 0,
+                right: 0,
+                height: 2,
+                backgroundColor: 'rgba(255, 255, 255, 0.85)',
+              }}
+            />
+          </View>
         </View>
         <View style={{ marginTop: 10 }}>
           <Icon name={iconName} size={20} color={fillColor} />
@@ -372,6 +483,7 @@ const Gestures = ({
 
   const [rippleVisible, setRippleVisible] = useState(false);
   const [isLeftRipple, setIsLeftRipple] = useState(false);
+  const [rippleTapPos, setRippleTapPos] = useState<{ x: number; y: number } | null>(null);
   const [totalSkipTime, setTotalSkipTime] = useState(0);
   const [displayVolume, setDisplayVolume] = useState(0);
   const [displayBrightness, setDisplayBrightness] = useState(0);
@@ -408,6 +520,7 @@ const Gestures = ({
   const startVolume = useSharedValue(0);
   const startBrightness = useSharedValue(0);
   const toastOpacity = useSharedValue(0);
+  const toastScale = useSharedValue(0.8);
   const is2xActiveShared = useSharedValue(false);
   const isPanActive = useSharedValue(false);
   const panAxis = useSharedValue<'none' | 'horizontal' | 'brightness' | 'volume'>('none');
@@ -427,7 +540,10 @@ const Gestures = ({
   const toastAnimatedStyle = useAnimatedStyle(
     () => ({
       opacity: toastOpacity.value,
-      transform: [{ translateY: (1 - toastOpacity.value) * -6 }] as any,
+      transform: [
+        { scale: toastScale.value },
+        { translateY: (1 - toastOpacity.value) * -6 },
+      ] as any,
     }),
     [],
   );
@@ -440,9 +556,16 @@ const Gestures = ({
       }
       setToastAccent(accent);
       setToastMessage(label);
+      toastScale.value = 0.78;
       toastOpacity.value = withTiming(1, { duration: 140 });
+      toastScale.value = withSpring(1, {
+        damping: 10,
+        stiffness: 280,
+        mass: 0.72,
+      });
       if (autoHideMs && autoHideMs > 0) {
         toastHideTimerRef.current = setTimeout(() => {
+          toastScale.value = withTiming(0.88, { duration: 160 });
           toastOpacity.value = withTiming(0, { duration: 180 }, finished => {
             if (finished) {
               runOnJS(setToastMessage)(null);
@@ -451,7 +574,7 @@ const Gestures = ({
         }, autoHideMs);
       }
     },
-    [toastOpacity],
+    [toastOpacity, toastScale],
   );
 
   const hideToast = useCallback(() => {
@@ -459,12 +582,13 @@ const Gestures = ({
       clearTimeout(toastHideTimerRef.current);
       toastHideTimerRef.current = null;
     }
+    toastScale.value = withTiming(0.86, { duration: 150 });
     toastOpacity.value = withTiming(0, { duration: 150 }, finished => {
       if (finished) {
         runOnJS(setToastMessage)(null);
       }
     });
-  }, [toastOpacity]);
+  }, [toastOpacity, toastScale]);
 
   const start2x = useCallback(() => {
     if (
@@ -484,7 +608,7 @@ const Gestures = ({
     is2xActiveRef.current = true;
     is2xActiveShared.value = true;
     setPlayback(holdSpeedRate);
-    showGlassToast(`${holdSpeedRate.toFixed(1)}× ≫`, 'speed');
+    showGlassToast(`⏩ ${holdSpeedRate.toFixed(1)}x`, 'speed');
   }, [
     disableGesture,
     showControls,
@@ -646,6 +770,7 @@ const Gestures = ({
             }
             setTotalSkipTime(newSkipTime);
             setIsLeftRipple(side === 'left');
+            setRippleTapPos({ x: touchX, y: touchY });
             setRippleVisible(true);
           }
 
@@ -1068,11 +1193,13 @@ const Gestures = ({
           visible={rippleVisible && isLeftRipple}
           isLeft={true}
           totalTime={totalSkipTime}
+          tapPosition={rippleTapPos}
         />
         <Ripple
           visible={rippleVisible && !isLeftRipple}
           isLeft={false}
           totalTime={totalSkipTime}
+          tapPosition={rippleTapPos}
         />
 
         {toastMessage ? (
@@ -1081,7 +1208,7 @@ const Gestures = ({
               {
                 position: 'absolute',
                 width: '100%',
-                top: 44,
+                top: 38,
                 justifyContent: 'center',
                 alignItems: 'center',
                 paddingHorizontal: 12,
@@ -1093,23 +1220,22 @@ const Gestures = ({
               style={{
                 borderRadius: 999,
                 overflow: 'hidden',
-                paddingHorizontal: 16,
-                paddingVertical: 7,
-                backgroundColor:
-                  toastAccent === 'speed'
-                    ? 'rgba(15, 23, 42, 0.84)'
-                    : 'rgba(15, 23, 42, 0.78)',
+                paddingHorizontal: 18,
+                paddingVertical: 8,
+                backgroundColor: 'rgba(15, 23, 42, 0.44)',
                 borderWidth: 1,
-                borderColor:
-                  toastAccent === 'speed'
-                    ? 'rgba(244, 63, 94, 0.65)'
-                    : 'rgba(14, 165, 233, 0.55)',
+                borderColor: 'rgba(255, 255, 255, 0.36)',
+                shadowColor: toastAccent === 'speed' ? '#10B981' : '#0EA5E9',
+                shadowOffset: { width: 0, height: 6 },
+                shadowOpacity: 0.38,
+                shadowRadius: 12,
+                elevation: 8,
               }}>
               <LinearGradient
                 colors={
                   toastAccent === 'speed'
-                    ? ['rgba(244, 63, 94, 0.25)', 'rgba(245, 158, 11, 0.16)']
-                    : ['rgba(14, 165, 233, 0.22)', 'rgba(16, 185, 129, 0.16)']
+                    ? ['rgba(16, 185, 129, 0.30)', 'rgba(14, 165, 233, 0.22)']
+                    : ['rgba(14, 165, 233, 0.28)', 'rgba(6, 182, 212, 0.16)']
                 }
                 start={{ x: 0, y: 0 }}
                 end={{ x: 1, y: 0 }}
@@ -1123,10 +1249,11 @@ const Gestures = ({
               />
               <Text
                 style={{
-                  color: toastAccent === 'speed' ? '#FCA5A5' : '#BAE6FD',
+                  color: '#F8FAFC',
                   fontSize: 15,
                   fontWeight: '800',
                   letterSpacing: 0.4,
+                  fontVariant: ['tabular-nums'],
                 }}>
                 {toastMessage}
               </Text>
@@ -1150,15 +1277,15 @@ const Gestures = ({
               style={{
                 paddingHorizontal: 22,
                 paddingVertical: 12,
-                borderRadius: 22,
+                borderRadius: 24,
                 overflow: 'hidden',
-                backgroundColor: 'rgba(15, 23, 42, 0.84)',
+                backgroundColor: 'rgba(15, 23, 42, 0.44)',
                 borderWidth: 1,
-                borderColor: 'rgba(14, 165, 233, 0.5)',
+                borderColor: 'rgba(255, 255, 255, 0.34)',
                 alignItems: 'center',
               }}>
               <LinearGradient
-                colors={['rgba(14, 165, 233, 0.18)', 'rgba(16, 185, 129, 0.12)']}
+                colors={['rgba(14, 165, 233, 0.24)', 'rgba(16, 185, 129, 0.14)']}
                 start={{ x: 0, y: 0 }}
                 end={{ x: 1, y: 1 }}
                 style={{
@@ -1175,15 +1302,17 @@ const Gestures = ({
                   fontSize: 22,
                   fontWeight: '800',
                   letterSpacing: 0.5,
+                  fontVariant: ['tabular-nums'],
                 }}>
                 {formatScrubTime(scrubOverlay.targetSec)}
               </Text>
               <Text
                 style={{
                   marginTop: 2,
-                  color: deltaRounded >= 0 ? '#10B981' : '#F43F5E',
+                  color: deltaRounded >= 0 ? '#34D399' : '#FB7185',
                   fontSize: 13,
                   fontWeight: '700',
+                  fontVariant: ['tabular-nums'],
                 }}>
                 {deltaText}
               </Text>

@@ -1,7 +1,10 @@
 import React from 'react';
-import {Modal, ScrollView, Text, View} from 'react-native';
+import {Modal, ScrollView, StyleSheet, Text, View} from 'react-native';
+import LinearGradient from 'react-native-linear-gradient';
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
+import {isTV} from '../lib/tv/constants';
 import {TVFocusable, TVFocusGuide} from './tv';
+import {WaterDropButton} from './player/WaterDropButton';
 import {PlayerControl, PlayerControlIcon} from './PlayerControlBar';
 import {PlayerControlStyle} from '../lib/player/controlStyle';
 import {
@@ -58,12 +61,20 @@ export default function PlayerMoreMenu({
             maxWidth: 440,
             maxHeight: '90%',
             padding: 14,
+            overflow: 'hidden',
             backgroundColor: ALTSTREAM_GLASS.surfaceElevated,
-            borderRadius: 20,
+            borderRadius: 24,
             borderWidth: 1,
             borderColor: ALTSTREAM_BORDERS.hairlineWhite,
             ...ALTSTREAM_SHADOWS.sky,
           }}>
+          <LinearGradient
+            pointerEvents="none"
+            colors={['rgba(255, 255, 255, 0.55)', 'rgba(224, 242, 254, 0.16)']}
+            start={{x: 0, y: 0}}
+            end={{x: 1, y: 1}}
+            style={StyleSheet.absoluteFill}
+          />
           <View
             style={{
               flexDirection: 'row',
@@ -80,29 +91,48 @@ export default function PlayerMoreMenu({
               }}>
               Settings
             </Text>
-            <TVFocusable
-              registerScreenFocus={false}
-              accessibilityRole="button"
-              accessibilityLabel="Close settings"
-              onPress={onClose}
-              focusBorderColor={color}
-              borderRadius={22}
-              style={{
-                width: 44,
-                height: 44,
-                borderRadius: 22,
-                backgroundColor: ALTSTREAM_COLORS.accents.skySoft,
-                borderWidth: 1,
-                borderColor: ALTSTREAM_BORDERS.subtleSlate,
-                alignItems: 'center',
-                justifyContent: 'center',
-              }}>
-              <MaterialCommunityIcons
-                name="close"
-                size={22}
-                color={ALTSTREAM_COLORS.text.primary}
-              />
-            </TVFocusable>
+            {isTV ? (
+              <TVFocusable
+                registerScreenFocus={false}
+                accessibilityRole="button"
+                accessibilityLabel="Close settings"
+                onPress={onClose}
+                focusBorderColor={color}
+                borderRadius={22}
+                style={{
+                  width: 44,
+                  height: 44,
+                  borderRadius: 22,
+                  backgroundColor: ALTSTREAM_COLORS.accents.skySoft,
+                  borderWidth: 1,
+                  borderColor: ALTSTREAM_BORDERS.subtleSlate,
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                }}>
+                <MaterialCommunityIcons
+                  name="close"
+                  size={22}
+                  color={ALTSTREAM_COLORS.text.primary}
+                />
+              </TVFocusable>
+            ) : (
+              <WaterDropButton
+                size={42}
+                backgroundColor={ALTSTREAM_COLORS.accents.skySoft}
+                rimColor={ALTSTREAM_BORDERS.hairlineWhite}
+                sheenColors={[
+                  'rgba(255, 255, 255, 0.75)',
+                  'rgba(224, 242, 254, 0.25)',
+                ]}
+                accessibilityLabel="Close settings"
+                onPress={onClose}>
+                <MaterialCommunityIcons
+                  name="close"
+                  size={20}
+                  color={ALTSTREAM_COLORS.text.primary}
+                />
+              </WaterDropButton>
+            )}
           </View>
           <ScrollView
             style={{flexShrink: 1}}

@@ -3,14 +3,16 @@ import React, {useEffect, useState} from 'react';
 import {
   Clipboard,
   Platform,
-  Pressable,
   StyleSheet,
   Text,
   ToastAndroid,
   View,
 } from 'react-native';
+import LinearGradient from 'react-native-linear-gradient';
 import {TVFocusable} from '../tv';
 import type {PlaybackErrorDetails} from '../../lib/player/playbackErrorRetry';
+import {WaterDropButton} from './WaterDropButton';
+import {MPV_PALETTE} from './mpvTheme';
 
 interface PlayerErrorOverlayProps {
   error: PlaybackErrorDetails | null;
@@ -45,8 +47,8 @@ function ActionButton({
     styles.button,
     {
       backgroundColor,
-      borderColor: borderColor ?? 'transparent',
-      borderWidth: borderColor ? 1 : 0,
+      borderColor: borderColor ?? 'rgba(255, 255, 255, 0.28)',
+      borderWidth: 1,
     },
   ];
   const inner = (
@@ -62,7 +64,7 @@ function ActionButton({
         hasTVPreferredFocus={hasTVPreferredFocus}
         focusBorderColor="#ffffff"
         focusScale={1.06}
-        borderRadius={12}
+        borderRadius={999}
         style={buttonStyle}
         onPress={onPress}>
         {inner}
@@ -71,11 +73,14 @@ function ActionButton({
   }
 
   return (
-    <Pressable
+    <WaterDropButton
       onPress={onPress}
-      style={({pressed}) => [buttonStyle, pressed && {opacity: 0.78}]}>
+      backgroundColor={backgroundColor}
+      rimColor={borderColor ?? 'rgba(255, 255, 255, 0.30)'}
+      borderRadius={999}
+      style={styles.button}>
       {inner}
-    </Pressable>
+    </WaterDropButton>
   );
 }
 
@@ -113,9 +118,16 @@ export default function PlayerErrorOverlay({
   return (
     <View style={styles.backdrop} pointerEvents="auto">
       <View style={styles.card}>
+        <LinearGradient
+          pointerEvents="none"
+          colors={['rgba(255, 255, 255, 0.22)', 'rgba(255, 255, 255, 0.03)']}
+          start={{x: 0, y: 0}}
+          end={{x: 1, y: 1}}
+          style={StyleSheet.absoluteFill}
+        />
         <View style={styles.headerRow}>
           <View style={styles.iconBadge}>
-            <MaterialIcons name="error-outline" size={24} color="#F87171" />
+            <MaterialIcons name="error-outline" size={24} color={MPV_PALETTE.coral} />
           </View>
           <View style={styles.headerText}>
             <Text style={styles.title}>{error.title}</Text>
@@ -137,6 +149,7 @@ export default function PlayerErrorOverlay({
               isTV={isTV}
               hasTVPreferredFocus={true}
               backgroundColor={primaryColor}
+              borderColor="rgba(255, 255, 255, 0.42)"
               textColor="#FFFFFF"
               onPress={onTryNextServer}
             />
@@ -146,27 +159,27 @@ export default function PlayerErrorOverlay({
             icon={copied ? 'check' : 'content-copy'}
             isTV={isTV}
             hasTVPreferredFocus={!hasNextServer}
-            backgroundColor="rgba(255, 255, 255, 0.12)"
-            borderColor="rgba(255, 255, 255, 0.2)"
-            textColor="#F4F4F5"
+            backgroundColor="rgba(15, 23, 42, 0.42)"
+            borderColor="rgba(255, 255, 255, 0.28)"
+            textColor="#F8FAFC"
             onPress={handleCopyError}
           />
           <ActionButton
             label="Retry"
             icon="refresh"
             isTV={isTV}
-            backgroundColor="rgba(255, 255, 255, 0.08)"
-            borderColor="rgba(255, 255, 255, 0.16)"
-            textColor="#F4F4F5"
+            backgroundColor="rgba(14, 165, 233, 0.24)"
+            borderColor="rgba(56, 189, 248, 0.55)"
+            textColor="#F8FAFC"
             onPress={onRetry}
           />
           <ActionButton
             label="Go back"
             icon="arrow-back"
             isTV={isTV}
-            backgroundColor="rgba(255, 255, 255, 0.06)"
-            borderColor="rgba(255, 255, 255, 0.12)"
-            textColor="#D4D4D8"
+            backgroundColor="rgba(15, 23, 42, 0.36)"
+            borderColor="rgba(255, 255, 255, 0.22)"
+            textColor="#E2E8F0"
             onPress={onGoBack}
           />
         </View>
@@ -182,7 +195,7 @@ const styles = StyleSheet.create({
     right: 0,
     bottom: 0,
     left: 0,
-    backgroundColor: 'rgba(9, 9, 12, 0.88)',
+    backgroundColor: 'rgba(2, 6, 23, 0.68)',
     justifyContent: 'center',
     alignItems: 'center',
     padding: 24,
@@ -192,12 +205,18 @@ const styles = StyleSheet.create({
   card: {
     width: '100%',
     maxWidth: 460,
-    backgroundColor: '#18181B',
-    borderRadius: 16,
+    overflow: 'hidden',
+    backgroundColor: 'rgba(15, 23, 42, 0.64)',
+    borderRadius: 24,
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.12)',
-    padding: 20,
+    borderColor: 'rgba(255, 255, 255, 0.30)',
+    padding: 22,
     gap: 14,
+    shadowColor: '#0EA5E9',
+    shadowOffset: {width: 0, height: 10},
+    shadowOpacity: 0.28,
+    shadowRadius: 20,
+    elevation: 14,
   },
   headerRow: {
     flexDirection: 'row',
@@ -205,10 +224,12 @@ const styles = StyleSheet.create({
     gap: 12,
   },
   iconBadge: {
-    width: 42,
-    height: 42,
-    borderRadius: 21,
-    backgroundColor: 'rgba(248, 113, 113, 0.14)',
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    backgroundColor: 'rgba(244, 63, 94, 0.18)',
+    borderWidth: 1,
+    borderColor: 'rgba(244, 63, 94, 0.42)',
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -216,18 +237,18 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   title: {
-    color: '#FFFFFF',
+    color: '#F8FAFC',
     fontSize: 17,
-    fontWeight: '700',
+    fontWeight: '800',
   },
   codeLabel: {
-    color: '#FCA5A5',
+    color: '#FB7185',
     fontSize: 12,
-    fontWeight: '600',
+    fontWeight: '700',
     marginTop: 2,
   },
   summary: {
-    color: '#D4D4D8',
+    color: '#E2E8F0',
     fontSize: 13.5,
     lineHeight: 19,
   },
@@ -238,8 +259,8 @@ const styles = StyleSheet.create({
     marginTop: 4,
   },
   button: {
-    borderRadius: 12,
-    paddingHorizontal: 14,
+    borderRadius: 999,
+    paddingHorizontal: 15,
     paddingVertical: 10,
   },
   buttonContent: {
@@ -249,6 +270,6 @@ const styles = StyleSheet.create({
   },
   buttonText: {
     fontSize: 13.5,
-    fontWeight: '600',
+    fontWeight: '700',
   },
 });

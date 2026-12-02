@@ -73,6 +73,10 @@ import {
   ALTSTREAM_SHADOWS,
 } from '../../../components/ui/altstreamTheme';
 import BouncyPressable from '../../../components/ui/BouncyPressable';
+import {
+  PrismGlassCard,
+  type PrismAccent,
+} from '../../../components/ui/PrismGlassCard';
 
 const HeaderIconButton = ({
   icon,
@@ -147,6 +151,7 @@ const InfoAction = ({
   active = false,
   accentColor = ALTSTREAM_COLORS.accents.sky,
   accentSoft = ALTSTREAM_COLORS.accents.skySoft,
+  prismAccent = 'sky',
 }: {
   icon: React.ComponentProps<typeof MaterialCommunityIcons>['name'];
   label: string;
@@ -155,6 +160,7 @@ const InfoAction = ({
   active?: boolean;
   accentColor?: string;
   accentSoft?: string;
+  prismAccent?: PrismAccent;
 }) => {
   const colors = useM3Colors();
 
@@ -165,42 +171,52 @@ const InfoAction = ({
         accessibilityLabel={label}
         onPress={onPress}
         hapticPreset="lightTap"
-        pressScale={0.94}
-        containerStyle={{flex: 1}}
-        style={{
-          alignItems: 'center',
-          backgroundColor: active ? accentSoft : ALTSTREAM_GLASS.surfaceElevated,
-          borderColor: active ? accentColor : ALTSTREAM_BORDERS.hairlineWhite,
-          borderRadius: 18,
-          borderWidth: 1,
-          justifyContent: 'center',
-          minHeight: 68,
-          paddingHorizontal: 6,
-          paddingVertical: 10,
-          ...ALTSTREAM_SHADOWS.soft,
-        }}>
-        <View
-          style={{
-            width: 34,
-            height: 34,
-            borderRadius: 17,
-            backgroundColor: active ? 'rgba(255, 255, 255, 0.92)' : accentSoft,
+        pressScale={0.93}
+        containerStyle={{flex: 1}}>
+        <PrismGlassCard
+          accent={prismAccent}
+          elevated={active}
+          radius={18}
+          padding={0}
+          borderColor={active ? accentColor : undefined}
+          contentStyle={{
             alignItems: 'center',
             justifyContent: 'center',
+            minHeight: 66,
+            paddingHorizontal: 8,
+            paddingVertical: 10,
           }}>
-          <MaterialCommunityIcons name={icon} size={20} color={accentColor} />
-        </View>
-        <AppText
-          role="labelMediumEmphasized"
-          numberOfLines={1}
-          style={{
-            color: active ? ALTSTREAM_COLORS.text.primary : ALTSTREAM_COLORS.text.secondary,
-            fontWeight: active ? '800' : '600',
-            marginTop: 6,
-            textAlign: 'center',
-          }}>
-          {label}
-        </AppText>
+          <View
+            style={{
+              width: 34,
+              height: 34,
+              borderRadius: 17,
+              backgroundColor: active ? accentColor : accentSoft,
+              borderWidth: 1,
+              borderColor: active
+                ? 'rgba(255, 255, 255, 0.55)'
+                : 'rgba(255, 255, 255, 0.65)',
+              alignItems: 'center',
+              justifyContent: 'center',
+            }}>
+            <MaterialCommunityIcons
+              name={icon}
+              size={19}
+              color={active ? '#FFFFFF' : accentColor}
+            />
+          </View>
+          <AppText
+            role="labelMediumEmphasized"
+            numberOfLines={1}
+            style={{
+              color: active ? accentColor : ALTSTREAM_COLORS.text.primary,
+              fontWeight: active ? '800' : '700',
+              marginTop: 6,
+              textAlign: 'center',
+            }}>
+            {label}
+          </AppText>
+        </PrismGlassCard>
       </BouncyPressable>
     );
   }
@@ -418,13 +434,61 @@ const ContentOverview = ({
             {isLoading ? (
               <SkeletonLoader show height={38} width={190} marginVertical={0} />
             ) : logo && !logoFailed ? (
-              <Image
-                source={{uri: logo}}
-                onError={() => setLogoFailed(true)}
-                resizeMode="contain"
-                resizeMethod="resize"
-                style={{height: 64, width: 220}}
-              />
+              <View
+                style={{
+                  alignSelf: 'flex-start',
+                  maxWidth: 236,
+                  paddingHorizontal: 14,
+                  paddingVertical: 10,
+                  justifyContent: 'center',
+                  alignItems: 'center',
+                  position: 'relative',
+                }}>
+                {/* Feathered dark-slate radial scrim so white movie/series logos stay crisp on light glass */}
+                <View
+                  pointerEvents="none"
+                  style={{
+                    position: 'absolute',
+                    top: -6,
+                    left: -10,
+                    right: -10,
+                    bottom: -6,
+                    borderRadius: 999,
+                    backgroundColor: 'rgba(15, 23, 42, 0.14)',
+                  }}
+                />
+                <View
+                  pointerEvents="none"
+                  style={{
+                    position: 'absolute',
+                    top: 0,
+                    left: -2,
+                    right: -2,
+                    bottom: 0,
+                    borderRadius: 999,
+                    backgroundColor: 'rgba(15, 23, 42, 0.24)',
+                  }}
+                />
+                <View
+                  pointerEvents="none"
+                  style={{
+                    position: 'absolute',
+                    top: 6,
+                    left: 6,
+                    right: 6,
+                    bottom: 6,
+                    borderRadius: 999,
+                    backgroundColor: 'rgba(15, 23, 42, 0.42)',
+                  }}
+                />
+                <Image
+                  source={{uri: logo}}
+                  onError={() => setLogoFailed(true)}
+                  resizeMode="contain"
+                  resizeMethod="resize"
+                  style={{height: 64, width: 208}}
+                />
+              </View>
             ) : (
               <AppText
                 role="headlineMediumEmphasized"
@@ -518,17 +582,7 @@ const ContentOverview = ({
         )}
 
         <View style={{gap: 10, marginTop: 18}}>
-          <View
-            style={{
-              flexDirection: 'row',
-              gap: 10,
-              padding: isTV ? 0 : 8,
-              borderRadius: isTV ? 0 : 24,
-              backgroundColor: isTV ? 'transparent' : 'rgba(255, 255, 255, 0.74)',
-              borderWidth: isTV ? 0 : 1,
-              borderColor: isTV ? 'transparent' : ALTSTREAM_BORDERS.hairlineWhite,
-              ...(isTV ? {} : ALTSTREAM_SHADOWS.soft),
-            }}>
+          <View style={{flexDirection: 'row', gap: 10}}>
             {onFollowShow ? (
               <InfoAction
                 icon={isFollowing ? 'bell-ring' : 'bell-plus-outline'}
@@ -536,6 +590,7 @@ const ContentOverview = ({
                 active={isFollowing}
                 accentColor={ALTSTREAM_COLORS.accents.coral}
                 accentSoft={ALTSTREAM_COLORS.accents.coralSoft}
+                prismAccent="coral"
                 onPress={onFollowShow}
               />
             ) : null}
@@ -545,6 +600,7 @@ const ContentOverview = ({
                 label="Web"
                 accentColor={ALTSTREAM_COLORS.accents.sky}
                 accentSoft={ALTSTREAM_COLORS.accents.skySoft}
+                prismAccent="sky"
                 onPress={onOpenWeb}
               />
             ) : null}
@@ -554,6 +610,7 @@ const ContentOverview = ({
               active={inLibrary}
               accentColor={ALTSTREAM_COLORS.accents.emerald}
               accentSoft={ALTSTREAM_COLORS.accents.emeraldSoft}
+              prismAccent="emerald"
               onPress={onToggleLibrary}
             />
           </View>
@@ -565,6 +622,7 @@ const ContentOverview = ({
                   label="Search"
                   accentColor={ALTSTREAM_COLORS.accents.cyan}
                   accentSoft={ALTSTREAM_COLORS.accents.cyanSoft}
+                  prismAccent="cyan"
                   onPress={onSearchTitle}
                 />
               ) : null}
@@ -574,6 +632,7 @@ const ContentOverview = ({
                   label="Explore"
                   accentColor={ALTSTREAM_COLORS.accents.amber}
                   accentSoft={ALTSTREAM_COLORS.accents.amberSoft}
+                  prismAccent="orange"
                   focusRef={exploreRef}
                   onPress={onOpenStory}
                 />
@@ -583,6 +642,7 @@ const ContentOverview = ({
                   label="Trailer"
                   accentColor={ALTSTREAM_COLORS.accents.amber}
                   accentSoft={ALTSTREAM_COLORS.accents.amberSoft}
+                  prismAccent="orange"
                   onPress={() => Linking.openURL(trimmedTrailerUrl)}
                 />
               ) : null}

@@ -2,10 +2,10 @@ import React, {useCallback} from 'react';
 import {
   Pressable,
   StyleSheet,
+  View,
   type GestureResponderEvent,
   type PressableProps,
   type StyleProp,
-  type View,
   type ViewStyle,
 } from 'react-native';
 import LinearGradient from 'react-native-linear-gradient';
@@ -107,6 +107,11 @@ export const FluidPressable = React.forwardRef<View, FluidPressableProps>(
       [onPressOut, pressSheen, reducedMotion, scale, sheenOpacity],
     );
 
+    const flatStyle =
+      typeof style === 'function' ? undefined : StyleSheet.flatten(style);
+    const pressableFlexStyle =
+      typeof flatStyle?.flex === 'number' ? {flex: flatStyle.flex} : undefined;
+
     return (
       <Animated.View style={[containerStyle, animatedContainerStyle]}>
         <Pressable
@@ -116,33 +121,37 @@ export const FluidPressable = React.forwardRef<View, FluidPressableProps>(
           accessible={accessible ?? true}
           onPressIn={handlePressIn}
           onPressOut={handlePressOut}
-          style={style}>
-          {state => (
-            <>
-              {typeof children === 'function'
-                ? children({pressed: state.pressed})
-                : children}
-              {pressSheen ? (
-                <Animated.View
-                  pointerEvents="none"
-                  style={[
-                    StyleSheet.absoluteFill,
-                    {borderRadius: sheenBorderRadius, overflow: 'hidden'},
-                    animatedSheenStyle,
-                  ]}>
-                  <LinearGradient
-                    colors={[
-                      'rgba(255, 255, 255, 0.42)',
-                      'rgba(255, 255, 255, 0.06)',
-                    ]}
-                    start={{x: 0, y: 0}}
-                    end={{x: 1, y: 1}}
-                    style={StyleSheet.absoluteFill}
-                  />
-                </Animated.View>
-              ) : null}
-            </>
-          )}
+          style={pressableFlexStyle}>
+          {state => {
+            const resolvedStyle =
+              typeof style === 'function' ? style(state) : style;
+            return (
+              <View style={resolvedStyle}>
+                {typeof children === 'function'
+                  ? children({pressed: state.pressed})
+                  : children}
+                {pressSheen ? (
+                  <Animated.View
+                    pointerEvents="none"
+                    style={[
+                      StyleSheet.absoluteFill,
+                      {borderRadius: sheenBorderRadius, overflow: 'hidden'},
+                      animatedSheenStyle,
+                    ]}>
+                    <LinearGradient
+                      colors={[
+                        'rgba(255, 255, 255, 0.42)',
+                        'rgba(255, 255, 255, 0.06)',
+                      ]}
+                      start={{x: 0, y: 0}}
+                      end={{x: 1, y: 1}}
+                      style={StyleSheet.absoluteFill}
+                    />
+                  </Animated.View>
+                ) : null}
+              </View>
+            );
+          }}
         </Pressable>
       </Animated.View>
     );

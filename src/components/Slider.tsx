@@ -357,11 +357,17 @@ const Slider = ({
       const [gradStart, gradEnd] = RANK_GRADIENTS[index % RANK_GRADIENTS.length];
       const gradId = `prism-rank-grad-${index}`;
       const isDoubleDigit = index + 1 >= 10;
-      const svgWidth = isDoubleDigit ? 66 : 48;
+      const svgWidth = isDoubleDigit ? 64 : 46;
+      const itemRatio = parseAspectRatio(item.aspectRatio, 2 / 3);
+      const itemWidth = itemRatio > 1.2 ? 220 : itemRatio > 0.85 ? 150 : 124;
+      const posterHeight = Math.round(itemWidth / itemRatio);
+      // Anchor badge cleanly on the bottom-left corner of the poster image,
+      // clear above the title text below (6px top card padding + posterHeight).
+      const badgeTop = Math.max(12, 6 + posterHeight - 54);
       return (
         <View
           style={{
-            paddingLeft: isDoubleDigit ? 30 : 22,
+            paddingLeft: isDoubleDigit ? 24 : 18,
             position: 'relative',
             overflow: 'visible',
           }}>
@@ -370,11 +376,11 @@ const Slider = ({
             pointerEvents="none"
             style={{
               position: 'absolute',
-              left: -2,
-              bottom: 18,
+              left: 0,
+              top: badgeTop,
               zIndex: 30,
             }}>
-            <Svg width={svgWidth} height={62} viewBox={`0 0 ${svgWidth} 62`}>
+            <Svg width={svgWidth} height={60} viewBox={`0 0 ${svgWidth} 60`}>
               <Defs>
                 <SvgLinearGradient id={gradId} x1="0" y1="0" x2="1" y2="1">
                   <Stop offset="0" stopColor={gradStart} stopOpacity="1" />
@@ -383,8 +389,8 @@ const Slider = ({
               </Defs>
               <SvgText
                 x={svgWidth / 2}
-                y={52}
-                fontSize={isDoubleDigit ? 44 : 54}
+                y={50}
+                fontSize={isDoubleDigit ? 42 : 52}
                 fontWeight="900"
                 textAnchor="middle"
                 stroke="rgba(255, 255, 255, 0.96)"
@@ -395,8 +401,8 @@ const Slider = ({
               </SvgText>
               <SvgText
                 x={svgWidth / 2}
-                y={52}
-                fontSize={isDoubleDigit ? 44 : 54}
+                y={50}
+                fontSize={isDoubleDigit ? 42 : 52}
                 fontWeight="900"
                 textAnchor="middle"
                 fill={`url(#${gradId})`}>
@@ -600,7 +606,7 @@ const Slider = ({
           windowSize={isTV ? 5 : 3}
           removeClippedSubviews={false}
           ListFooterComponent={
-            !isLoading && error ? (
+            !isLoading && error && displayPosts.length === 0 ? (
               <View className="flex flex-row w-96 justify-center h-10 items-center">
                 <AppText
                   role="bodyMedium"
@@ -608,7 +614,7 @@ const Slider = ({
                   {error}
                 </AppText>
               </View>
-            ) : !isLoading && posts.length === 0 ? (
+            ) : !isLoading && displayPosts.length === 0 ? (
               <View className="flex flex-row w-96 justify-center h-10 items-center">
                 <AppText
                   role="bodyMedium"
@@ -616,7 +622,7 @@ const Slider = ({
                   No content found
                 </AppText>
               </View>
-            ) : isTV && filter !== 'recent' && !discoveryItems && posts.length > 0 ? (
+            ) : isTV && filter !== 'recent' && !discoveryItems && displayPosts.length > 0 ? (
               <View
                 style={{
                   marginLeft: 14,

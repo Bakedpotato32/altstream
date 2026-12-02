@@ -13,6 +13,7 @@ import {
 } from '../providers/providerHealth';
 import type {EpisodeLink, Info, Link, Post} from '../providers/types';
 import {extensionManager, providerManager} from '../services';
+import {guardWafPrompts} from '../services/wafSession';
 import {cacheStorage, extensionStorage, settingsStorage} from '../storage';
 import type {ProviderExtension} from '../storage/extensionStorage';
 import {isExcludedQuality} from '../streamQuality';
@@ -20,6 +21,7 @@ import {isTV} from '../tv';
 import {toChronologicalEpisodes} from '../utils/episodeProgress';
 import {buildSearchQueries, scoreProviderMatch} from './matcher';
 import {getShowMemory, saveShowMemory} from './showMemory';
+import {getSourcesPreferences} from './sourcesPreferences';
 import type {
   DiscoveryItem,
   DiscoveryPlaybackContext,
@@ -694,6 +696,9 @@ async function searchSingleProviderMatches(
     signal,
     HEADLESS_RESOLVE_TIMEOUT_MS,
   );
+  if (getSourcesPreferences().silentVerificationSkip) {
+    guardWafPrompts(linkedSignal, () => false);
+  }
   try {
     const queries = buildSearchQueries(discoveryItem);
     const titleWithYear = discoveryItem.year

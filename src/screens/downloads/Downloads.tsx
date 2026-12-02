@@ -8,13 +8,14 @@ import {
   BackHandler,
   Dimensions,
   FlatList,
-  findNodeHandle,
+  ToastAndroid,
   View,
+  findNodeHandle,
 } from 'react-native';
 import ReactNativeHapticFeedback, {
   HapticFeedbackTypes,
 } from 'react-native-haptic-feedback';
-import type {DownloadsStackParamList} from '../../App';
+import type {DownloadsStackParamList, RootStackParamList} from '../../App';
 import MediaPosterCard from '../../components/MediaPosterCard';
 import AppText from '../../components/ui/Text';
 import {TVFocusable, TVFocusGuide} from '../../components/tv';
@@ -33,16 +34,19 @@ import {showAppDialog} from '../../lib/zustand/appDialogStore';
 import useDownloadsStore, {
   selectCompletedDownloads,
   selectCurrentDownloads,
+  type DownloadItem,
 } from '../../lib/zustand/downloadsStore';
 import useLocalContentStore from '../../lib/zustand/localContentStore';
 import {useShallow} from 'zustand/react/shallow';
 import {useM3Colors} from '../../theme/M3PaletteContext';
 import DownloadsEmptyState from './components/DownloadsEmptyState';
+import {DownloadedShowFolderCard} from './components/DownloadedShowFolderCard';
 import CurrentDownloadsSection from '../settings/components/CurrentDownloadsSection';
 import MissingDownloadsSection from '../settings/components/MissingDownloadsSection';
 import {useFloatingTabBarInset} from '../../components/navigation/FloatingTabBarInsetContext';
 import {deleteDownloadedMediaGroups} from './utils/deleteDownloadGroups';
-import RNFS from '@dr.pogodin/react-native-fs';
+import {downloadOutputExists} from '../../lib/downloadDestination';
+import {buildOfflinePlayerParamsForDownload} from '../../lib/player/offlineContinueWatching';
 import LinearGradient from 'react-native-linear-gradient';
 import {formatDownloadBytes} from '../../lib/downloadFormatting';
 import {useIsOffline} from '../../lib/hooks/useIsOffline';
@@ -69,6 +73,8 @@ const Downloads = () => {
   useDownloadsMaintenance();
   const completed = useDownloadsStore(useShallow(selectCompletedDownloads));
   const currentDownloads = useDownloadsStore(useShallow(selectCurrentDownloads));
+  const downloadsMap = useDownloadsStore(state => state.downloads);
+  const markMissing = useDownloadsStore(state => state.markMissing);
   const groups = useMemo(() => groupCompletedDownloads(completed), [completed]);
   const localTitles = useLocalContentStore(state => state.titles);
   // Imported local content, as listed in Library. It opens the same Info page.
@@ -85,19 +91,45 @@ const Downloads = () => {
   const [selectedGroupIds, setSelectedGroupIds] = useState<Set<string>>(
     new Set(),
   );
+  const [expandedGroupIds, setExpandedGroupIds] = useState<Set<string>>(
+    new Set(),
+  );
   const [isSelectionModeActive, setIsSelectionModeActive] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
   const {isOffline, recheck: recheckConnectivity} = useIsOffline();
   const [fsInfo, setFsInfo] = useState<{totalSpace: number; freeSpace: number} | null>(null);
 
   useEffect(() => {
-    (await (async () => { try { const FS = require('expo-file-system'); const free = await FS.getFreeDiskStorageAsync?.(); const total = await FS.getTotalDiskCapacityAsync?.(); if (typeof free === 'number') return { freeSpace: free, totalSpace: total || free * 2 }; } catch {} return { freeSpace: 0, totalSpace: 0 }; })())
-      .then(info => {
-        if (info && Number.isFinite(info.totalSpace) && info.totalSpace > 0) {
-          setFsInfo({totalSpace: info.totalSpace, freeSpace: info.freeSpace});
+    let cancelled = false;
+    const loadDiskStorage = async () => {
+      try {
+        const FS = require('expo-file-system');
+        const free = await FS.getFreeDiskStorageAsync?.();
+        const total = await FS.getTotalDiskCapacityAsync?.();
+        if (
+          !cancelled &&
+          typeof free === 'number' &&
+          Number.isFinite(free) &&
+          free >= 0
+        ) {
+          const resolvedTotal =
+            typeof total === 'number' && Number.isFinite(total) && total > 0
+              ? total
+              : free > 0
+                ? free * 2
+                : 0;
+          if (resolvedTotal > 0) {
+            setFsInfo({totalSpace: resolvedTotal, freeSpace: free});
+          }
         }
-      })
-      .catch(() => {});
+      } catch {
+        // Safe fallback when scoped storage disallows disk capacity queries.
+      }
+    };
+    void loadDiskStorage();
+    return () => {
+      cancelled = true;
+    };
   }, [completed.length]);
 
   const totalDownloadedBytes = useMemo(
@@ -242,6 +274,58 @@ const Downloads = () => {
     }
   };
 
+  const toggleFolderExpanded = useCallback((groupId: string) => {
+    haptics.lightTap();
+    setExpandedGroupIds(prev => {
+      const next = new Set(prev);
+      if (next.has(groupId)) {
+        next.delete(groupId);
+      } else {
+        next.add(groupId);
+      }
+      return next;
+    });
+  }, []);
+
+  const handlePlayOfflineEpisode = useCallback(
+    async (episode: DownloadItem) => {
+      const exists = await downloadOutputExists(episode.filePath).catch(
+        () => undefined,
+      );
+      if (exists === undefined) {
+        ToastAndroid.show(
+          'Unable to access download folder permission',
+          ToastAndroid.SHORT,
+        );
+        return;
+      }
+      if (!exists) {
+        markMissing(episode.id);
+        ToastAndroid.show(
+          'Downloaded file is missing from storage',
+          ToastAndroid.SHORT,
+        );
+        return;
+      }
+      haptics.lightTap();
+      const rootNav =
+        navigation.getParent<NativeStackNavigationProp<RootStackParamList>>() ||
+        (navigation as unknown as NativeStackNavigationProp<RootStackParamList>);
+      rootNav.navigate(
+        'Player',
+        buildOfflinePlayerParamsForDownload(episode, downloadsMap, {
+          alwaysCast: !isTV && settingsStorage.isAlwaysCastMode(),
+          fallbackTitle: episode.showName || episode.title,
+          fallbackPoster: episode.poster,
+          fallbackBackground: episode.background,
+          fallbackProvider: episode.provider || 'vega',
+          fallbackInfoUrl: episode.infoUrl,
+        }),
+      );
+    },
+    [downloadsMap, markMissing, navigation],
+  );
+
   const handleCardLongPress = (groupId: string) => {
     triggerHaptic(HapticFeedbackTypes.impactMedium);
     setIsSelectionModeActive(true);
@@ -348,6 +432,15 @@ const Downloads = () => {
 
   const isAllSelected =
     hasCards && selectedGroupIds.size === allCardIds.length;
+  const listColumns = isTV ? columns : 1;
+  const offlineReadyCount = groups.length + localItems.length;
+  const deviceUsedRatio =
+    fsInfo && fsInfo.totalSpace > 0
+      ? Math.min(1, Math.max(0, (fsInfo.totalSpace - fsInfo.freeSpace) / fsInfo.totalSpace))
+      : null;
+  const deviceUsedPct =
+    deviceUsedRatio !== null ? Math.round(deviceUsedRatio * 100) : null;
+  const isStorageTight = deviceUsedPct !== null && deviceUsedPct >= 88;
 
   return (
     <TVFocusGuide
@@ -373,10 +466,14 @@ const Downloads = () => {
 
       <FlatList
         data={groups}
-        key={`downloads-cols-${columns}`}
-        numColumns={columns}
+        key={`downloads-cols-${listColumns}`}
+        numColumns={listColumns}
         keyExtractor={item => item.id}
-        columnWrapperStyle={{gap: itemSpacing, justifyContent: 'flex-start'}}
+        columnWrapperStyle={
+          listColumns > 1
+            ? {gap: itemSpacing, justifyContent: 'flex-start'}
+            : undefined
+        }
         contentContainerStyle={{
           paddingHorizontal: containerPadding,
           paddingTop: isSelectionMode ? 14 : 0,
@@ -463,8 +560,12 @@ const Downloads = () => {
                     }}
                   />
 
-                  {isOffline && (
-                    <PrismGlassCard accent="coral" radius={20} elevation="soft">
+                  {(isOffline || offlineReadyCount > 0) && (
+                    <PrismGlassCard
+                      accent={isOffline ? 'coral' : 'emerald'}
+                      elevated
+                      radius={20}
+                      padding={0}>
                       <View
                         style={{
                           flexDirection: 'row',
@@ -475,99 +576,205 @@ const Downloads = () => {
                         }}>
                         <View
                           style={{
-                            width: 34,
-                            height: 34,
+                            width: 36,
+                            height: 36,
                             borderRadius: 12,
-                            backgroundColor: 'rgba(255, 228, 230, 0.96)',
+                            backgroundColor: isOffline
+                              ? ALTSTREAM_COLORS.accents.coralSoft
+                              : ALTSTREAM_COLORS.accents.emeraldSoft,
                             borderWidth: 1,
-                            borderColor: 'rgba(244, 63, 94, 0.35)',
+                            borderColor: isOffline
+                              ? 'rgba(244, 63, 94, 0.35)'
+                              : 'rgba(16, 185, 129, 0.35)',
                             alignItems: 'center',
                             justifyContent: 'center',
                           }}>
                           <MaterialCommunityIcons
-                            name="wifi-off"
+                            name={isOffline ? 'wifi-off' : 'cloud-check-outline'}
                             size={18}
-                            color="#E11D48"
+                            color={
+                              isOffline
+                                ? ALTSTREAM_COLORS.accents.coral
+                                : ALTSTREAM_COLORS.accents.emerald
+                            }
                           />
                         </View>
                         <View style={{flex: 1}}>
                           <AppText
                             role="labelLarge"
-                            style={{color: '#0F172A', fontWeight: '800'}}>
-                            Offline Mode
+                            style={{
+                              color: ALTSTREAM_COLORS.text.primary,
+                              fontWeight: '800',
+                            }}>
+                            {isOffline
+                              ? 'Offline Mode Active'
+                              : 'Offline Mode Ready'}
                           </AppText>
                           <AppText
                             role="labelSmall"
-                            style={{color: '#475569'}}>
-                            No connection • Downloaded & local files remain ready
+                            style={{color: ALTSTREAM_COLORS.text.secondary}}>
+                            {isOffline
+                              ? offlineReadyCount > 0
+                                ? `No connection • ${offlineReadyCount} saved ${offlineReadyCount === 1 ? 'title' : 'titles'} ready to play`
+                                : 'No internet connection • Downloads paused'
+                              : `${offlineReadyCount} saved ${offlineReadyCount === 1 ? 'title' : 'titles'} • ${completed.length} ${completed.length === 1 ? 'file' : 'files'} ready offline`}
                           </AppText>
                         </View>
-                        <PrismPill
-                          label="Retry"
-                          icon="refresh"
-                          accent="coral"
-                          onPress={() => {
-                            haptics.lightTap();
-                            recheckConnectivity();
-                          }}
-                        />
+                        {isOffline ? (
+                          <PrismPill
+                            label="Retry"
+                            icon="refresh"
+                            accent="coral"
+                            onPress={() => {
+                              haptics.lightTap();
+                              recheckConnectivity();
+                            }}
+                          />
+                        ) : (
+                          <View
+                            style={{
+                              paddingHorizontal: 9,
+                              paddingVertical: 4,
+                              borderRadius: 999,
+                              backgroundColor: ALTSTREAM_COLORS.accents.emeraldSoft,
+                              borderWidth: 1,
+                              borderColor: 'rgba(16, 185, 129, 0.32)',
+                            }}>
+                            <AppText
+                              role="labelSmall"
+                              style={{
+                                color: ALTSTREAM_COLORS.accents.emerald,
+                                fontWeight: '800',
+                              }}>
+                              Ready
+                            </AppText>
+                          </View>
+                        )}
                       </View>
                     </PrismGlassCard>
                   )}
 
-                  {/* Storage Usage Bar Card */}
-                  <PrismGlassCard accent="orange" radius={22} elevation="soft">
-                    <View style={{paddingHorizontal: 14, paddingVertical: 12, gap: 8}}>
+                  {/* Crash-proof expo-file-system Device Storage Meter Card */}
+                  <PrismGlassCard
+                    accent={isStorageTight ? 'coral' : 'sky'}
+                    elevated
+                    radius={22}
+                    padding={0}>
+                    <View
+                      style={{
+                        paddingHorizontal: 14,
+                        paddingVertical: 13,
+                        gap: 9,
+                      }}>
                       <View
                         style={{
                           flexDirection: 'row',
                           alignItems: 'center',
                           justifyContent: 'space-between',
+                          gap: 8,
                         }}>
-                        <View style={{flexDirection: 'row', alignItems: 'center', gap: 8}}>
-                          <MaterialCommunityIcons
-                            name="harddisk"
-                            size={18}
-                            color="#D97706"
-                          />
+                        <View
+                          style={{
+                            flexDirection: 'row',
+                            alignItems: 'center',
+                            gap: 8,
+                          }}>
+                          <View
+                            style={{
+                              width: 30,
+                              height: 30,
+                              borderRadius: 10,
+                              backgroundColor: isStorageTight
+                                ? ALTSTREAM_COLORS.accents.coralSoft
+                                : ALTSTREAM_COLORS.accents.skySoft,
+                              alignItems: 'center',
+                              justifyContent: 'center',
+                            }}>
+                            <MaterialCommunityIcons
+                              name="harddisk"
+                              size={17}
+                              color={
+                                isStorageTight
+                                  ? ALTSTREAM_COLORS.accents.coral
+                                  : ALTSTREAM_COLORS.accents.sky
+                              }
+                            />
+                          </View>
+                          <View>
+                            <AppText
+                              role="labelLarge"
+                              style={{
+                                color: ALTSTREAM_COLORS.text.primary,
+                                fontWeight: '800',
+                              }}>
+                              Device Storage
+                            </AppText>
+                            <AppText
+                              role="labelSmall"
+                              style={{color: ALTSTREAM_COLORS.text.secondary}}>
+                              AltStream uses {formatDownloadBytes(totalDownloadedBytes)}
+                            </AppText>
+                          </View>
+                        </View>
+                        <View
+                          style={{
+                            paddingHorizontal: 10,
+                            paddingVertical: 4,
+                            borderRadius: 999,
+                            backgroundColor: isStorageTight
+                              ? ALTSTREAM_COLORS.accents.coralSoft
+                              : ALTSTREAM_COLORS.accents.skySoft,
+                            borderWidth: 1,
+                            borderColor: isStorageTight
+                              ? 'rgba(244, 63, 94, 0.32)'
+                              : 'rgba(14, 165, 233, 0.28)',
+                          }}>
                           <AppText
-                            role="labelLarge"
-                            style={{color: '#0F172A', fontWeight: '800'}}>
-                            Offline Storage
+                            role="labelSmall"
+                            style={{
+                              color: isStorageTight
+                                ? ALTSTREAM_COLORS.accents.coral
+                                : ALTSTREAM_COLORS.accents.sky,
+                              fontWeight: '800',
+                            }}>
+                            {fsInfo
+                              ? `${formatDownloadBytes(fsInfo.freeSpace)} free`
+                              : `${completed.length} files`}
                           </AppText>
                         </View>
-                        <AppText
-                          role="labelSmall"
-                          style={{color: '#D97706', fontWeight: '800'}}>
-                          {formatDownloadBytes(totalDownloadedBytes)} used
-                          {fsInfo ? ` • ${formatDownloadBytes(fsInfo.freeSpace)} free` : ''}
-                        </AppText>
                       </View>
+
                       <View
                         style={{
-                          height: 8,
+                          height: 9,
                           borderRadius: 999,
                           backgroundColor: 'rgba(15, 23, 42, 0.08)',
                           overflow: 'hidden',
                         }}>
                         <LinearGradient
-                          colors={['#0EA5E9', '#F59E0B']}
+                          colors={
+                            isStorageTight
+                              ? [
+                                  ALTSTREAM_COLORS.accents.amber,
+                                  ALTSTREAM_COLORS.accents.coral,
+                                ]
+                              : [
+                                  ALTSTREAM_COLORS.accents.sky,
+                                  ALTSTREAM_COLORS.accents.emerald,
+                                ]
+                          }
                           start={{x: 0, y: 0}}
                           end={{x: 1, y: 0}}
                           style={{
                             height: '100%',
                             borderRadius: 999,
                             width: `${
-                              fsInfo && fsInfo.totalSpace > 0
+                              deviceUsedPct !== null
                                 ? Math.min(
                                     100,
                                     Math.max(
                                       totalDownloadedBytes > 0 ? 6 : 2,
-                                      Math.round(
-                                        ((fsInfo.totalSpace - fsInfo.freeSpace) /
-                                          fsInfo.totalSpace) *
-                                          100,
-                                      ),
+                                      deviceUsedPct,
                                     ),
                                   )
                                 : totalDownloadedBytes > 0
@@ -577,6 +784,28 @@ const Downloads = () => {
                           }}
                         />
                       </View>
+
+                      {fsInfo ? (
+                        <View
+                          style={{
+                            flexDirection: 'row',
+                            justifyContent: 'space-between',
+                          }}>
+                          <AppText
+                            role="labelSmall"
+                            style={{color: ALTSTREAM_COLORS.text.secondary}}>
+                            {formatDownloadBytes(
+                              Math.max(0, fsInfo.totalSpace - fsInfo.freeSpace),
+                            )}{' '}
+                            used on device
+                          </AppText>
+                          <AppText
+                            role="labelSmall"
+                            style={{color: ALTSTREAM_COLORS.text.secondary}}>
+                            {formatDownloadBytes(fsInfo.totalSpace)} total
+                          </AppText>
+                        </View>
+                      ) : null}
                     </View>
                   </PrismGlassCard>
                 </View>
@@ -588,17 +817,49 @@ const Downloads = () => {
               />
               <MissingDownloadsSection primary={colors.primary} />
               {groups.length > 0 ? (
-                <AppText
-                  role="titleLargeEmphasized"
-                  className="mb-4 text-m3-on-background"
-                  style={{paddingLeft: isTV ? 12 : 6}}>
-                  Downloaded
-                </AppText>
+                <View
+                  style={{
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    marginBottom: 12,
+                    paddingLeft: isTV ? 12 : 6,
+                    paddingRight: isTV ? 48 : 6,
+                  }}>
+                  <AppText
+                    role="titleLargeEmphasized"
+                    className="text-m3-on-background">
+                    Show Folders
+                  </AppText>
+                  <AppText
+                    role="labelSmall"
+                    style={{color: ALTSTREAM_COLORS.text.secondary, fontWeight: '700'}}>
+                    {groups.length} {groups.length === 1 ? 'folder' : 'folders'}
+                  </AppText>
+                </View>
               ) : null}
             </View>
           ) : null
         }
         renderItem={({item, index}) => {
+          if (!isTV) {
+            return (
+              <DownloadedShowFolderCard
+                group={item}
+                expanded={expandedGroupIds.has(item.id)}
+                selectionMode={isSelectionMode}
+                selected={selectedGroupIds.has(item.id)}
+                onToggleExpand={() => toggleFolderExpanded(item.id)}
+                onToggleSelect={() => handleCardPress(item.id)}
+                onLongPressSelect={() => handleCardLongPress(item.id)}
+                onPlayEpisode={handlePlayOfflineEpisode}
+                onOpenDetails={() =>
+                  navigation.navigate('DownloadedDetails', {groupId: item.id})
+                }
+              />
+            );
+          }
+
           const isTopRow = index < columns;
           const isLastItem = index === groups.length - 1;
           const isRightmostInRow = (index + 1) % columns === 0;

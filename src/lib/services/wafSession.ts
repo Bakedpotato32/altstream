@@ -41,3 +41,29 @@ export const canPromptWaf = (scope?: AbortSignal): boolean => {
   const canPrompt = scope && promptGuards.get(scope);
   return canPrompt ? canPrompt() : true;
 };
+
+export interface SuppressedVerificationInfo {
+  url: string;
+  providerName?: string;
+  providerValue?: string;
+  author?: string;
+}
+
+const suppressedVerifications = new WeakMap<
+  AbortSignal,
+  SuppressedVerificationInfo
+>();
+
+export const recordSuppressedVerification = (
+  scope: AbortSignal | undefined,
+  info: SuppressedVerificationInfo,
+): void => {
+  if (scope) {
+    suppressedVerifications.set(scope, info);
+  }
+};
+
+export const getSuppressedVerification = (
+  scope?: AbortSignal,
+): SuppressedVerificationInfo | undefined =>
+  scope ? suppressedVerifications.get(scope) : undefined;

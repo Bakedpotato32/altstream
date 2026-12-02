@@ -1,16 +1,17 @@
 import React from 'react';
-import { View } from 'react-native';
-import LoadingIndicator from '../../../ui/LoadingIndicator';
-import { styles } from './styles';
+import {View} from 'react-native';
+import {LiquidRingSpinner} from '../../../player/LiquidRingSpinner';
+import {styles} from './styles';
 
 interface LoaderProps {
   color?: string;
+  size?: number;
 }
 
-export const Loader = ({ color }: LoaderProps) => {
+export const Loader = ({size = 58}: LoaderProps) => {
   return (
     <View style={styles.container}>
-      <LoadingIndicator color={color} size={58} />
+      <LiquidRingSpinner size={size} />
     </View>
   );
 };

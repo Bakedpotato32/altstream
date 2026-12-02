@@ -11,8 +11,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
 import type {MpvHudTheme} from '../../lib/storage';
 import {ALTSTREAM_SPRING} from '../ui/altstreamTheme';
-import {BouncyPressable} from '../ui/BouncyPressable';
-import {haptics} from '../ui/haptics';
+import {WaterDropButton} from './WaterDropButton';
 import {getMpvGlassTokens, MPV_PALETTE} from './mpvTheme';
 
 export interface BingeUpNextCardProps {
@@ -159,51 +158,45 @@ export const BingeUpNextCard = ({
       </View>
 
       <View style={{flexDirection: 'row', alignItems: 'center', gap: 8}}>
-        <BouncyPressable
-          accessibilityRole="button"
+        <WaterDropButton
           accessibilityLabel="Play Now"
+          hapticPreset="bouncySuccess"
+          backgroundColor="rgba(14, 165, 233, 0.36)"
+          rimColor="rgba(255, 255, 255, 0.45)"
+          sheenColors={[
+            'rgba(14, 165, 233, 0.80)',
+            'rgba(16, 185, 129, 0.80)',
+          ]}
           onPress={() => {
             if (firedRef.current) return;
             firedRef.current = true;
-            haptics.bouncySuccess();
             onPlayNow();
           }}
           style={{
             flexDirection: 'row',
             alignItems: 'center',
             gap: 5,
-            paddingHorizontal: 12,
-            paddingVertical: 6,
+            paddingHorizontal: 13,
+            paddingVertical: 7,
             borderRadius: 999,
-            overflow: 'hidden',
-            backgroundColor: MPV_PALETTE.sky,
           }}>
-          <LinearGradient
-            colors={[MPV_PALETTE.sky, MPV_PALETTE.emerald]}
-            start={{x: 0, y: 0}}
-            end={{x: 1, y: 0}}
-            style={StyleSheet.absoluteFill}
-          />
           <Ionicons name="play" size={12} color="#FFFFFF" />
           <Text style={{color: '#FFFFFF', fontSize: 12, fontWeight: '800'}}>
             Play Now
           </Text>
-        </BouncyPressable>
+        </WaterDropButton>
 
-        <BouncyPressable
-          accessibilityRole="button"
+        <WaterDropButton
           accessibilityLabel="Cancel"
-          onPress={() => {
-            haptics.lightTap();
-            onCancel();
-          }}
+          hapticPreset="lightTap"
+          backgroundColor={tokens.chipBg}
+          rimColor={tokens.border}
+          sheenColors={tokens.sheenColors}
+          onPress={onCancel}
           style={{
-            paddingHorizontal: 11,
-            paddingVertical: 6,
+            paddingHorizontal: 12,
+            paddingVertical: 7,
             borderRadius: 999,
-            backgroundColor: tokens.chipBg,
-            borderWidth: 1,
-            borderColor: tokens.border,
           }}>
           <Text
             style={{
@@ -213,7 +206,7 @@ export const BingeUpNextCard = ({
             }}>
             Cancel
           </Text>
-        </BouncyPressable>
+        </WaterDropButton>
       </View>
     </Animated.View>
   );

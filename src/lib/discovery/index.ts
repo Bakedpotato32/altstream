@@ -39,6 +39,7 @@ export * from './matcher';
 export * from './ambientTint';
 export * from './showMemory';
 export * from './headlessResolver';
+export * from './sourcesPreferences';
 export {
   clearAioDiscoveryCache,
   clearAutoDiscoveryCache,

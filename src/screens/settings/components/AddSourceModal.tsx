@@ -7,16 +7,23 @@ import {
   Modal,
   Platform,
   Pressable,
+  StyleSheet,
   TextInput,
   View,
 } from 'react-native';
+import LinearGradient from 'react-native-linear-gradient';
 import Text from '../../../components/ui/Text';
 import {TVFocusable} from '../../../components/tv';
 import {socialLinks} from '../../../lib/constants';
 import {useM3Colors} from '../../../theme/M3PaletteContext';
-import {readableOnColor} from '../../../theme/seeds';
 import {useTVFocusBorderColor} from '../../../lib/tv/useTVFocusBorderColor';
 import {isTV} from '../../../lib/tv';
+import {
+  ALTSTREAM_BORDERS,
+  ALTSTREAM_COLORS,
+  ALTSTREAM_GRADIENTS,
+} from '../../../components/ui/altstreamTheme';
+import {BouncyPressable} from '../../../components/ui/BouncyPressable';
 
 interface AddSourceModalProps {
   visible: boolean;
@@ -104,13 +111,23 @@ export const AddSourceModal: React.FC<AddSourceModalProps> = ({
     icon: 'earth' | 'lock',
   ) => {
     const selected = isPrivate === value;
+    const activeBg = value
+      ? ALTSTREAM_COLORS.accents.amberSoft
+      : ALTSTREAM_COLORS.accents.skySoft;
+    const activeBorder = value
+      ? ALTSTREAM_COLORS.accents.amber
+      : ALTSTREAM_COLORS.accents.sky;
+    const activeText = value
+      ? ALTSTREAM_COLORS.accents.amberDeep
+      : ALTSTREAM_COLORS.accents.skyDeep;
+
     return (
       <TVFocusable
         accessibilityRole="radio"
         accessibilityState={{selected}}
         accessibilityLabel={`${label} source`}
         onPress={() => setIsPrivate(value)}
-        borderRadius={14}
+        borderRadius={999}
         focusScale={1.05}
         style={{
           height: 44,
@@ -120,25 +137,21 @@ export const AddSourceModal: React.FC<AddSourceModalProps> = ({
           justifyContent: 'center',
           gap: 6,
           backgroundColor: selected
-            ? colors.secondaryContainer
-            : colors.surfaceContainerHighest,
-          borderColor: selected ? colors.secondary : colors.outlineVariant,
-          borderRadius: 14,
+            ? activeBg
+            : 'rgba(255, 255, 255, 0.80)',
+          borderColor: selected ? activeBorder : ALTSTREAM_BORDERS.subtleSlate,
+          borderRadius: 999,
           borderWidth: 1,
         }}>
         <MaterialCommunityIcons
           name={icon}
           size={18}
-          color={
-            selected ? colors.onSecondaryContainer : colors.onSurfaceVariant
-          }
+          color={selected ? activeText : ALTSTREAM_COLORS.text.secondary}
         />
         <Text
-          className="font-medium"
+          className="font-semibold"
           style={{
-            color: selected
-              ? colors.onSecondaryContainer
-              : colors.onSurfaceVariant,
+            color: selected ? activeText : ALTSTREAM_COLORS.text.secondary,
           }}>
           {label}
         </Text>
@@ -149,7 +162,7 @@ export const AddSourceModal: React.FC<AddSourceModalProps> = ({
   return (
     <Modal
       visible={visible}
-      animationType={isTV ? "none" : "fade"}
+      animationType={isTV ? 'none' : 'fade'}
       transparent
       onRequestClose={handleClose}>
       <KeyboardAvoidingView
@@ -179,71 +192,136 @@ export const AddSourceModal: React.FC<AddSourceModalProps> = ({
             borderRadius: 28,
             maxWidth: 420,
             overflow: 'hidden',
-            padding: 24,
-            width: 340,
+            padding: 22,
+            width: 344,
             shadowColor: '#0EA5E9',
             shadowOffset: {width: 0, height: 14},
-            shadowOpacity: 0.16,
+            shadowOpacity: 0.18,
             shadowRadius: 28,
-            elevation: 10,
+            elevation: 12,
           }}>
+          <LinearGradient
+            pointerEvents="none"
+            colors={[
+              'rgba(224, 242, 254, 0.62)',
+              'rgba(255, 255, 255, 0.94)',
+              'rgba(236, 253, 245, 0.60)',
+            ]}
+            start={{x: 0, y: 0}}
+            end={{x: 1, y: 1}}
+            style={StyleSheet.absoluteFill}
+          />
           <View className="flex-row items-center justify-between mb-3">
-            <Text
-              className="text-base font-semibold w-fit"
-              style={{color: colors.onSurface}}
-              numberOfLines={1}>
-              Add Source
-            </Text>
-            <TVFocusable
-              hasTVPreferredFocus={isTV}
-              accessibilityRole="button"
-              accessibilityLabel="Close add source dialog"
-              onPress={handleClose}
-              borderRadius={14}
-              focusScale={1.1}
-              style={{
-                height: 40,
-                width: 40,
-                alignItems: 'center',
-                justifyContent: 'center',
-                backgroundColor: colors.surfaceContainerHighest,
-                borderRadius: 14,
-              }}>
-              <MaterialCommunityIcons
-                name="close"
-                size={22}
-                color={colors.onSurfaceVariant}
-              />
-            </TVFocusable>
+            <View className="flex-row items-center gap-2">
+              <View
+                style={{
+                  width: 34,
+                  height: 34,
+                  borderRadius: 17,
+                  backgroundColor: ALTSTREAM_COLORS.accents.skySoft,
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                }}>
+                <MaterialCommunityIcons
+                  name="source-branch-plus"
+                  size={18}
+                  color={ALTSTREAM_COLORS.accents.skyDeep}
+                />
+              </View>
+              <Text
+                className="text-base font-extrabold"
+                style={{color: ALTSTREAM_COLORS.text.primary}}
+                numberOfLines={1}>
+                Add Source
+              </Text>
+            </View>
+            {isTV ? (
+              <TVFocusable
+                hasTVPreferredFocus={true}
+                accessibilityRole="button"
+                accessibilityLabel="Close add source dialog"
+                onPress={handleClose}
+                borderRadius={18}
+                focusScale={1.1}
+                style={{
+                  height: 36,
+                  width: 36,
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  backgroundColor: 'rgba(15, 23, 42, 0.06)',
+                  borderRadius: 18,
+                }}>
+                <MaterialCommunityIcons
+                  name="close"
+                  size={20}
+                  color={ALTSTREAM_COLORS.text.primary}
+                />
+              </TVFocusable>
+            ) : (
+              <BouncyPressable
+                accessibilityRole="button"
+                accessibilityLabel="Close add source dialog"
+                onPress={handleClose}
+                style={{
+                  height: 36,
+                  width: 36,
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  backgroundColor: 'rgba(255, 255, 255, 0.86)',
+                  borderWidth: 1,
+                  borderColor: ALTSTREAM_BORDERS.subtleSlate,
+                  borderRadius: 18,
+                }}>
+                <MaterialCommunityIcons
+                  name="close"
+                  size={20}
+                  color={ALTSTREAM_COLORS.text.primary}
+                />
+              </BouncyPressable>
+            )}
           </View>
-          <Text className="text-sm font-medium" style={{color: colors.onSurface}}>
+
+          <Text
+            className="text-sm font-medium"
+            style={{color: ALTSTREAM_COLORS.text.primary}}>
             Enter an author name, repo URL or manifest URL.
           </Text>
           <Text
             className="text-sm mt-[4px]"
-            style={{color: colors.onSurfaceVariant, lineHeight: 20}}>
+            style={{color: ALTSTREAM_COLORS.text.secondary, lineHeight: 20}}>
             How to create provider{' '}
             <Text
               accessibilityRole="link"
-              style={{color: '#0284C7', fontSize: 14, lineHeight: 20}}
+              style={{
+                color: ALTSTREAM_COLORS.accents.skyDeep,
+                fontSize: 14,
+                fontWeight: '700',
+                lineHeight: 20,
+              }}
               onPress={() => Linking.openURL(socialLinks.github)}>
               here
             </Text>
           </Text>
+
           <TextInput
-            className="h-14 px-4 mt-4"
+            className="h-13 px-4 mt-4"
             focusable={true}
             onFocus={() => setIsInputFocused(true)}
             onBlur={() => setIsInputFocused(false)}
             style={{
-              backgroundColor: colors.surfaceContainerHighest,
-              borderColor: isInputFocused ? focusBorderColor : colors.outlineVariant,
+              height: 52,
+              backgroundColor: 'rgba(255, 255, 255, 0.92)',
+              borderColor: isInputFocused
+                ? isTV
+                  ? focusBorderColor
+                  : ALTSTREAM_COLORS.accents.sky
+                : ALTSTREAM_BORDERS.subtleSlate,
               borderRadius: 18,
-              borderWidth: isInputFocused ? 2.5 : 1,
-              color: colors.onSurface,
+              borderWidth: isInputFocused ? 2 : 1,
+              color: ALTSTREAM_COLORS.text.primary,
             }}
             placeholder="author, author@cb or repo URL"
-            placeholderTextColor={colors.onSurfaceVariant}
+            placeholderTextColor={ALTSTREAM_COLORS.text.muted}
             selectionColor={colors.primary}
             value={inputValue}
             onChangeText={setInputValue}
@@ -251,29 +329,34 @@ export const AddSourceModal: React.FC<AddSourceModalProps> = ({
             autoCapitalize="none"
             autoCorrect={false}
           />
+
           <View className="flex-row gap-2 mt-3">
             {renderVisibilityOption(false, 'Public', 'earth')}
             {renderVisibilityOption(true, 'Private', 'lock')}
           </View>
+
           {isPrivate && (
             <>
               <View className="flex-row items-center gap-2 mt-3">
                 <TextInput
-                  className="h-14 px-4 flex-1"
+                  className="h-13 px-4 flex-1"
                   focusable={true}
                   onFocus={() => setIsTokenFocused(true)}
                   onBlur={() => setIsTokenFocused(false)}
                   style={{
-                    backgroundColor: colors.surfaceContainerHighest,
+                    height: 52,
+                    backgroundColor: 'rgba(255, 255, 255, 0.92)',
                     borderColor: isTokenFocused
-                      ? focusBorderColor
-                      : colors.outlineVariant,
+                      ? isTV
+                        ? focusBorderColor
+                        : ALTSTREAM_COLORS.accents.sky
+                      : ALTSTREAM_BORDERS.subtleSlate,
                     borderRadius: 18,
-                    borderWidth: isTokenFocused ? 2.5 : 1,
-                    color: colors.onSurface,
+                    borderWidth: isTokenFocused ? 2 : 1,
+                    color: ALTSTREAM_COLORS.text.primary,
                   }}
                   placeholder="Access token"
-                  placeholderTextColor={colors.onSurfaceVariant}
+                  placeholderTextColor={ALTSTREAM_COLORS.text.muted}
                   selectionColor={colors.primary}
                   value={token}
                   onChangeText={setToken}
@@ -286,70 +369,119 @@ export const AddSourceModal: React.FC<AddSourceModalProps> = ({
                   accessibilityRole="button"
                   accessibilityLabel={showToken ? 'Hide token' : 'Show token'}
                   onPress={() => setShowToken(current => !current)}
-                  borderRadius={14}
-                  focusScale={1.1}
+                  borderRadius={16}
+                  focusScale={1.08}
                   style={{
-                    height: 56,
+                    height: 52,
                     width: 48,
                     alignItems: 'center',
                     justifyContent: 'center',
-                    backgroundColor: colors.surfaceContainerHighest,
-                    borderRadius: 14,
+                    backgroundColor: 'rgba(255, 255, 255, 0.88)',
+                    borderWidth: 1,
+                    borderColor: ALTSTREAM_BORDERS.subtleSlate,
+                    borderRadius: 16,
                   }}>
                   <MaterialCommunityIcons
                     name={showToken ? 'eye-off' : 'eye'}
                     size={22}
-                    color={colors.onSurfaceVariant}
+                    color={ALTSTREAM_COLORS.text.secondary}
                   />
                 </TVFocusable>
               </View>
               <Text
                 className="text-xs mt-2"
-                style={{color: colors.onSurfaceVariant, lineHeight: 16}}>
+                style={{color: ALTSTREAM_COLORS.text.secondary, lineHeight: 16}}>
                 GitHub only. Use a fine-grained token with read-only Contents
                 access to this repo. The token is stored encrypted on this
                 device.
               </Text>
             </>
           )}
-          <View className="flex-row gap-2 mt-4">
-            <TVFocusable
-              accessibilityRole="button"
-              onPress={handleClose}
-              borderRadius={16}
-              focusScale={1.05}
-              style={{
-                height: 48,
-                flex: 1,
-                alignItems: 'center',
-                justifyContent: 'center',
-                backgroundColor: colors.surfaceContainerHighest,
-                borderRadius: 16,
-              }}>
-              <Text className="font-medium" style={{color: colors.onSurface}}>
-                Cancel
-              </Text>
-            </TVFocusable>
 
-            <TVFocusable
-              accessibilityRole="button"
-              onPress={handleConfirm}
-              borderRadius={16}
-              focusScale={1.05}
-              style={{
-                height: 48,
-                flex: 1,
-                alignItems: 'center',
-                justifyContent: 'center',
-                backgroundColor: colors.primary,
-                borderRadius: 16,
-              }}>
-              <Text
-                className="font-medium"
-                style={{color: readableOnColor(colors.primary)}}>
-                Confirm
-              </Text>
-            </TVFocusable>
+          <View className="flex-row gap-2.5 mt-4">
+            {isTV ? (
+              <>
+                <TVFocusable
+                  accessibilityRole="button"
+                  onPress={handleClose}
+                  borderRadius={999}
+                  focusScale={1.05}
+                  style={{
+                    height: 46,
+                    flex: 1,
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    backgroundColor: colors.surfaceContainerHighest,
+                    borderRadius: 999,
+                  }}>
+                  <Text className="font-semibold" style={{color: colors.onSurface}}>
+                    Cancel
+                  </Text>
+                </TVFocusable>
+
+                <TVFocusable
+                  accessibilityRole="button"
+                  onPress={handleConfirm}
+                  borderRadius={999}
+                  focusScale={1.05}
+                  style={{
+                    height: 46,
+                    flex: 1,
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    backgroundColor: ALTSTREAM_COLORS.accents.sky,
+                    borderRadius: 999,
+                  }}>
+                  <Text className="font-bold" style={{color: '#FFFFFF'}}>
+                    Confirm
+                  </Text>
+                </TVFocusable>
+              </>
+            ) : (
+              <>
+                <BouncyPressable
+                  accessibilityRole="button"
+                  onPress={handleClose}
+                  style={{
+                    height: 46,
+                    flex: 1,
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    backgroundColor: 'rgba(241, 245, 249, 0.92)',
+                    borderWidth: 1,
+                    borderColor: ALTSTREAM_BORDERS.subtleSlate,
+                    borderRadius: 999,
+                  }}>
+                  <Text
+                    className="font-semibold"
+                    style={{color: ALTSTREAM_COLORS.text.primary}}>
+                    Cancel
+                  </Text>
+                </BouncyPressable>
+
+                <BouncyPressable
+                  accessibilityRole="button"
+                  onPress={handleConfirm}
+                  style={{
+                    height: 46,
+                    flex: 1,
+                    borderRadius: 999,
+                    overflow: 'hidden',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                  }}>
+                  <LinearGradient
+                    colors={[...ALTSTREAM_GRADIENTS.ocean.colors]}
+                    start={{x: 0, y: 0}}
+                    end={{x: 1, y: 0}}
+                    style={StyleSheet.absoluteFill}
+                  />
+                  <Text className="font-extrabold" style={{color: '#FFFFFF'}}>
+                    Confirm
+                  </Text>
+                </BouncyPressable>
+              </>
+            )}
           </View>
         </View>
       </KeyboardAvoidingView>

@@ -6,7 +6,10 @@ import {TVFocusable, TVFocusGuide} from '../../../components/tv';
 import MaterialDialogSurface from '../../../components/ui/MaterialDialogSurface';
 import type {ProviderSource} from '../../../lib/storage/extensionStorage';
 import {sourceTokenStorage} from '../../../lib/storage/sourceTokenStorage';
-import {useM3Colors} from '../../../theme/M3PaletteContext';
+import {
+  ALTSTREAM_BORDERS,
+  ALTSTREAM_COLORS,
+} from '../../../components/ui/altstreamTheme';
 
 interface SourcePickerModalProps {
   visible: boolean;
@@ -25,8 +28,6 @@ export const SourcePickerModal: React.FC<SourcePickerModalProps> = ({
   onSelectSource,
   onRequestRemoveSource,
 }) => {
-  const colors = useM3Colors();
-
   return (
     <MaterialDialogSurface
       visible={visible}
@@ -36,120 +37,122 @@ export const SourcePickerModal: React.FC<SourcePickerModalProps> = ({
         <View className="mb-3 flex-row items-center justify-between">
           <View>
             <Text
-              className="text-lg font-semibold"
-              style={{color: colors.onSurface}}>
+              className="text-lg font-extrabold"
+              style={{color: ALTSTREAM_COLORS.text.primary}}>
               Provider source
             </Text>
             <Text
               className="mt-1 text-xs"
-              style={{color: colors.onSurfaceVariant}}>
+              style={{color: ALTSTREAM_COLORS.text.secondary}}>
               Select or remove a source
             </Text>
           </View>
           <TVFocusable
             accessibilityLabel="Close source picker"
             onPress={onDismiss}
-            borderRadius={14}
+            borderRadius={18}
             focusScale={1.1}
             style={{
-              height: 40,
-              width: 40,
+              height: 36,
+              width: 36,
               alignItems: 'center',
               justifyContent: 'center',
-              backgroundColor: colors.surfaceContainerHighest,
-              borderRadius: 14,
+              backgroundColor: 'rgba(15, 23, 42, 0.06)',
+              borderRadius: 18,
             }}>
             <MaterialCommunityIcons
               name="close"
-              size={24}
-              color={colors.onSurfaceVariant}
+              size={20}
+              color={ALTSTREAM_COLORS.text.primary}
             />
           </TVFocusable>
         </View>
 
         <ScrollView focusable={false} accessible={false} nestedScrollEnabled>
-        {sources.map(source => {
-          const isSelected = source.author === defaultSource?.author;
-          return (
-            <View
-              key={source.author}
-              className="mb-2 flex-row items-center border px-3 py-3"
-              style={{
-                backgroundColor: colors.surfaceContainerHighest,
-                borderColor: isSelected
-                  ? colors.primary
-                  : colors.outlineVariant,
-                borderRadius: 16,
-                borderWidth: isSelected ? 2 : 1,
-              }}>
-              <TVFocusable
-                hasTVPreferredFocus={isSelected}
-                accessibilityRole="button"
-                accessibilityLabel={`Use ${source.author} source`}
-                onPress={() => onSelectSource(source)}
-                borderRadius={12}
-                focusScale={1.02}
+          {sources.map(source => {
+            const isSelected = source.author === defaultSource?.author;
+            return (
+              <View
+                key={source.author}
+                className="mb-2 flex-row items-center border px-3 py-3"
                 style={{
-                  flex: 1,
-                  flexDirection: 'row',
-                  alignItems: 'center',
-                  paddingRight: 8,
-                  padding: 4,
+                  backgroundColor: isSelected
+                    ? ALTSTREAM_COLORS.accents.skySoft
+                    : 'rgba(255, 255, 255, 0.88)',
+                  borderColor: isSelected
+                    ? ALTSTREAM_COLORS.accents.sky
+                    : ALTSTREAM_BORDERS.subtleSlate,
+                  borderRadius: 18,
+                  borderWidth: isSelected ? 1.5 : 1,
                 }}>
-                <View className="flex-1">
-                  <View className="flex-row items-center gap-1">
+                <TVFocusable
+                  hasTVPreferredFocus={isSelected}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Use ${source.author} source`}
+                  onPress={() => onSelectSource(source)}
+                  borderRadius={12}
+                  focusScale={1.02}
+                  style={{
+                    flex: 1,
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    paddingRight: 8,
+                    padding: 4,
+                  }}>
+                  <View className="flex-1">
+                    <View className="flex-row items-center gap-1">
+                      <Text
+                        className="font-bold"
+                        style={{color: ALTSTREAM_COLORS.text.primary}}>
+                        {source.author}
+                      </Text>
+                      {sourceTokenStorage.has(source.author) && (
+                        <MaterialCommunityIcons
+                          name="lock"
+                          size={14}
+                          color={ALTSTREAM_COLORS.accents.amberDeep}
+                          accessibilityLabel="Private source"
+                        />
+                      )}
+                    </View>
                     <Text
-                      className="font-semibold"
-                      style={{color: colors.onSurface}}>
-                      {source.author}
+                      className="mt-1 text-xs"
+                      style={{color: ALTSTREAM_COLORS.text.secondary}}
+                      numberOfLines={1}>
+                      {source.url}
                     </Text>
-                    {sourceTokenStorage.has(source.author) && (
-                      <MaterialCommunityIcons
-                        name="lock"
-                        size={14}
-                        color={colors.onSurfaceVariant}
-                        accessibilityLabel="Private source"
-                      />
-                    )}
                   </View>
-                  <Text
-                    className="mt-1 text-xs"
-                    style={{color: colors.onSurfaceVariant}}
-                    numberOfLines={1}>
-                    {source.url}
-                  </Text>
-                </View>
-                {isSelected && (
+                  {isSelected && (
+                    <MaterialCommunityIcons
+                      name="check-circle"
+                      size={22}
+                      color={ALTSTREAM_COLORS.accents.skyDeep}
+                    />
+                  )}
+                </TVFocusable>
+                <TVFocusable
+                  accessibilityLabel={`Remove ${source.author} source`}
+                  onPress={() => onRequestRemoveSource(source.author)}
+                  borderRadius={14}
+                  focusScale={1.1}
+                  style={{
+                    height: 38,
+                    width: 38,
+                    marginLeft: 10,
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    backgroundColor: ALTSTREAM_COLORS.accents.coralSoft,
+                    borderRadius: 14,
+                  }}>
                   <MaterialCommunityIcons
-                    name="check-circle"
-                    size={22}
-                    color={colors.primary}
+                    name="trash-can-outline"
+                    size={19}
+                    color={ALTSTREAM_COLORS.accents.coralDeep}
                   />
-                )}
-              </TVFocusable>
-              <TVFocusable
-                accessibilityLabel={`Remove ${source.author} source`}
-                onPress={() => onRequestRemoveSource(source.author)}
-                borderRadius={14}
-                focusScale={1.1}
-                style={{
-                  height: 40,
-                  width: 40,
-                  marginLeft: 12,
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  backgroundColor: colors.errorContainer,
-                  borderRadius: 14,
-                }}>
-                <MaterialCommunityIcons
-                  name="trash-can-outline"
-                  size={20}
-                  color={colors.onErrorContainer}
-                />
-              </TVFocusable>
-            </View>
-          );
-        })}
+                </TVFocusable>
+              </View>
+            );
+          })}
         </ScrollView>
       </TVFocusGuide>
     </MaterialDialogSurface>

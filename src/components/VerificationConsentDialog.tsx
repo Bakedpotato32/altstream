@@ -41,16 +41,61 @@ const ConsentContent = ({request}: {request: Request}) => {
         <MaterialIcons name={remember ? 'check-box' : 'check-box-outline-blank'} size={24} color={colors.primary} />
         <AppText role="bodyMedium" style={{color: colors.onSurface}}>Remember my choice</AppText>
       </TVFocusable>
-      <View style={{flexDirection: 'row', justifyContent: 'flex-end', gap: 12}}>
-        <TVFocusable hasTVPreferredFocus registerScreenFocus={false} accessibilityRole="button" accessibilityLabel="Cancel"
-          borderRadius={20} onPress={() => request.finish(false, remember)}
-          style={{paddingHorizontal: 20, paddingVertical: 12, borderRadius: 20, backgroundColor: colors.surfaceContainerHighest}}>
-          <AppText role="labelLarge" style={{color: colors.onSurface}}>Cancel</AppText>
+      <View style={{flexDirection: 'row', justifyContent: 'flex-end', gap: 12, marginTop: 4}}>
+        <TVFocusable
+          hasTVPreferredFocus
+          registerScreenFocus={false}
+          accessibilityRole="button"
+          accessibilityLabel="Cancel"
+          borderRadius={999}
+          onPress={() => request.finish(false, remember)}
+          style={{
+            minWidth: 92,
+            paddingHorizontal: 22,
+            paddingVertical: 12,
+            borderRadius: 999,
+            alignItems: 'center',
+            justifyContent: 'center',
+            backgroundColor: colors.surfaceContainerHighest,
+          }}>
+          <AppText
+            role="labelLarge"
+            allowFontScaling={false}
+            numberOfLines={1}
+            style={{
+              color: colors.onSurface,
+              fontWeight: '700',
+              includeFontPadding: false,
+            }}>
+            Cancel
+          </AppText>
         </TVFocusable>
-        <TVFocusable registerScreenFocus={false} accessibilityRole="button" accessibilityLabel="Allow"
-          borderRadius={20} onPress={() => request.finish(true, remember)}
-          style={{paddingHorizontal: 20, paddingVertical: 12, borderRadius: 20, backgroundColor: colors.primary}}>
-          <AppText role="labelLarge" style={{color: colors.onPrimary}}>Allow</AppText>
+        <TVFocusable
+          registerScreenFocus={false}
+          accessibilityRole="button"
+          accessibilityLabel="Allow"
+          borderRadius={999}
+          onPress={() => request.finish(true, remember)}
+          style={{
+            minWidth: 92,
+            paddingHorizontal: 22,
+            paddingVertical: 12,
+            borderRadius: 999,
+            alignItems: 'center',
+            justifyContent: 'center',
+            backgroundColor: colors.primary,
+          }}>
+          <AppText
+            role="labelLarge"
+            allowFontScaling={false}
+            numberOfLines={1}
+            style={{
+              color: colors.onPrimary,
+              fontWeight: '700',
+              includeFontPadding: false,
+            }}>
+            Allow
+          </AppText>
         </TVFocusable>
       </View>
     </MaterialDialogSurface>

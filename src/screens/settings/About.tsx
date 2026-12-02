@@ -19,7 +19,7 @@ import useAppDialogStore, {
   type GlobalAppDialog,
 } from '../../lib/zustand/appDialogStore';
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
-import {AmbientMeshBackground} from '../../components/ui';
+import {AmbientMeshBackground, PrismGlassCard} from '../../components/ui';
 import {RollingUpdateBanner} from '../../components/update/RollingUpdateBanner';
 import useRollingUpdaterStore from '../../lib/services/rollingUpdater';
 import {CreatorKaranCard} from './components/CreatorKaranCard';
@@ -423,6 +423,38 @@ const About = ({navigation}: any) => {
           <AppText role="bodyLarge" className="mt-1 text-m3-on-surface-variant">
             {isPlayStore ? 'App information' : 'App information and updates'}
           </AppText>
+        </View>
+
+        <View style={{marginBottom: 16}}>
+          <PrismGlassCard accent="sky" elevated radius={20} padding={0}>
+            <View
+              style={{
+                flexDirection: 'row',
+                alignItems: 'center',
+                gap: 10,
+                paddingHorizontal: 14,
+                paddingVertical: 12,
+              }}>
+              <View
+                style={{
+                  width: 34,
+                  height: 34,
+                  borderRadius: 11,
+                  backgroundColor: 'rgba(16, 185, 129, 0.14)',
+                  borderWidth: 1,
+                  borderColor: 'rgba(16, 185, 129, 0.32)',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                }}>
+                <MaterialCommunityIcons name="heart" size={18} color="#F43F5E" />
+              </View>
+              <AppText
+                role="titleSmall"
+                style={{flex: 1, color: '#0F172A', fontWeight: '800'}}>
+                AltStream • Crafted by Karan
+              </AppText>
+            </View>
+          </PrismGlassCard>
         </View>
 
         <SettingsSection title="App">

@@ -16,6 +16,7 @@ import {
   canPromptWaf,
   dismissWafOperation,
   isWafOperationDismissed,
+  recordSuppressedVerification,
   registerWafOperation,
   wafCancelledError,
 } from './wafSession';
@@ -137,12 +138,21 @@ export const openWebView = (
 
     // Background work fails rather than opening a dialog; a solved cookie
     // above can still be reused.
-    if (!canPromptWaf(scope)) throw wafCancelledError();
-
     const installed = extensionStorage.getInstalledProviders().find(provider =>
       provider.value === providerValue && providerAuthor(provider.source?.author) === author,
     );
-    await authorizeVerification(installed?.display_name || providerValue || author, url, scope);
+    const providerName = installed?.display_name || providerValue || author;
+    if (!canPromptWaf(scope)) {
+      recordSuppressedVerification(scope, {
+        url,
+        providerName,
+        providerValue,
+        author,
+      });
+      throw wafCancelledError();
+    }
+
+    await authorizeVerification(providerName, url, scope);
     throwIfProviderAborted(scope);
     if (!canPromptWaf(scope) || isWafOperationDismissed(scope)) throw wafCancelledError();
     if (options?.force && options.waitForCookie) deleteJarCookie(author, url, options.waitForCookie);
