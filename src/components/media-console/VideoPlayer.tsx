@@ -993,13 +993,20 @@ const AnimatedVideoPlayer = (
       testID={testID}>
       <View style={[_styles.player.container, styles.containerStyle]} onLayout={handleAmbientLayout}>
         <Animated.View
-          ref={ambientView} collapsable={false}
+          ref={ambientView}
+          collapsable={false}
+          accessible={false}
+          focusable={false}
+          importantForAccessibility="no-hide-descendants"
           pointerEvents="none"
           style={[_styles.player.video, zoomAnimatedStyle]}>
           <AnimatedVideo
             controls={false}
             {...props}
             {...events}
+            accessible={false}
+            focusable={false}
+            importantForAccessibility="no-hide-descendants"
             animatedProps={Platform.OS === 'android' ? videoZoomProps : undefined}
             ref={videoRef || _videoRef}
             resizeMode={resizeMode}

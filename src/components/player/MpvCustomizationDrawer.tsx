@@ -1,11 +1,13 @@
-import React, {useEffect} from 'react';
+import React, {useEffect, useRef} from 'react';
 import {
+  findNodeHandle,
   Platform,
   Pressable,
   ScrollView,
   StyleSheet,
   Switch,
   Text,
+  UIManager,
   View,
 } from 'react-native';
 import Animated, {
@@ -240,15 +242,24 @@ export const MpvCustomizationDrawer = ({
 
   const translateX = useSharedValue(420);
   const backdropOpacity = useSharedValue(0);
+  const activeTabRef = useRef<View>(null);
 
   useEffect(() => {
     if (visible) {
       backdropOpacity.value = withTiming(1, {duration: 200});
       translateX.value = withSpring(0, ALTSTREAM_SPRING.gentle);
-    } else {
-      backdropOpacity.value = withTiming(0, {duration: 180});
-      translateX.value = withTiming(420, {duration: 200});
+      const timer = setTimeout(() => {
+        const node = activeTabRef.current as any;
+        node?.focus?.();
+        const handle = findNodeHandle(node);
+        if (handle) {
+          UIManager.dispatchViewManagerCommand(handle, 'requestTVFocus', []);
+        }
+      }, 70);
+      return () => clearTimeout(timer);
     }
+    backdropOpacity.value = withTiming(0, {duration: 180});
+    translateX.value = withTiming(420, {duration: 200});
   }, [visible, backdropOpacity, translateX]);
 
   const backdropStyle = useAnimatedStyle(() => ({
@@ -265,6 +276,7 @@ export const MpvCustomizationDrawer = ({
   return !isTV || visible ? (
     <View
       pointerEvents={visible ? 'auto' : 'none'}
+      importantForAccessibility={visible ? 'auto' : 'no-hide-descendants'}
       style={[StyleSheet.absoluteFill, {zIndex: 120}]}>
       {/* Scrim Backdrop */}
       <Animated.View
@@ -277,6 +289,8 @@ export const MpvCustomizationDrawer = ({
           style={StyleSheet.absoluteFill}
           onPress={onClose}
           focusable={false}
+          isTVSelectable={false}
+          importantForAccessibility="no"
         />
       </Animated.View>
 
@@ -402,6 +416,7 @@ export const MpvCustomizationDrawer = ({
               return (
                 <TVFocusable
                   key={tab.key}
+                  ref={active ? activeTabRef : undefined}
                   registerScreenFocus={false}
                   hasTVPreferredFocus={visible && active}
                   onPress={() => onChangeTab(tab.key)}

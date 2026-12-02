@@ -135,7 +135,9 @@ export const SmartSkipOverlay = ({
           <BouncyPressable
             accessibilityRole="button"
             accessibilityLabel={pillLabel}
+            focusable={pillVisible}
             disabled={!pillVisible}
+            importantForAccessibility={pillVisible ? 'yes' : 'no-hide-descendants'}
             onPress={() => {
               if (!activeInterval) return;
               haptics.bouncySuccess();
@@ -188,7 +190,9 @@ export const SmartSkipOverlay = ({
           <BouncyPressable
             accessibilityRole="button"
             accessibilityLabel={`${displayToast.label}. Tap to undo`}
+            focusable={toastVisible}
             disabled={!toastVisible}
+            importantForAccessibility={toastVisible ? 'yes' : 'no-hide-descendants'}
             onPress={() => {
               if (!undoToast) return;
               haptics.softSelect();

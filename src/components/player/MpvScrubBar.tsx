@@ -1,5 +1,11 @@
-import React, {useCallback, useMemo, useRef, useState} from 'react';
-import {Image, Pressable, Text, View, type LayoutChangeEvent} from 'react-native';
+import React, {useCallback, useEffect, useMemo, useRef, useState} from 'react';
+import {
+  findNodeHandle,
+  Image,
+  Text,
+  View,
+  type LayoutChangeEvent,
+} from 'react-native';
 import Animated, {
   useAnimatedStyle,
   useSharedValue,
@@ -7,13 +13,16 @@ import Animated, {
   runOnJS,
 } from 'react-native-reanimated';
 import {Gesture, GestureDetector} from 'react-native-gesture-handler';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import LinearGradient from 'react-native-linear-gradient';
 import type {SkipInterval} from '../../lib/providers/types';
 import {
   normalizeAnySkipInterval,
   type NormalizedSkipInterval,
 } from '../../lib/player/skipTimes';
+import {isTV} from '../../lib/tv';
 import {ALTSTREAM_SPRING} from '../ui/altstreamTheme';
+import {BouncyPressable} from '../ui/BouncyPressable';
 import {haptics} from '../ui/haptics';
 import {formatMpvTime, MPV_PALETTE, type MpvGlassTokens} from './mpvTheme';
 
@@ -24,6 +33,10 @@ interface MpvScrubBarProps {
   isLive?: boolean;
   canSeek?: boolean;
   showTimeRemaining: boolean;
+  seekIntervalSec?: number;
+  nextFocusUp?: number | null;
+  nextFocusDown?: number | null;
+  onEntryHandle?: (handle: number | null) => void;
   onToggleTimer: () => void;
   onSeekCommit: (targetSec: number) => void;
   clearControlTimeout: () => void;
@@ -41,6 +54,10 @@ export const MpvScrubBar = ({
   isLive = false,
   canSeek = true,
   showTimeRemaining,
+  seekIntervalSec = 10,
+  nextFocusUp,
+  nextFocusDown,
+  onEntryHandle,
   onToggleTimer,
   onSeekCommit,
   clearControlTimeout,
@@ -57,6 +74,27 @@ export const MpvScrubBar = ({
   const thumbScale = useSharedValue(1);
   const trackGrow = useSharedValue(1);
   const dragRatioRef = useRef<number | null>(null);
+  const minusRef = useRef<View>(null);
+  const plusRef = useRef<View>(null);
+  const timerRef = useRef<View>(null);
+  const [handles, setHandles] = useState<{
+    minus?: number | null;
+    plus?: number | null;
+    timer?: number | null;
+  }>({});
+
+  const refreshHandles = useCallback(() => {
+    setHandles({
+      minus: findNodeHandle(minusRef.current),
+      plus: findNodeHandle(plusRef.current),
+      timer: findNodeHandle(timerRef.current),
+    });
+  }, []);
+
+  useEffect(() => {
+    const primary = handles.minus ?? handles.timer ?? null;
+    onEntryHandle?.(primary ?? null);
+  }, [handles.minus, handles.timer, onEntryHandle]);
 
   const safeDuration = Number.isFinite(duration) && duration > 0 ? duration : 0;
   const liveRatio =
@@ -201,6 +239,142 @@ export const MpvScrubBar = ({
     return formatMpvTime(safeDuration, safeDuration >= 3600);
   }, [isLive, safeDuration]);
 
+  const stepSeekBy = useCallback(
+    (deltaSec: number) => {
+      if (!canSeek || isLive || safeDuration <= 0) return;
+      onInteraction?.();
+      const target = Math.max(0, Math.min(safeDuration, currentTime + deltaSec));
+      onSeekCommit(target);
+      resetControlTimeout();
+    },
+    [
+      canSeek,
+      currentTime,
+      isLive,
+      onInteraction,
+      onSeekCommit,
+      resetControlTimeout,
+      safeDuration,
+    ],
+  );
+
+  const trackView = (
+    <View
+      onLayout={handleLayout}
+      style={{
+        flex: 1,
+        height: 34,
+        justifyContent: 'center',
+      }}>
+      <Animated.View
+        style={[
+          {
+            width: '100%',
+            height: 6,
+            borderRadius: 999,
+            backgroundColor: tokens.trackBg,
+            overflow: 'hidden',
+          },
+          trackAnimatedStyle,
+        ]}>
+        {/* Buffered segment */}
+        <View
+          style={{
+            position: 'absolute',
+            top: 0,
+            left: 0,
+            bottom: 0,
+            width: `${Math.round(cachedRatio * 1000) / 10}%` as `${number}%`,
+            backgroundColor: tokens.isDark
+              ? 'rgba(255, 255, 255, 0.28)'
+              : 'rgba(14, 165, 233, 0.22)',
+            borderRadius: 999,
+          }}
+        />
+
+        {/* Skip interval chapter markers */}
+        {safeDuration > 0 &&
+          skips?.map((rawSkip, idx) => {
+            const skip = normalizeAnySkipInterval(rawSkip);
+            if (!skip) return null;
+            const startPct = Math.max(
+              0,
+              Math.min(100, (skip.startTime / safeDuration) * 100),
+            );
+            const endPct = Math.max(
+              startPct,
+              Math.min(100, (skip.endTime / safeDuration) * 100),
+            );
+            const widthPct = endPct - startPct;
+            if (widthPct <= 0.2) return null;
+            const markerColor =
+              skip.type === 'recap'
+                ? 'rgba(56, 189, 248, 0.65)'
+                : skip.type === 'ed' || skip.type === 'outro'
+                  ? 'rgba(244, 63, 94, 0.62)'
+                  : 'rgba(245, 158, 11, 0.62)';
+            return (
+              <View
+                key={`${skip.type}-${idx}`}
+                style={{
+                  position: 'absolute',
+                  top: 0,
+                  bottom: 0,
+                  left: `${startPct}%` as `${number}%`,
+                  width: `${widthPct}%` as `${number}%`,
+                  backgroundColor: markerColor,
+                }}
+              />
+            );
+          })}
+
+        {/* Sky-Blue-to-Emerald active progress */}
+        <View
+          style={{
+            position: 'absolute',
+            top: 0,
+            left: 0,
+            bottom: 0,
+            width: `${Math.round(activeRatio * 1000) / 10}%` as `${number}%`,
+            borderRadius: 999,
+            overflow: 'hidden',
+          }}>
+          <LinearGradient
+            colors={[MPV_PALETTE.sky, MPV_PALETTE.emerald]}
+            start={{x: 0, y: 0}}
+            end={{x: 1, y: 0}}
+            style={{flex: 1}}
+          />
+        </View>
+      </Animated.View>
+
+      {/* Spring-enlarging thumb */}
+      {!isLive && barWidth > 0 && (
+        <Animated.View
+          pointerEvents="none"
+          style={[
+            {
+              position: 'absolute',
+              left: Math.max(-8, Math.min(barWidth - 8, thumbLeftPx - 8)),
+              width: 16,
+              height: 16,
+              borderRadius: 8,
+              backgroundColor: '#FFFFFF',
+              borderWidth: 2.5,
+              borderColor: MPV_PALETTE.emerald,
+              shadowColor: MPV_PALETTE.sky,
+              shadowOffset: {width: 0, height: 2},
+              shadowOpacity: 0.55,
+              shadowRadius: 4,
+              elevation: 5,
+            },
+            thumbAnimatedStyle,
+          ]}
+        />
+      )}
+    </View>
+  );
+
   return (
     <View style={{width: '100%'}}>
       {/* Floating scrub time + optional thumbnail bubble while dragging */}
@@ -262,128 +436,79 @@ export const MpvScrubBar = ({
         style={{
           flexDirection: 'row',
           alignItems: 'center',
-          gap: 12,
+          gap: 10,
         }}>
-        {/* Interactive track */}
-        <GestureDetector gesture={scrubGesture}>
-          <View
-            onLayout={handleLayout}
+        {isTV && canSeek && !isLive && safeDuration > 0 && (
+          <BouncyPressable
+            ref={minusRef}
+            onLayout={refreshHandles}
+            onFocus={resetControlTimeout}
+            nextFocusUp={nextFocusUp ?? undefined}
+            nextFocusDown={nextFocusDown ?? undefined}
+            nextFocusRight={handles.plus ?? handles.timer ?? undefined}
+            accessibilityRole="button"
+            accessibilityLabel={`Seek backward ${seekIntervalSec} seconds`}
+            focusBorderColor={tokens.iconAmber}
+            onPress={() => stepSeekBy(-seekIntervalSec)}
             style={{
-              flex: 1,
-              height: 34,
+              width: 30,
+              height: 30,
+              borderRadius: 15,
+              alignItems: 'center',
               justifyContent: 'center',
+              backgroundColor: tokens.chipBg,
+              borderWidth: 1,
+              borderColor: tokens.border,
             }}>
-            <Animated.View
-              style={[
-                {
-                  width: '100%',
-                  height: 6,
-                  borderRadius: 999,
-                  backgroundColor: tokens.trackBg,
-                  overflow: 'hidden',
-                },
-                trackAnimatedStyle,
-              ]}>
-              {/* Buffered segment */}
-              <View
-                style={{
-                  position: 'absolute',
-                  top: 0,
-                  left: 0,
-                  bottom: 0,
-                  width: `${Math.round(cachedRatio * 1000) / 10}%` as `${number}%`,
-                  backgroundColor: tokens.isDark
-                    ? 'rgba(255, 255, 255, 0.28)'
-                    : 'rgba(14, 165, 233, 0.22)',
-                  borderRadius: 999,
-                }}
-              />
+            <Ionicons name="play-back" size={14} color={tokens.iconAmber} />
+          </BouncyPressable>
+        )}
 
-              {/* Skip interval chapter markers */}
-              {safeDuration > 0 &&
-                skips?.map((rawSkip, idx) => {
-                  const skip = normalizeAnySkipInterval(rawSkip);
-                  if (!skip) return null;
-                  const startPct = Math.max(
-                    0,
-                    Math.min(100, (skip.startTime / safeDuration) * 100),
-                  );
-                  const endPct = Math.max(
-                    startPct,
-                    Math.min(100, (skip.endTime / safeDuration) * 100),
-                  );
-                  const widthPct = endPct - startPct;
-                  if (widthPct <= 0.2) return null;
-                  const markerColor =
-                    skip.type === 'recap'
-                      ? 'rgba(56, 189, 248, 0.65)'
-                      : skip.type === 'ed' || skip.type === 'outro'
-                        ? 'rgba(244, 63, 94, 0.62)'
-                        : 'rgba(245, 158, 11, 0.62)';
-                  return (
-                    <View
-                      key={`${skip.type}-${idx}`}
-                      style={{
-                        position: 'absolute',
-                        top: 0,
-                        bottom: 0,
-                        left: `${startPct}%` as `${number}%`,
-                        width: `${widthPct}%` as `${number}%`,
-                        backgroundColor: markerColor,
-                      }}
-                    />
-                  );
-                })}
+        {/* Interactive track */}
+        {isTV ? (
+          <View style={{flex: 1}}>{trackView}</View>
+        ) : (
+          <GestureDetector gesture={scrubGesture}>{trackView}</GestureDetector>
+        )}
 
-              {/* Sky-Blue-to-Emerald active progress */}
-              <View
-                style={{
-                  position: 'absolute',
-                  top: 0,
-                  left: 0,
-                  bottom: 0,
-                  width: `${Math.round(activeRatio * 1000) / 10}%` as `${number}%`,
-                  borderRadius: 999,
-                  overflow: 'hidden',
-                }}>
-                <LinearGradient
-                  colors={[MPV_PALETTE.sky, MPV_PALETTE.emerald]}
-                  start={{x: 0, y: 0}}
-                  end={{x: 1, y: 0}}
-                  style={{flex: 1}}
-                />
-              </View>
-            </Animated.View>
-
-            {/* Spring-enlarging thumb */}
-            {!isLive && barWidth > 0 && (
-              <Animated.View
-                pointerEvents="none"
-                style={[
-                  {
-                    position: 'absolute',
-                    left: Math.max(-8, Math.min(barWidth - 8, thumbLeftPx - 8)),
-                    width: 16,
-                    height: 16,
-                    borderRadius: 8,
-                    backgroundColor: '#FFFFFF',
-                    borderWidth: 2.5,
-                    borderColor: MPV_PALETTE.emerald,
-                    shadowColor: MPV_PALETTE.sky,
-                    shadowOffset: {width: 0, height: 2},
-                    shadowOpacity: 0.55,
-                    shadowRadius: 4,
-                    elevation: 5,
-                  },
-                  thumbAnimatedStyle,
-                ]}
-              />
-            )}
-          </View>
-        </GestureDetector>
+        {isTV && canSeek && !isLive && safeDuration > 0 && (
+          <BouncyPressable
+            ref={plusRef}
+            onLayout={refreshHandles}
+            onFocus={resetControlTimeout}
+            nextFocusUp={nextFocusUp ?? undefined}
+            nextFocusDown={nextFocusDown ?? undefined}
+            nextFocusLeft={handles.minus ?? undefined}
+            nextFocusRight={handles.timer ?? undefined}
+            accessibilityRole="button"
+            accessibilityLabel={`Seek forward ${seekIntervalSec} seconds`}
+            focusBorderColor={tokens.iconSky}
+            onPress={() => stepSeekBy(seekIntervalSec)}
+            style={{
+              width: 30,
+              height: 30,
+              borderRadius: 15,
+              alignItems: 'center',
+              justifyContent: 'center',
+              backgroundColor: tokens.chipBg,
+              borderWidth: 1,
+              borderColor: tokens.border,
+            }}>
+            <Ionicons name="play-forward" size={14} color={tokens.iconSky} />
+          </BouncyPressable>
+        )}
 
         {/* Tappable Timestamp: Elapsed / Total <-> -Remaining / Total */}
-        <Pressable
+        <BouncyPressable
+          ref={timerRef}
+          onLayout={refreshHandles}
+          onFocus={resetControlTimeout}
+          nextFocusUp={nextFocusUp ?? undefined}
+          nextFocusDown={nextFocusDown ?? undefined}
+          nextFocusLeft={handles.plus ?? handles.minus ?? undefined}
+          accessibilityRole="button"
+          accessibilityLabel={isLive ? 'Live indicator' : 'Toggle remaining time'}
+          focusBorderColor={tokens.iconSky}
           onPress={() => {
             haptics.lightTap();
             onInteraction?.();
@@ -408,7 +533,7 @@ export const MpvScrubBar = ({
             }}>
             {isLive ? '● LIVE' : `${leftTimeText} / ${totalTimeText}`}
           </Text>
-        </Pressable>
+        </BouncyPressable>
       </View>
     </View>
   );

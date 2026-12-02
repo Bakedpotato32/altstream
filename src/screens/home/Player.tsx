@@ -62,7 +62,7 @@ import {SystemBars} from 'react-native-edge-to-edge';
 import VideoPlayer from '../../components/media-console';
 import {playPauseRef} from '../../components/media-console/components/PlayPause/PlayPause';
 import {Back} from '../../components/media-console/components/Back';
-import {useFocusEffect, useNavigation} from '@react-navigation/native';
+import {useFocusEffect, useIsFocused, useNavigation} from '@react-navigation/native';
 import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import {
@@ -194,7 +194,13 @@ import ReactNativeHapticFeedback from 'react-native-haptic-feedback';
 import {syncParallelStreaming} from '../../lib/parallelStreaming';
 import {EpisodeLink, SkipInterval, Stream} from '../../lib/providers/types';
 import {getValidImageUri} from '../../components/EpisodeRowContent';
-import {isTV, usePlayerTVControls, useTVRemote} from '../../lib/tv';
+import {
+  isTV,
+  useNativeRemoteKeys,
+  usePlayerTVControls,
+  useTVRemote,
+  type AltStreamRemoteKeyEvent,
+} from '../../lib/tv';
 import {TVFocusable, TVFocusGuide} from '../../components/tv';
 import AutoNextOverlay from '../../components/AutoNextOverlay';
 import {
@@ -714,6 +720,12 @@ const Player = ({route}: Props): React.JSX.Element => {
   }, [dynamicInfoAccentEnabled, hourglassArtwork, primary]);
   const provider = useContentStore(state => state.provider);
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
+  const isScreenFocused = useIsFocused();
+  const [hudInitialFocus, setHudInitialFocus] = useState<'default' | 'settings'>(
+    'default',
+  );
+  const hudPausedRef = useRef(false);
+  const lastBackEventRef = useRef(0);
   const visibleInstalledProviders = useVisibleInstalledProviders();
   const priorityProviderKeys = useDiscoveryStore(
     state => state.priorityProviderKeys,
@@ -1500,15 +1512,16 @@ const Player = ({route}: Props): React.JSX.Element => {
   );
 
   const togglePlayPauseViaRemote = useCallback(
-    (showBadge = true) => {
+    (showBadge = true, forcedPaused?: boolean) => {
       const now = Date.now();
-      if (now - lastSurfaceToggleRef.current < 180) {
+      if (now - lastSurfaceToggleRef.current < 160) {
         return;
       }
       lastSurfaceToggleRef.current = now;
       if (isTV) {
         setIsPaused(prev => {
-          const nextPaused = !prev;
+          const nextPaused =
+            forcedPaused !== undefined ? forcedPaused : !prev;
           if (showBadge) {
             showRemoteDeltaBadge(
               nextPaused ? 'Paused' : 'Playing',
@@ -1523,7 +1536,26 @@ const Player = ({route}: Props): React.JSX.Element => {
           return nextPaused;
         });
       } else {
-        hudTogglePlayPauseRef.current?.();
+        const nextPaused =
+          forcedPaused !== undefined ? forcedPaused : !hudPausedRef.current;
+        if (forcedPaused === true) {
+          playerRef.current?.pause?.();
+        } else if (forcedPaused === false) {
+          playerRef.current?.resume?.();
+        } else {
+          hudTogglePlayPauseRef.current?.();
+        }
+        if (showBadge) {
+          showRemoteDeltaBadge(
+            nextPaused ? 'Paused' : 'Playing',
+            nextPaused ? 'pause' : 'play-arrow',
+            nextPaused
+              ? ALTSTREAM_COLORS.accents.amber
+              : ALTSTREAM_COLORS.accents.emerald,
+            undefined,
+            850,
+          );
+        }
       }
       if (showControls) {
         hudResetTimeoutRef.current?.();
@@ -1645,7 +1677,10 @@ const Player = ({route}: Props): React.JSX.Element => {
         }
       }
     },
-    !streamLoading && localDecision !== 'pending',
+    Platform.OS !== 'android' &&
+      isScreenFocused &&
+      !streamLoading &&
+      localDecision !== 'pending',
     true,
   );
 
@@ -3572,47 +3607,46 @@ const Player = ({route}: Props): React.JSX.Element => {
     navigation.goBack();
   }, [exitFullScreen, flushProgress, navigation]);
 
-  useEffect(() => {
-    const subscription = BackHandler.addEventListener(
-      'hardwareBackPress',
-      () => {
-        if (mpvDrawerOpen) {
-          setMpvDrawerOpen(false);
-          return true;
-        }
-        if (editingControls) {
-          setEditingControls(false);
-          setShowControls(true);
-          return true;
-        }
-        if (showMoreControls) {
-          setShowMoreControls(false);
-          return true;
-        }
-        if (isTV && scrubPosition !== null) {
-          cancelScrub();
-          return true;
-        }
-        if (showEpisodeSidebar) {
-          setShowEpisodeSidebar(false);
-          return true;
-        }
-        if (showSettings) {
-          setShowSettings(false);
-          return true;
-        }
-        if (isTV && showControls) {
-          setShowControls(false);
-          return true;
-        }
-        exitPlaybackCleanly();
-        return true;
-      },
-    );
-
-    return () => {
-      subscription.remove();
-    };
+  const handleRemoteBack = useCallback(() => {
+    const now = Date.now();
+    if (now - lastBackEventRef.current < 120) {
+      return true;
+    }
+    lastBackEventRef.current = now;
+    if (mpvDrawerOpen) {
+      setHudInitialFocus('settings');
+      setMpvDrawerOpen(false);
+      setShowControls(true);
+      return true;
+    }
+    if (editingControls) {
+      setEditingControls(false);
+      setShowControls(true);
+      return true;
+    }
+    if (showMoreControls) {
+      setShowMoreControls(false);
+      setShowControls(true);
+      return true;
+    }
+    if (isTV && scrubPosition !== null) {
+      cancelScrub();
+      return true;
+    }
+    if (showEpisodeSidebar) {
+      setShowEpisodeSidebar(false);
+      return true;
+    }
+    if (showSettings) {
+      setShowSettings(false);
+      return true;
+    }
+    if (showControls) {
+      setShowControls(false);
+      return true;
+    }
+    exitPlaybackCleanly();
+    return true;
   }, [
     cancelScrub,
     editingControls,
@@ -3625,6 +3659,125 @@ const Player = ({route}: Props): React.JSX.Element => {
     showMoreControls,
     showSettings,
   ]);
+
+  const playerRemoteActive =
+    isScreenFocused &&
+    !isCasting &&
+    !streamLoading &&
+    !streamError &&
+    !playbackError &&
+    localDecision !== 'pending';
+  const interceptDpadWhenHidden =
+    playerRemoteActive &&
+    !showControls &&
+    !mpvDrawerOpen &&
+    !showSettings &&
+    !showEpisodeSidebar &&
+    !autoNextVisible &&
+    !editingControls &&
+    !showMoreControls &&
+    !isPlayerLocked;
+
+  const handleNativeRemoteKey = useCallback(
+    (evt: AltStreamRemoteKeyEvent) => {
+      const key = evt.key;
+      if (key === 'BACK') {
+        handleRemoteBack();
+        return;
+      }
+      if (
+        isCasting ||
+        isPlayerLocked ||
+        editingControls ||
+        showMoreControls ||
+        autoNextVisible ||
+        showSettings ||
+        showEpisodeSidebar
+      ) {
+        return;
+      }
+      if (key === 'MENU') {
+        if (mpvDrawerOpen) {
+          setHudInitialFocus('settings');
+          setMpvDrawerOpen(false);
+          setShowControls(true);
+        } else {
+          setHudInitialFocus('default');
+          setMpvDrawerOpen(true);
+        }
+        return;
+      }
+      if (mpvDrawerOpen) {
+        return;
+      }
+      const step = Math.max(1, seekIntervalSec || 10);
+      if (key === 'MEDIA_PLAY_PAUSE') {
+        if (evt.mediaAction === 'play') {
+          togglePlayPauseViaRemote(true, false);
+        } else if (evt.mediaAction === 'pause') {
+          togglePlayPauseViaRemote(true, true);
+        } else {
+          togglePlayPauseViaRemote(true);
+        }
+        return;
+      }
+      if (key === 'MEDIA_REWIND') {
+        performRemoteSeek(-step);
+        return;
+      }
+      if (key === 'MEDIA_FAST_FORWARD') {
+        performRemoteSeek(step);
+        return;
+      }
+
+      // When HUD is hidden, handle D-pad shortcuts directly
+      if (!showControls) {
+        if (key === 'DPAD_CENTER') {
+          togglePlayPauseViaRemote(true);
+        } else if (key === 'DPAD_LEFT') {
+          performRemoteSeek(-step);
+        } else if (key === 'DPAD_RIGHT') {
+          performRemoteSeek(step);
+        } else if (key === 'DPAD_UP' || key === 'DPAD_DOWN') {
+          setHudInitialFocus('default');
+          setShowControls(true);
+        }
+      }
+    },
+    [
+      autoNextVisible,
+      editingControls,
+      handleRemoteBack,
+      isCasting,
+      isPlayerLocked,
+      mpvDrawerOpen,
+      performRemoteSeek,
+      seekIntervalSec,
+      setShowControls,
+      showControls,
+      showEpisodeSidebar,
+      showMoreControls,
+      showSettings,
+      togglePlayPauseViaRemote,
+    ],
+  );
+
+  useNativeRemoteKeys(
+    handleNativeRemoteKey,
+    playerRemoteActive,
+    interceptDpadWhenHidden,
+  );
+
+  useEffect(() => {
+    const subscription = BackHandler.addEventListener(
+      'hardwareBackPress',
+      handleRemoteBack,
+    );
+
+    return () => {
+      subscription.remove();
+    };
+  }, [handleRemoteBack]);
 
   // Reset track selections when stream changes
   useEffect(() => {
@@ -4522,6 +4675,7 @@ const Player = ({route}: Props): React.JSX.Element => {
 
   const openMpvDrawerTab = useCallback(
     (tab: MpvDrawerTab = 'video') => {
+      setHudInitialFocus('default');
       setMpvDrawerTab(tab);
       setMpvDrawerOpen(true);
     },
@@ -4535,6 +4689,7 @@ const Player = ({route}: Props): React.JSX.Element => {
       subtitleSyncRef.current.rate = playbackRate;
       hudResetTimeoutRef.current = hud.resetControlTimeout;
       hudTogglePlayPauseRef.current = hud.togglePlayPause;
+      hudPausedRef.current = hud.paused;
       const resolvedTitle =
         route.params?.primaryTitle && route.params.primaryTitle.length > 52
           ? route.params.primaryTitle.slice(0, 52) + '...'
@@ -4548,6 +4703,7 @@ const Player = ({route}: Props): React.JSX.Element => {
             !showSettings &&
             !showEpisodeSidebar
           }
+          initialFocusTarget={hudInitialFocus}
           isLocked={isPlayerLocked}
           showUnlockButton={showUnlockButton}
           onLockedTap={handleLockedScreenTap}
@@ -4627,6 +4783,7 @@ const Player = ({route}: Props): React.JSX.Element => {
     },
     [
       isPaused,
+      hudInitialFocus,
       route.params?.primaryTitle,
       mpvDrawerOpen,
       showSettings,
@@ -5033,11 +5190,10 @@ const Player = ({route}: Props): React.JSX.Element => {
         !showControls && (
           <Pressable
             ref={videoSurfaceTVRef}
-            accessibilityRole="button"
-            accessibilityLabel="Video. Center toggles play or pause. Left and right skip ten seconds. Up or down opens HUD."
-            hasTVPreferredFocus
-            focusable
-            isTVSelectable
+            accessible={false}
+            focusable={false}
+            isTVSelectable={false}
+            importantForAccessibility="no"
             onPress={handleVideoSurfaceSelect}
             style={{
               position: 'absolute',
@@ -5619,6 +5775,7 @@ const Player = ({route}: Props): React.JSX.Element => {
           activeTab={mpvDrawerTab}
           onChangeTab={setMpvDrawerTab}
           onClose={() => {
+            setHudInitialFocus('settings');
             setMpvDrawerOpen(false);
             setShowControls(true);
           }}

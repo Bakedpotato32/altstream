@@ -169,6 +169,7 @@ allprojects {
       'AnimatedSplashPackage()',
       'EpisodeCheckPackage()',
       'DeviceBatteryPackage()',
+      'RemoteKeyPackage()',
     ];
 
     for (const pkg of packagesToAdd) {

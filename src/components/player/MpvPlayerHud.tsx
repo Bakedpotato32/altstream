@@ -1,17 +1,21 @@
-import React, {useEffect, useMemo, useState} from 'react';
+import React, {useCallback, useEffect, useMemo, useRef, useState} from 'react';
 import {
   ActivityIndicator,
+  findNodeHandle,
   NativeModules,
   Platform,
   Pressable,
   ScrollView,
   StyleSheet,
   Text,
+  UIManager,
   View,
   type StyleProp,
   type ViewStyle,
 } from 'react-native';
 import Animated, {
+  FadeIn,
+  FadeOut,
   useAnimatedStyle,
   withTiming,
 } from 'react-native-reanimated';
@@ -37,6 +41,7 @@ export type MpvDrawerTab = 'video' | 'playback' | 'subtitles' | 'audio' | 'hud';
 
 export interface MpvPlayerHudProps {
   visible: boolean;
+  initialFocusTarget?: 'default' | 'settings';
   isLocked: boolean;
   showUnlockButton: boolean;
   onLockedTap: () => void;
@@ -105,6 +110,7 @@ const formatClockTime = () => {
 
 export const MpvPlayerHud = ({
   visible,
+  initialFocusTarget = 'default',
   isLocked,
   showUnlockButton,
   onLockedTap,
@@ -236,6 +242,64 @@ export const MpvPlayerHud = ({
     return null;
   }, [skips, currentTime]);
 
+  const preferSettingsFocus = visible && !isLocked && initialFocusTarget === 'settings';
+  const preferSkipFocus =
+    visible &&
+    !isLocked &&
+    !preferSettingsFocus &&
+    Boolean(activeSkipInterval) &&
+    !isLive &&
+    canSeek;
+  const preferPlayPauseFocus =
+    visible && !isLocked && !preferSettingsFocus && !preferSkipFocus;
+
+  // Refs & explicit Android TV D-pad focus handles across Top Bar, Center, Scrub Bar, and Dock
+  const backRef = useRef<View>(null);
+  const pipRef = useRef<View>(null);
+  const castRef = useRef<View>(null);
+  const settingsGearRef = useRef<View>(null);
+  const centerPrevEpRef = useRef<View>(null);
+  const rewindRef = useRef<View>(null);
+  const playPauseRef = useRef<View>(null);
+  const forwardRef = useRef<View>(null);
+  const centerNextEpRef = useRef<View>(null);
+  const skipIntroRef = useRef<View>(null);
+  const speedRef = useRef<View>(null);
+  const audioRef = useRef<View>(null);
+  const subtitlesRef = useRef<View>(null);
+  const aspectRef = useRef<View>(null);
+  const sourceRef = useRef<View>(null);
+  const episodesRef = useRef<View>(null);
+  const dockPrevEpRef = useRef<View>(null);
+  const dockNextEpRef = useRef<View>(null);
+
+  const [handles, setHandles] = useState<Record<string, number | null>>({});
+  const [scrubEntryHandle, setScrubEntryHandle] = useState<number | null>(null);
+
+  const registerHandle = useCallback((key: string, node: View | null) => {
+    const handle = node ? findNodeHandle(node) : null;
+    setHandles(prev => (prev[key] === handle ? prev : {...prev, [key]: handle}));
+  }, []);
+
+  useEffect(() => {
+    if (!visible || isLocked) return;
+    const timer = setTimeout(() => {
+      const target = preferSettingsFocus
+        ? settingsGearRef.current
+        : preferSkipFocus
+          ? skipIntroRef.current
+          : playPauseRef.current;
+      if (target) {
+        (target as any).focus?.();
+        const node = findNodeHandle(target);
+        if (node) {
+          UIManager.dispatchViewManagerCommand(node, 'requestTVFocus', []);
+        }
+      }
+    }, 60);
+    return () => clearTimeout(timer);
+  }, [visible, isLocked, preferSettingsFocus, preferSkipFocus]);
+
   const skipButtonLabel = useMemo(() => {
     if (activeSkipInterval) {
       return getSkipActionLabel(activeSkipInterval.type);
@@ -261,6 +325,9 @@ export const MpvPlayerHud = ({
   if (isLocked) {
     return (
       <Pressable
+        focusable={false}
+        isTVSelectable={false}
+        importantForAccessibility="no"
         onPress={onLockedTap}
         style={[StyleSheet.absoluteFill, {zIndex: 95}]}>
         {showUnlockButton && (
@@ -319,6 +386,11 @@ export const MpvPlayerHud = ({
     );
   }
 
+  // Conditionally unmount interactive HUD controls when hidden so invisible buttons never trap D-pad focus
+  if (!visible) {
+    return null;
+  }
+
   const batteryColor =
     battery.isCharging || battery.level >= 50
       ? MPV_PALETTE.emerald
@@ -329,6 +401,51 @@ export const MpvPlayerHud = ({
   const bufferAheadSec = Math.max(0, Math.round(cachedDuration - currentTime));
   const horizontalPad = Math.max(16, insets.left + 8, insets.right + 8);
   const tvCanFocus = visible && !isLocked;
+
+  const topOrder = [
+    'back',
+    ...(canPip && Platform.OS === 'android' ? ['pip'] : []),
+    ...(canCast ? ['cast'] : []),
+    'settingsGear',
+  ];
+  const centerOrder = [
+    ...(hasPreviousEpisode ? ['centerPrevEp'] : []),
+    'rewind',
+    'playPause',
+    'forward',
+    ...(hasNextEpisode ? ['centerNextEp'] : []),
+  ];
+  const dockOrder = [
+    ...(!isLive && canSeek ? ['skipIntro'] : []),
+    'speed',
+    'audio',
+    'subtitles',
+    'aspect',
+    ...(hasMultipleSources ? ['source'] : []),
+    ...(hasEpisodesList ? ['episodes'] : []),
+    ...(hasPreviousEpisode ? ['dockPrevEp'] : []),
+    ...(hasNextEpisode ? ['dockNextEp'] : []),
+  ];
+
+  const topNeighbor = (key: string, dir: -1 | 1) => {
+    const idx = topOrder.indexOf(key);
+    return idx >= 0 ? handles[topOrder[idx + dir]] ?? null : null;
+  };
+  const centerNeighbor = (key: string, dir: -1 | 1) => {
+    const idx = centerOrder.indexOf(key);
+    return idx >= 0 ? handles[centerOrder[idx + dir]] ?? null : null;
+  };
+  const dockNeighbor = (key: string, dir: -1 | 1) => {
+    const idx = dockOrder.indexOf(key);
+    return idx >= 0 ? handles[dockOrder[idx + dir]] ?? null : null;
+  };
+
+  const dockFirstHandle = handles[dockOrder[0]] ?? null;
+  const centerDownHandle = scrubEntryHandle ?? dockFirstHandle ?? null;
+  const dockUpHandle = scrubEntryHandle ?? handles.playPause ?? null;
+  const topLeftDownHandle = handles.centerPrevEp ?? handles.rewind ?? handles.playPause ?? null;
+  const topRightDownHandle = handles.forward ?? handles.playPause ?? null;
+  const topSettingsHandle = handles.settingsGear ?? handles.back ?? null;
 
   const hudBody = (
     <>
@@ -386,6 +503,10 @@ export const MpvPlayerHud = ({
               gap: 8,
             }}>
             <HudPressable
+              ref={backRef}
+              onLayout={() => registerHandle('back', backRef.current)}
+              nextFocusRight={topNeighbor('back', 1)}
+              nextFocusDown={topLeftDownHandle}
               disabled={isTV && !tvCanFocus}
               onFocus={resetControlTimeout}
               borderRadius={20}
@@ -562,6 +683,11 @@ export const MpvPlayerHud = ({
             {/* PiP Button */}
             {canPip && Platform.OS === 'android' && (
               <HudPressable
+                ref={pipRef}
+                onLayout={() => registerHandle('pip', pipRef.current)}
+                nextFocusLeft={topNeighbor('pip', -1)}
+                nextFocusRight={topNeighbor('pip', 1)}
+                nextFocusDown={topRightDownHandle}
                 disabled={isTV && !tvCanFocus}
                 onFocus={resetControlTimeout}
                 borderRadius={19}
@@ -596,6 +722,11 @@ export const MpvPlayerHud = ({
             {/* Cast Button */}
             {canCast && (
               <HudPressable
+                ref={castRef}
+                onLayout={() => registerHandle('cast', castRef.current)}
+                nextFocusLeft={topNeighbor('cast', -1)}
+                nextFocusRight={topNeighbor('cast', 1)}
+                nextFocusDown={topRightDownHandle}
                 disabled={isTV && !tvCanFocus}
                 onFocus={resetControlTimeout}
                 borderRadius={19}
@@ -656,6 +787,11 @@ export const MpvPlayerHud = ({
 
             {/* Quick Settings Gear */}
             <HudPressable
+              ref={settingsGearRef}
+              onLayout={() => registerHandle('settingsGear', settingsGearRef.current)}
+              hasTVPreferredFocus={preferSettingsFocus}
+              nextFocusLeft={topNeighbor('settingsGear', -1)}
+              nextFocusDown={topRightDownHandle}
               disabled={isTV && !tvCanFocus}
               onFocus={resetControlTimeout}
               borderRadius={19}
@@ -746,6 +882,11 @@ export const MpvPlayerHud = ({
         }}>
         {hasPreviousEpisode && (
           <HudPressable
+            ref={centerPrevEpRef}
+            onLayout={() => registerHandle('centerPrevEp', centerPrevEpRef.current)}
+            nextFocusRight={centerNeighbor('centerPrevEp', 1)}
+            nextFocusUp={handles.back ?? null}
+            nextFocusDown={centerDownHandle}
             disabled={isTV && !tvCanFocus}
             onFocus={resetControlTimeout}
             borderRadius={22}
@@ -778,6 +919,12 @@ export const MpvPlayerHud = ({
         )}
 
         <HudPressable
+          ref={rewindRef}
+          onLayout={() => registerHandle('rewind', rewindRef.current)}
+          nextFocusLeft={centerNeighbor('rewind', -1)}
+          nextFocusRight={centerNeighbor('rewind', 1)}
+          nextFocusUp={handles.back ?? null}
+          nextFocusDown={centerDownHandle}
           disabled={isTV && !tvCanFocus}
           onFocus={resetControlTimeout}
           borderRadius={24}
@@ -819,9 +966,15 @@ export const MpvPlayerHud = ({
 
         {/* Center Play / Pause / Buffering Glass Circle */}
         <HudPressable
+          ref={playPauseRef}
+          onLayout={() => registerHandle('playPause', playPauseRef.current)}
+          nextFocusLeft={centerNeighbor('playPause', -1)}
+          nextFocusRight={centerNeighbor('playPause', 1)}
+          nextFocusUp={topSettingsHandle}
+          nextFocusDown={centerDownHandle}
           disabled={isTV && !tvCanFocus}
           onFocus={resetControlTimeout}
-          hasTVPreferredFocus={isTV && tvCanFocus}
+          hasTVPreferredFocus={preferPlayPauseFocus}
           borderRadius={36}
           pressScale={0.9}
           accessibilityLabel={paused ? 'Play' : 'Pause'}
@@ -866,6 +1019,12 @@ export const MpvPlayerHud = ({
         </HudPressable>
 
         <HudPressable
+          ref={forwardRef}
+          onLayout={() => registerHandle('forward', forwardRef.current)}
+          nextFocusLeft={centerNeighbor('forward', -1)}
+          nextFocusRight={centerNeighbor('forward', 1)}
+          nextFocusUp={topSettingsHandle}
+          nextFocusDown={centerDownHandle}
           disabled={isTV && !tvCanFocus}
           onFocus={resetControlTimeout}
           borderRadius={24}
@@ -903,6 +1062,11 @@ export const MpvPlayerHud = ({
 
         {hasNextEpisode && (
           <HudPressable
+            ref={centerNextEpRef}
+            onLayout={() => registerHandle('centerNextEp', centerNextEpRef.current)}
+            nextFocusLeft={centerNeighbor('centerNextEp', -1)}
+            nextFocusUp={topSettingsHandle}
+            nextFocusDown={centerDownHandle}
             disabled={isTV && !tvCanFocus}
             onFocus={resetControlTimeout}
             borderRadius={22}
@@ -979,6 +1143,10 @@ export const MpvPlayerHud = ({
             isLive={isLive}
             canSeek={canSeek}
             showTimeRemaining={showTimeRemaining}
+            seekIntervalSec={seekIntervalSec}
+            nextFocusUp={handles.playPause ?? null}
+            nextFocusDown={dockFirstHandle}
+            onEntryHandle={setScrubEntryHandle}
             onToggleTimer={onToggleTimer}
             onSeekCommit={onSeekCommit}
             clearControlTimeout={clearControlTimeout}
@@ -1009,6 +1177,12 @@ export const MpvPlayerHud = ({
               {/* Skip Intro Pill */}
               {!isLive && canSeek && (
                 <HudPressable
+                  ref={skipIntroRef}
+                  onLayout={() => registerHandle('skipIntro', skipIntroRef.current)}
+                  hasTVPreferredFocus={preferSkipFocus}
+                  nextFocusLeft={dockNeighbor('skipIntro', -1)}
+                  nextFocusRight={dockNeighbor('skipIntro', 1)}
+                  nextFocusUp={dockUpHandle}
                   disabled={isTV && !tvCanFocus}
                   onFocus={resetControlTimeout}
                   borderRadius={999}
@@ -1045,6 +1219,11 @@ export const MpvPlayerHud = ({
 
               {/* Speed Pill */}
               <QuickActionPill
+                ref={speedRef}
+                onLayout={() => registerHandle('speed', speedRef.current)}
+                nextFocusLeft={dockNeighbor('speed', -1)}
+                nextFocusRight={dockNeighbor('speed', 1)}
+                nextFocusUp={dockUpHandle}
                 disabled={isTV && !tvCanFocus}
                 onFocus={resetControlTimeout}
                 icon="speedometer-outline"
@@ -1059,6 +1238,11 @@ export const MpvPlayerHud = ({
 
               {/* Audio Tracks Pill */}
               <QuickActionPill
+                ref={audioRef}
+                onLayout={() => registerHandle('audio', audioRef.current)}
+                nextFocusLeft={dockNeighbor('audio', -1)}
+                nextFocusRight={dockNeighbor('audio', 1)}
+                nextFocusUp={dockUpHandle}
                 disabled={isTV && !tvCanFocus}
                 onFocus={resetControlTimeout}
                 icon="volume-high-outline"
@@ -1073,6 +1257,11 @@ export const MpvPlayerHud = ({
 
               {/* Subtitles Pill */}
               <QuickActionPill
+                ref={subtitlesRef}
+                onLayout={() => registerHandle('subtitles', subtitlesRef.current)}
+                nextFocusLeft={dockNeighbor('subtitles', -1)}
+                nextFocusRight={dockNeighbor('subtitles', 1)}
+                nextFocusUp={dockUpHandle}
                 disabled={isTV && !tvCanFocus}
                 onFocus={resetControlTimeout}
                 icon="chatbox-ellipses-outline"
@@ -1087,6 +1276,11 @@ export const MpvPlayerHud = ({
 
               {/* Aspect / Zoom Pill */}
               <QuickActionPill
+                ref={aspectRef}
+                onLayout={() => registerHandle('aspect', aspectRef.current)}
+                nextFocusLeft={dockNeighbor('aspect', -1)}
+                nextFocusRight={dockNeighbor('aspect', 1)}
+                nextFocusUp={dockUpHandle}
                 disabled={isTV && !tvCanFocus}
                 onFocus={resetControlTimeout}
                 icon="expand-outline"
@@ -1106,6 +1300,11 @@ export const MpvPlayerHud = ({
               {/* Quality / Source Switcher Pill */}
               {hasMultipleSources && (
                 <QuickActionPill
+                  ref={sourceRef}
+                  onLayout={() => registerHandle('source', sourceRef.current)}
+                  nextFocusLeft={dockNeighbor('source', -1)}
+                  nextFocusRight={dockNeighbor('source', 1)}
+                  nextFocusUp={dockUpHandle}
                   disabled={isTV && !tvCanFocus}
                   onFocus={resetControlTimeout}
                   icon="layers-outline"
@@ -1122,6 +1321,11 @@ export const MpvPlayerHud = ({
               {/* Episodes Pill */}
               {hasEpisodesList && (
                 <QuickActionPill
+                  ref={episodesRef}
+                  onLayout={() => registerHandle('episodes', episodesRef.current)}
+                  nextFocusLeft={dockNeighbor('episodes', -1)}
+                  nextFocusRight={dockNeighbor('episodes', 1)}
+                  nextFocusUp={dockUpHandle}
                   disabled={isTV && !tvCanFocus}
                   onFocus={resetControlTimeout}
                   icon="list-outline"
@@ -1146,6 +1350,11 @@ export const MpvPlayerHud = ({
               }}>
               {hasPreviousEpisode && (
                 <QuickActionPill
+                  ref={dockPrevEpRef}
+                  onLayout={() => registerHandle('dockPrevEp', dockPrevEpRef.current)}
+                  nextFocusLeft={dockNeighbor('dockPrevEp', -1)}
+                  nextFocusRight={dockNeighbor('dockPrevEp', 1)}
+                  nextFocusUp={dockUpHandle}
                   disabled={isTV && !tvCanFocus}
                   onFocus={resetControlTimeout}
                   icon="play-skip-back"
@@ -1160,6 +1369,11 @@ export const MpvPlayerHud = ({
               )}
               {hasNextEpisode && (
                 <QuickActionPill
+                  ref={dockNextEpRef}
+                  onLayout={() => registerHandle('dockNextEp', dockNextEpRef.current)}
+                  nextFocusLeft={dockNeighbor('dockNextEp', -1)}
+                  nextFocusRight={dockNeighbor('dockNextEp', 1)}
+                  nextFocusUp={dockUpHandle}
                   disabled={isTV && !tvCanFocus}
                   onFocus={resetControlTimeout}
                   icon="play-skip-forward"
@@ -1205,6 +1419,8 @@ export const MpvPlayerHud = ({
 
   return (
     <Animated.View
+      entering={isTV ? undefined : FadeIn.duration(160)}
+      exiting={isTV ? undefined : FadeOut.duration(140)}
       pointerEvents={visible ? 'box-none' : 'none'}
       style={[
         StyleSheet.absoluteFill,
@@ -1233,6 +1449,11 @@ interface HudPressableProps {
   onPress: () => void;
   onLongPress?: () => void;
   onFocus?: () => void;
+  onLayout?: () => void;
+  nextFocusUp?: number | null;
+  nextFocusDown?: number | null;
+  nextFocusLeft?: number | null;
+  nextFocusRight?: number | null;
   disabled?: boolean;
   borderRadius?: number;
   hasTVPreferredFocus?: boolean;
@@ -1241,48 +1462,72 @@ interface HudPressableProps {
   style?: StyleProp<ViewStyle>;
 }
 
-const HudPressable = ({
-  children,
-  onPress,
-  onLongPress,
-  onFocus,
-  disabled,
-  borderRadius = 999,
-  hasTVPreferredFocus = false,
-  pressScale,
-  accessibilityLabel,
-  style,
-}: HudPressableProps) => {
-  if (isTV) {
+const HudPressable = React.forwardRef<View, HudPressableProps>(
+  (
+    {
+      children,
+      onPress,
+      onLongPress,
+      onFocus,
+      onLayout,
+      nextFocusUp,
+      nextFocusDown,
+      nextFocusLeft,
+      nextFocusRight,
+      disabled,
+      borderRadius = 999,
+      hasTVPreferredFocus = false,
+      pressScale,
+      accessibilityLabel,
+      style,
+    },
+    ref,
+  ) => {
+    if (isTV) {
+      return (
+        <TVFocusable
+          ref={ref}
+          registerScreenFocus={false}
+          onPress={onPress}
+          onLongPress={onLongPress}
+          onFocus={onFocus}
+          onLayout={onLayout}
+          nextFocusUp={nextFocusUp}
+          nextFocusDown={nextFocusDown}
+          nextFocusLeft={nextFocusLeft}
+          nextFocusRight={nextFocusRight}
+          disabled={disabled}
+          borderRadius={borderRadius}
+          hasTVPreferredFocus={hasTVPreferredFocus}
+          accessibilityRole="button"
+          accessibilityLabel={accessibilityLabel}
+          style={style}>
+          {children}
+        </TVFocusable>
+      );
+    }
     return (
-      <TVFocusable
-        registerScreenFocus={false}
+      <BouncyPressable
+        ref={ref}
         onPress={onPress}
         onLongPress={onLongPress}
         onFocus={onFocus}
-        disabled={disabled}
-        borderRadius={borderRadius}
+        onLayout={onLayout}
+        nextFocusUp={nextFocusUp ?? undefined}
+        nextFocusDown={nextFocusDown ?? undefined}
+        nextFocusLeft={nextFocusLeft ?? undefined}
+        nextFocusRight={nextFocusRight ?? undefined}
         hasTVPreferredFocus={hasTVPreferredFocus}
+        disabled={disabled}
+        pressScale={pressScale}
         accessibilityRole="button"
         accessibilityLabel={accessibilityLabel}
         style={style}>
         {children}
-      </TVFocusable>
+      </BouncyPressable>
     );
-  }
-  return (
-    <BouncyPressable
-      onPress={onPress}
-      onLongPress={onLongPress}
-      disabled={disabled}
-      pressScale={pressScale}
-      accessibilityRole="button"
-      accessibilityLabel={accessibilityLabel}
-      style={style}>
-      {children}
-    </BouncyPressable>
-  );
-};
+  },
+);
 
 interface QuickActionPillProps {
   icon: React.ComponentProps<typeof Ionicons>['name'];
@@ -1292,45 +1537,66 @@ interface QuickActionPillProps {
   onPress: () => void;
   onLongPress?: () => void;
   onFocus?: () => void;
+  onLayout?: () => void;
+  nextFocusUp?: number | null;
+  nextFocusDown?: number | null;
+  nextFocusLeft?: number | null;
+  nextFocusRight?: number | null;
   disabled?: boolean;
 }
 
-const QuickActionPill = ({
-  icon,
-  label,
-  accent,
-  tokens,
-  onPress,
-  onLongPress,
-  onFocus,
-  disabled,
-}: QuickActionPillProps) => (
-  <HudPressable
-    disabled={disabled}
-    onFocus={onFocus}
-    borderRadius={999}
-    accessibilityLabel={label}
-    onPress={onPress}
-    onLongPress={onLongPress}
-    style={{
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: 5,
-      paddingHorizontal: 11,
-      paddingVertical: 7,
-      borderRadius: 999,
-      backgroundColor: tokens.chipBg,
-      borderWidth: 1,
-      borderColor: tokens.border,
-    }}>
-    <Ionicons name={icon} size={14} color={accent} />
-    <Text
+const QuickActionPill = React.forwardRef<View, QuickActionPillProps>(
+  (
+    {
+      icon,
+      label,
+      accent,
+      tokens,
+      onPress,
+      onLongPress,
+      onFocus,
+      onLayout,
+      nextFocusUp,
+      nextFocusDown,
+      nextFocusLeft,
+      nextFocusRight,
+      disabled,
+    },
+    ref,
+  ) => (
+    <HudPressable
+      ref={ref}
+      disabled={disabled}
+      onFocus={onFocus}
+      onLayout={onLayout}
+      nextFocusUp={nextFocusUp}
+      nextFocusDown={nextFocusDown}
+      nextFocusLeft={nextFocusLeft}
+      nextFocusRight={nextFocusRight}
+      borderRadius={999}
+      accessibilityLabel={label}
+      onPress={onPress}
+      onLongPress={onLongPress}
       style={{
-        color: tokens.textPrimary,
-        fontSize: 12,
-        fontWeight: '700',
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 5,
+        paddingHorizontal: 11,
+        paddingVertical: 7,
+        borderRadius: 999,
+        backgroundColor: tokens.chipBg,
+        borderWidth: 1,
+        borderColor: tokens.border,
       }}>
-      {label}
-    </Text>
-  </HudPressable>
+      <Ionicons name={icon} size={14} color={accent} />
+      <Text
+        style={{
+          color: tokens.textPrimary,
+          fontSize: 12,
+          fontWeight: '700',
+        }}>
+        {label}
+      </Text>
+    </HudPressable>
+  ),
 );

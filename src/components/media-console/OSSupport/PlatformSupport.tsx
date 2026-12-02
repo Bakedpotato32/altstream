@@ -23,7 +23,7 @@ export const PlatformSupport = ({
   showControls,
   testID,
 }: OSSupport) => {
-  if (Platform.isTV) {
+  if (Platform.isTV && Platform.OS === 'ios') {
     return (
       <>
         <TVOSSupport
@@ -35,13 +35,10 @@ export const PlatformSupport = ({
     );
   }
 
-  // Mobile input is owned by the RNGH gesture surface inside VideoPlayer.
-  // Wrapping it in a TouchableWithoutFeedback creates a second recognizer for
-  // every tap (and shares the same delayed-tap ref), causing controls to toggle
-  // twice and preventing a two-pointer pinch from being recognized reliably.
   return (
     <View
       testID={testID}
+      importantForAccessibility="no"
       style={[_styles.player.container, containerStyles]}>
       {children}
     </View>
