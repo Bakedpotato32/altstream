@@ -7,25 +7,13 @@ on:
   workflow_dispatch:
     inputs:
       build_mode:
-        description: 'Build mode (release or debug)'
+        description: 'Build mode (release or debug for live Termux previews)'
         required: false
         default: 'release'
         type: choice
         options:
           - release
           - debug
-    inputs:
-      build_mode:
-        description: 'Build mode (release or debug)'
-        required: false
-        default: 'release'
-        type: choice
-        options:
-          - release
-          - debug
-  push:
-    branches: [main]
-  workflow_dispatch:
 
 concurrency:
   group: build-altstream-${{ github.ref }}
@@ -37,7 +25,7 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 240
+    timeout-minutes: 120
     env:
       CI: '1'
       APP_VARIANT: standalone
@@ -46,7 +34,9 @@ jobs:
       PROXY_API_URL: ${{ secrets.PROXY_API_URL }}
     steps:
       - uses: actions/checkout@v4
+
       - name: Free runner disk space
+        shell: bash
         run: |
           sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/share/boost /usr/share/swift || true
           df -h
@@ -63,37 +53,10 @@ jobs:
 
       - uses: android-actions/setup-android@v3
         with:
-          # The default includes the retired SDK package "tools".
           packages: platform-tools
           log-accepted-android-sdk-licenses: false
 
       - uses: gradle/actions/setup-gradle@v4
-
-      - name: Cache Gradle & C++ NDK builds
-
-        uses: hendrikmuhs/ccache-action@v1.2
-
-        with:
-
-          key: altstream-ccache-${{ runner.os }}
-
-          max-size: 1G
-
-      - name: Cache Gradle dependencies
-
-        uses: actions/cache@v4
-
-        with:
-
-          path: |
-
-            ~/.gradle/caches/modules-2
-
-            ~/.gradle/wrapper
-
-          key: gradle-deps-${{ hashFiles('**/*.gradle*', '**/gradle-wrapper.properties') }}
-
-          restore-keys: gradle-deps-
 
       - name: Install and verify Android CMake
         shell: bash
@@ -115,10 +78,20 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          MODE="${{ github.event.inputs.build_mode || 'release' }}"
           {
+            echo "build_mode=$MODE"
             echo "rn_archs=arm64-v8a"
             echo "abi_check_args=arm64-v8a"
-            echo "artifact_name=AltStream-APK-arm64-v8a"
+            if [ "$MODE" = "debug" ]; then
+              echo "gradle_task=:app:assembleDebug"
+              echo "apk_dir=debug"
+              echo "artifact_name=AltStream-Dev-APK-arm64-v8a"
+            else
+              echo "gradle_task=:app:assembleRelease"
+              echo "apk_dir=release"
+              echo "artifact_name=AltStream-APK-arm64-v8a"
+            fi
           } >> "$GITHUB_OUTPUT"
           echo "REACT_NATIVE_ARCHITECTURES=arm64-v8a" >> "$GITHUB_ENV"
 
@@ -152,39 +125,19 @@ jobs:
 
       - name: Generate Android native project
         run: npm run build:sandbox && npx expo prebuild --platform android --clean --no-install
-- name: Build signed release APK
 
-        if: github.event.inputs.build_mode != 'debug'
+      - name: Build Android APK (${{ steps.target.outputs.build_mode }})
         shell: bash
         run: |
           set -euo pipefail
           chmod +x android/gradlew
           cd android
-          ./gradlew :app:assembleRelease --no-daemon --build-cache --no-daemon --max-workers=3 --parallel -x lint -x test --console=plain --stacktrace \
+          ./gradlew ${{ steps.target.outputs.gradle_task }} \
+            --no-daemon --build-cache --parallel --max-workers=3 \
+            -x lint -x test --console=plain --stacktrace \
             '-Dorg.gradle.jvmargs=-Xmx5120m -XX:MaxMetaspaceSize=1024m -XX:+UseG1GC' \
             -Pkotlin.compiler.execution.strategy=in-process \
             -PreactNativeArchitectures=${{ steps.target.outputs.rn_archs }}
-
-      - name: Build debug APK (arm64-v8a)
-
-        if: github.event.inputs.build_mode == 'debug'
-
-        run: |
-
-          set -euo pipefail
-
-          chmod +x android/gradlew
-
-          cd android
-
-          ./gradlew :app:assembleDebug --build-cache --no-daemon --max-workers=3 --parallel -x lint -x test \
-
-            '-Dorg.gradle.jvmargs=-Xmx5120m -XX:MaxMetaspaceSize=1024m -XX:+UseG1GC' \
-
-            -Pkotlin.compiler.execution.strategy=in-process \
-
-            -PreactNativeArchitectures=arm64-v8a
-
 
       - name: Verify and stage APK
         shell: bash
@@ -193,9 +146,9 @@ jobs:
           grep -Eq "^\s*applicationId\s*(=?\s*)?['\"]com\.bakedpotato32\.altstream['\"]" android/app/build.gradle
           python3 scripts/check-tv-device-support.py
 
-          mapfile -t APKS < <(find android/app/build/outputs/apk/release -maxdepth 1 -type f -name '*.apk' ! -name '*unsigned*' | sort)
+          mapfile -t APKS < <(find "android/app/build/outputs/apk/${{ steps.target.outputs.apk_dir }}" -maxdepth 1 -type f -name '*.apk' ! -name '*unsigned*' | sort)
           if [ "${#APKS[@]}" -ne 1 ]; then
-            echo "Expected 1 signed release APK, found ${#APKS[@]}: ${APKS[*]}" >&2
+            echo "Expected 1 signed ${{ steps.target.outputs.build_mode }} APK, found ${#APKS[@]}: ${APKS[*]}" >&2
             exit 1
           fi
           APK_FILE="${APKS[0]}"
@@ -218,6 +171,7 @@ jobs:
           if-no-files-found: error
 
       - name: Publish rolling GitHub Release (latest-build)
+        if: steps.target.outputs.build_mode == 'release'
         env:
           GH_TOKEN: ${{ github.token }}
         shell: bash
