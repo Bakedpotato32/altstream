@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="260" viewBox="0 0 1200 260">
+  <rect width="1200" height="260" rx="22" fill="#F8FAFC"/>
+  <rect x="30" y="36" width="340" height="188" rx="20" fill="#E0F2FE" stroke="#0EA5E9" stroke-width="2"/>
+  <text x="200" y="84" text-anchor="middle" font-family="system-ui, sans-serif" font-size="19" font-weight="800" fill="#0369A1">1. Unified Discovery</text>
+  <text x="200" y="118" text-anchor="middle" font-family="system-ui, sans-serif" font-size="14" fill="#334155">TMDB v3/v4 &amp; AIOMetadata</text>
+  <text x="200" y="142" text-anchor="middle" font-family="system-ui, sans-serif" font-size="14" fill="#334155">PNG Logos, Cast, Trailers</text>
+  <text x="200" y="166" text-anchor="middle" font-family="system-ui, sans-serif" font-size="14" fill="#334155">&amp; 16:9 Episode Thumbnails</text>
+  <text x="398" y="136" text-anchor="middle" font-family="system-ui, sans-serif" font-size="28" font-weight="800" fill="#0EA5E9">→</text>
+  <rect x="430" y="36" width="340" height="188" rx="20" fill="#D1FAE5" stroke="#10B981" stroke-width="2"/>
+  <text x="600" y="84" text-anchor="middle" font-family="system-ui, sans-serif" font-size="19" font-weight="800" fill="#047857">2. Headless Resolver</text>
+  <text x="600" y="118" text-anchor="middle" font-family="system-ui, sans-serif" font-size="14" fill="#334155">Parallel Priority Search</text>
+  <text x="600" y="142" text-anchor="middle" font-family="system-ui, sans-serif" font-size="14" fill="#334155">Sticky Per-Show Memory</text>
+  <text x="600" y="166" text-anchor="middle" font-family="system-ui, sans-serif" font-size="14" fill="#334155">&amp; Live Provider Health Pings</text>
+  <text x="798" y="136" text-anchor="middle" font-family="system-ui, sans-serif" font-size="28" font-weight="800" fill="#10B981">→</text>
+  <rect x="830" y="36" width="340" height="188" rx="20" fill="#FEF3C7" stroke="#F59E0B" stroke-width="2"/>
+  <text x="1000" y="84" text-anchor="middle" font-family="system-ui, sans-serif" font-size="19" font-weight="800" fill="#B45309">3. MPV Glass Player</text>
+  <text x="1000" y="118" text-anchor="middle" font-family="system-ui, sans-serif" font-size="14" fill="#334155">AniSkip / IntroDB Auto-Skip</text>
+  <text x="1000" y="142" text-anchor="middle" font-family="system-ui, sans-serif" font-size="14" fill="#334155">8-Way Crisp Subtitle Outlines</text>
+  <text x="1000" y="166" text-anchor="middle" font-family="system-ui, sans-serif" font-size="14" fill="#334155">&amp; 2-Way AniList / Simkl Sync</text>
+</svg>

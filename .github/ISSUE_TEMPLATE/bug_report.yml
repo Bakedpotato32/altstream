@@ -1,0 +1,25 @@
+name: Bug Report
+description: Report an issue in AltStream
+labels: ["bug"]
+body:
+  - type: input
+    id: device
+    attributes:
+      label: Android Device & OS
+      placeholder: e.g. Realme P4, Android 15
+    validations:
+      required: true
+  - type: dropdown
+    id: mode
+    attributes:
+      label: Discovery Mode
+      options:
+        - TMDB API
+        - AIOMetadata Manifest
+        - Classic Provider Mode
+  - type: textarea
+    id: description
+    attributes:
+      label: What happened?
+    validations:
+      required: true

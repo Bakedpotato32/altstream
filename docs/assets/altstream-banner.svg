@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="400" viewBox="0 0 1280 400">
+  <defs>
+    <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#E0F2FE"/>
+      <stop offset="50%" stop-color="#D1FAE5"/>
+      <stop offset="100%" stop-color="#FEF3C7"/>
+    </linearGradient>
+    <linearGradient id="accent" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#0EA5E9"/>
+      <stop offset="50%" stop-color="#10B981"/>
+      <stop offset="100%" stop-color="#F59E0B"/>
+    </linearGradient>
+    <linearGradient id="coral" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#F43F5E"/>
+      <stop offset="100%" stop-color="#F59E0B"/>
+    </linearGradient>
+  </defs>
+  <rect width="1280" height="400" rx="28" fill="url(#bg)"/>
+  <circle cx="190" cy="90" r="140" fill="#0EA5E9" opacity="0.14"/>
+  <circle cx="1110" cy="320" r="170" fill="#10B981" opacity="0.16"/>
+  <circle cx="980" cy="70" r="110" fill="#F43F5E" opacity="0.12"/>
+  <rect x="48" y="44" width="1184" height="312" rx="26" fill="#FFFFFF" fill-opacity="0.76" stroke="#FFFFFF" stroke-width="2.5"/>
+  <rect x="92" y="102" width="84" height="84" rx="22" fill="url(#accent)"/>
+  <polygon points="124,124 124,164 158,144" fill="#FFFFFF"/>
+  <text x="198" y="152" font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif" font-size="54" font-weight="800" fill="#0F172A">AltStream</text>
+  <text x="200" y="186" font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif" font-size="21" font-weight="500" fill="#475569">Fluid Light-Glass Discovery &amp; MPV Streaming for Android</text>
+  <rect x="92" y="222" width="196" height="36" rx="18" fill="#E0F2FE" stroke="#0EA5E9" stroke-width="1.5"/>
+  <text x="190" y="245" text-anchor="middle" font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif" font-size="14" font-weight="700" fill="#0369A1">TMDB + AIOMetadata</text>
+  <rect x="302" y="222" width="172" height="36" rx="18" fill="#D1FAE5" stroke="#10B981" stroke-width="1.5"/>
+  <text x="388" y="245" text-anchor="middle" font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif" font-size="14" font-weight="700" fill="#047857">1-Tap Playback</text>
+  <rect x="488" y="222" width="174" height="36" rx="18" fill="#FEF3C7" stroke="#F59E0B" stroke-width="1.5"/>
+  <text x="575" y="245" text-anchor="middle" font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif" font-size="14" font-weight="700" fill="#B45309">MPV Glass HUD</text>
+  <rect x="676" y="222" width="196" height="36" rx="18" fill="#FFE4E6" stroke="#F43F5E" stroke-width="1.5"/>
+  <text x="774" y="245" text-anchor="middle" font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif" font-size="14" font-weight="700" fill="#BE123C">AniSkip &amp; AniList</text>
+  <rect x="92" y="284" width="236" height="38" rx="19" fill="url(#coral)"/>
+  <text x="210" y="308" text-anchor="middle" font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif" font-size="15" font-weight="700" fill="#FFFFFF">Made with ❤️ by Karan</text>
+</svg>

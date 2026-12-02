@@ -133,5 +133,12 @@
   },
   "engines": {
     "node": ">=18"
+  },
+  "description": "AltStream — Fluid light-glass Android streaming & discovery app powered by TMDB, AIOMetadata, and an MPV-style glass player. Made with ❤️ by Karan.",
+  "author": "Karan (@Bakedpotato32)",
+  "homepage": "https://github.com/Bakedpotato32/altstream",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Bakedpotato32/altstream.git"
   }
 }
