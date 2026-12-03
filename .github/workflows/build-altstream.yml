@@ -80,8 +80,8 @@ jobs:
           MODE="${{ github.event.inputs.build_mode || 'debug' }}"
           {
             echo "build_mode=$MODE"
-            echo "rn_archs=arm64-v8a"
-            echo "abi_check_args=arm64-v8a"
+            echo "rn_archs=armeabi-v7a"
+            echo "abi_check_args=armeabi-v7a"
             if [ "$MODE" = "debug" ]; then
               echo "gradle_task=:app:assembleDebug"
               echo "apk_dir=debug"
@@ -179,7 +179,7 @@ jobs:
           set -euo pipefail
           APK_FILE=$(find "${{ runner.temp }}/altstream-apk" -maxdepth 1 -type f -name '*.apk' | head -n 1)
           if [ -z "$APK_FILE" ]; then
-            echo "Signed arm64-v8a APK not found for rolling release." >&2
+            echo "Signed armeabi-v7a APK not found for rolling release." >&2
             exit 1
           fi
           SHORT_SHA="${GITHUB_SHA::7}"
