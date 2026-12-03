@@ -159,7 +159,7 @@ export const AmbientMeshBackground: React.FC<AmbientMeshBackgroundProps> = ({
 
 const styles = StyleSheet.create({
   root: {
-    ...StyleSheet.absoluteFillObject,
+    ...StyleSheet.absoluteFill,
     overflow: 'hidden',
     backgroundColor: PRISM_CANVAS.base,
   },

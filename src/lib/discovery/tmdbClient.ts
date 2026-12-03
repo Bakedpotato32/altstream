@@ -303,7 +303,7 @@ export async function getTmdbHomeCatalogs(
     }
   });
 
-  const rows: DiscoveryCatalogRow[] = [
+  const candidateRows: DiscoveryCatalogRow[] = [
     {
       id: 'tmdb-trending',
       title: 'Trending Now',
@@ -333,10 +333,13 @@ export async function getTmdbHomeCatalogs(
       mediaType: 'anime',
       items: toItems(animeTvRes?.results, 'tv').map(it => ({
         ...it,
-        mediaType: 'anime',
+        mediaType: 'anime' as const,
       })),
     },
-  ].filter(row => row.items.length > 0);
+  ];
+  const rows: DiscoveryCatalogRow[] = candidateRows.filter(
+    row => row.items.length > 0,
+  );
 
   catalogCache.set(cacheKey, rows, HOME_TTL_MS);
   return rows;

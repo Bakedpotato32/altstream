@@ -607,18 +607,47 @@ const Slider = ({
           removeClippedSubviews={false}
           ListFooterComponent={
             !isLoading && error && displayPosts.length === 0 ? (
-              <View className="flex flex-row w-96 justify-center h-10 items-center">
+              <View
+                style={{
+                  paddingHorizontal: 16,
+                  paddingVertical: 10,
+                  borderRadius: 16,
+                  backgroundColor: ALTSTREAM_COLORS.accents.coralSoft,
+                  borderWidth: 1,
+                  borderColor: ALTSTREAM_BORDERS.coral,
+                  justifyContent: 'center',
+                  alignItems: 'center',
+                  maxWidth: 320,
+                }}>
                 <AppText
-                  role="bodyMedium"
-                  className="text-center text-m3-error">
+                  role="bodySmall"
+                  style={{
+                    color: ALTSTREAM_COLORS.accents.coralDeep,
+                    fontWeight: '700',
+                    textAlign: 'center',
+                  }}>
                   {error}
                 </AppText>
               </View>
             ) : !isLoading && displayPosts.length === 0 ? (
-              <View className="flex flex-row w-96 justify-center h-10 items-center">
+              <View
+                style={{
+                  paddingHorizontal: 18,
+                  paddingVertical: 12,
+                  borderRadius: 16,
+                  backgroundColor: ALTSTREAM_GLASS.surfaceElevated,
+                  borderWidth: 1,
+                  borderColor: ALTSTREAM_BORDERS.hairlineWhite,
+                  justifyContent: 'center',
+                  alignItems: 'center',
+                }}>
                 <AppText
-                  role="bodyMedium"
-                  className="text-center text-m3-on-surface-variant">
+                  role="bodySmall"
+                  style={{
+                    color: ALTSTREAM_COLORS.text.secondary,
+                    fontWeight: '600',
+                    textAlign: 'center',
+                  }}>
                   No content found
                 </AppText>
               </View>

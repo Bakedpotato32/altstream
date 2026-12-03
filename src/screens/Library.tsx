@@ -1014,13 +1014,13 @@ const Library = () => {
                     title: item.title,
                     poster: item.poster || item.background,
                     backdrop: item.background || item.poster,
-                    link: item.link,
-                    provider: item.provider,
+                    link: item.infoUrl,
+                    provider: item.providerValue,
                   }}
                   onPress={() =>
                     navigation.navigate('Info', {
-                      link: item.link,
-                      provider: item.provider,
+                      link: item.infoUrl,
+                      provider: item.providerValue,
                       poster: item.poster || item.background,
                     })
                   }

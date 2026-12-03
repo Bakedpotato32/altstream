@@ -375,7 +375,7 @@ const styles = StyleSheet.create({
     opacity: 0.62,
   },
   innerBorder: {
-    ...StyleSheet.absoluteFillObject,
+    ...StyleSheet.absoluteFill,
     borderRadius: PRISM_RADII.xl - 1,
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: PRISM_GLASS_LAYERS.innerBorderWhite,

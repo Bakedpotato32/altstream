@@ -573,19 +573,44 @@ export const MpvScrubBar = ({
           }}
           hitSlop={10}
           style={{
+            flexDirection: 'row',
+            alignItems: 'center',
+            gap: 6,
             paddingHorizontal: 11,
             paddingVertical: 5,
             borderRadius: 999,
           }}>
-          <Text
-            style={{
-              color: isLive ? MPV_PALETTE.coral : tokens.textPrimary,
-              fontSize: 12,
-              fontWeight: '700',
-              fontVariant: ['tabular-nums'],
-            }}>
-            {isLive ? '● LIVE' : `${leftTimeText} / ${totalTimeText}`}
-          </Text>
+          {isLive ? (
+            <>
+              <View
+                style={{
+                  width: 7,
+                  height: 7,
+                  borderRadius: 3.5,
+                  backgroundColor: MPV_PALETTE.coral,
+                }}
+              />
+              <Text
+                style={{
+                  color: MPV_PALETTE.coral,
+                  fontSize: 12,
+                  fontWeight: '800',
+                  fontVariant: ['tabular-nums'],
+                }}>
+                LIVE
+              </Text>
+            </>
+          ) : (
+            <Text
+              style={{
+                color: tokens.textPrimary,
+                fontSize: 12,
+                fontWeight: '700',
+                fontVariant: ['tabular-nums'],
+              }}>
+              {`${leftTimeText} / ${totalTimeText}`}
+            </Text>
+          )}
         </WaterDropButton>
       </View>
     </View>

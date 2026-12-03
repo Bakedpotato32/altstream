@@ -1,6 +1,6 @@
 import type {PlayerControlStyle} from '../../lib/player/controlStyle';
-import type {LiveTimelineEvent} from '../../lib/player/liveTimeline';
-import type {MpvHudTheme} from '../../lib/storage';
+import type {PlaybackTimeline} from '../../lib/player/liveTimeline';
+import type {MpvAspectMode, MpvHudTheme} from '../../lib/storage';
 import type {RefObject, ReactNode} from 'react';
 import type {View, ViewStyle, StyleProp, Animated, LayoutChangeEvent} from 'react-native';
 import type Reanimated from 'react-native-reanimated';
@@ -15,7 +15,7 @@ export interface MobileHudRenderProps {
   currentTime: number;
   duration: number;
   cachedDuration: number;
-  timeline: LiveTimelineEvent;
+  timeline: PlaybackTimeline;
   seeking: boolean;
   seekPreviewTime: number | null;
   seekThumbnailUri: string | null;
@@ -369,4 +369,7 @@ export interface VideoPlayerProps extends ReactVideoProps {
 
   /** Frosted glass HUD theme style ('dark' | 'light'). */
   hudTheme?: MpvHudTheme;
+
+  /** Current MPV aspect mode used to keep pinch-to-zoom Fit/Fill snap in sync. */
+  aspectMode?: MpvAspectMode;
 }

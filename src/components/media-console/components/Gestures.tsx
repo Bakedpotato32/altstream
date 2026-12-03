@@ -1,4 +1,4 @@
-import { View, Text, Dimensions } from 'react-native';
+import { View, Text, useWindowDimensions } from 'react-native';
 import type { LayoutChangeEvent } from 'react-native';
 import React, { useState, useRef, useEffect, useCallback, useMemo } from 'react';
 import Animated, {
@@ -14,12 +14,11 @@ import Animated, {
 } from 'react-native-reanimated';
 import type { SharedValue } from 'react-native-reanimated';
 import LinearGradient from 'react-native-linear-gradient';
-import Icon from '@expo/vector-icons/MaterialIcons';
-import AntDesign from '@expo/vector-icons/AntDesign';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import * as Brightness from 'expo-brightness';
 import { VolumeManager } from 'react-native-volume-manager';
 import ReactNativeHapticFeedback from 'react-native-haptic-feedback';
-import { settingsStorage } from '../../../lib/storage';
+import { settingsStorage, type MpvAspectMode } from '../../../lib/storage';
 import { getPlayerVolumeLevels } from '../../../lib/playerVolume';
 import { GestureDetector, Gesture } from 'react-native-gesture-handler';
 
@@ -56,6 +55,7 @@ type GesturesProps = {
   enableHoldSpeedGesture?: boolean;
   enablePinchToZoom?: boolean;
   onPinchZoomSnap?: (snapMode: 'fit' | 'fill') => void;
+  aspectMode?: MpvAspectMode;
   currentTime?: number;
   duration?: number;
   onScrubSeek?: (targetSec: number) => void;
@@ -250,7 +250,7 @@ const Ripple = React.memo(
               bottom: 0,
             }}
           />
-          {isLeft && <AntDesign name="double-left" size={17} color={accentColor} />}
+          {isLeft && <Ionicons name="play-back" size={16} color={accentColor} />}
           {!isNaN(totalTime) && totalTime > 0 && (
             <Text
               style={{
@@ -262,7 +262,7 @@ const Ripple = React.memo(
               {isLeft ? `-${Math.floor(totalTime)}s` : `+${Math.floor(totalTime)}s`}
             </Text>
           )}
-          {!isLeft && <AntDesign name="double-right" size={17} color={accentColor} />}
+          {!isLeft && <Ionicons name="play-forward" size={16} color={accentColor} />}
         </Animated.View>
       </View>
     );
@@ -336,20 +336,23 @@ const ControlOverlay = React.memo(
         : ['#10B981', '#0EA5E9']
       : ['#FACC15', '#F59E0B'];
 
-    const iconName = useMemo(() => {
+    const iconName = useMemo<React.ComponentProps<typeof Ionicons>['name']>(() => {
       if (isVolume) {
-        return value === 0
+        return value <= 0.01
           ? 'volume-mute'
           : value < 0.3
-            ? 'volume-down'
-            : 'volume-up';
+            ? 'volume-low'
+            : value < 0.7
+              ? 'volume-medium'
+              : 'volume-high';
       }
-      return 'brightness-6';
+      return 'sunny';
     }, [isVolume, value]);
 
     if (!mounted) return null;
 
     const pct = Math.round(Math.max(0, Math.min(1, value / maximum)) * 100);
+    const hasBoostZone = isVolume && maximum > 1;
 
     return (
       <Animated.View
@@ -435,9 +438,22 @@ const ControlOverlay = React.memo(
               }}
             />
           </View>
+          {hasBoostZone ? (
+            <View
+              pointerEvents="none"
+              style={{
+                position: 'absolute',
+                left: 0,
+                right: 0,
+                bottom: `${Math.round((1 / maximum) * 100)}%` as `${number}%`,
+                height: 1.5,
+                backgroundColor: 'rgba(255, 255, 255, 0.75)',
+              }}
+            />
+          ) : null}
         </View>
         <View style={{ marginTop: 10 }}>
-          <Icon name={iconName} size={20} color={fillColor} />
+          <Ionicons name={iconName} size={20} color={fillColor} />
         </View>
       </Animated.View>
     );
@@ -473,6 +489,7 @@ const Gestures = ({
   enableHoldSpeedGesture = true,
   enablePinchToZoom = true,
   onPinchZoomSnap,
+  aspectMode,
   currentTime = 0,
   duration = 0,
   onScrubSeek,
@@ -491,14 +508,14 @@ const Gestures = ({
   const [isBrightnessVisible, setIsBrightnessVisible] = useState(false);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const [toastAccent, setToastAccent] = useState<'speed' | 'zoom'>('speed');
+  const [toastIcon, setToastIcon] = useState<React.ComponentProps<typeof Ionicons>['name']>('play-forward');
   const [scrubOverlay, setScrubOverlay] = useState<{
     visible: boolean;
     targetSec: number;
     deltaSec: number;
   }>({ visible: false, targetSec: 0, deltaSec: 0 });
 
-  const screenDimensions = useMemo(() => Dimensions.get('window'), []);
-  const { width: SCREEN_WIDTH } = screenDimensions;
+  const { width: SCREEN_WIDTH } = useWindowDimensions();
 
   const initialTapPosition = useRef({ x: 0, y: 0 });
   const isDoubleTapRef = useRef(false);
@@ -512,7 +529,13 @@ const Gestures = ({
   const longPressTimeoutRef = useRef<NodeJS.Timeout | null>(null);
   const touchStartPosRef = useRef<{ x: number; y: number } | null>(null);
   const is2xActiveRef = useRef(false);
-  const pinchSnappedFillRef = useRef(false);
+  const pinchSnappedFillRef = useRef(aspectMode === 'fill');
+
+  useEffect(() => {
+    if (aspectMode !== undefined) {
+      pinchSnappedFillRef.current = aspectMode === 'fill';
+    }
+  }, [aspectMode]);
 
   const gestureWidth = useSharedValue(0);
   const volumeValue = useSharedValue(0);
@@ -523,6 +546,7 @@ const Gestures = ({
   const toastScale = useSharedValue(0.8);
   const is2xActiveShared = useSharedValue(false);
   const isPanActive = useSharedValue(false);
+  const pinchActiveShared = useSharedValue(false);
   const panAxis = useSharedValue<'none' | 'horizontal' | 'brightness' | 'volume'>('none');
   const currentTimeShared = useSharedValue(currentTime);
   const durationShared = useSharedValue(duration);
@@ -549,12 +573,18 @@ const Gestures = ({
   );
 
   const showGlassToast = useCallback(
-    (label: string, accent: 'speed' | 'zoom', autoHideMs?: number) => {
+    (
+      label: string,
+      accent: 'speed' | 'zoom',
+      autoHideMs?: number,
+      icon?: React.ComponentProps<typeof Ionicons>['name'],
+    ) => {
       if (toastHideTimerRef.current) {
         clearTimeout(toastHideTimerRef.current);
         toastHideTimerRef.current = null;
       }
       setToastAccent(accent);
+      setToastIcon(icon ?? (accent === 'speed' ? 'play-forward' : 'expand-outline'));
       setToastMessage(label);
       toastScale.value = 0.78;
       toastOpacity.value = withTiming(1, { duration: 140 });
@@ -608,7 +638,7 @@ const Gestures = ({
     is2xActiveRef.current = true;
     is2xActiveShared.value = true;
     setPlayback(holdSpeedRate);
-    showGlassToast(`⏩ ${holdSpeedRate.toFixed(1)}x`, 'speed');
+    showGlassToast(`${holdSpeedRate.toFixed(1)}x Speed`, 'speed', undefined, 'play-forward');
   }, [
     disableGesture,
     showControls,
@@ -874,15 +904,14 @@ const Gestures = ({
 
   const handlePinchFinalize = useCallback(
     (finalScale: number) => {
-      const wantFill = finalScale > 1.12;
-      if (wantFill && !pinchSnappedFillRef.current) {
+      if (finalScale > 1.14 && !pinchSnappedFillRef.current) {
         pinchSnappedFillRef.current = true;
         onPinchZoomSnap?.('fill');
-        showGlassToast('Fill (Crop)', 'zoom', 950);
-      } else if (!wantFill && pinchSnappedFillRef.current) {
+        showGlassToast('Fill (Crop)', 'zoom', 950, 'expand-outline');
+      } else if (finalScale < 0.92 && pinchSnappedFillRef.current) {
         pinchSnappedFillRef.current = false;
         onPinchZoomSnap?.('fit');
-        showGlassToast('Fit to Screen', 'zoom', 950);
+        showGlassToast('Fit to Screen', 'zoom', 950, 'contract-outline');
       }
     },
     [onPinchZoomSnap, showGlassToast],
@@ -896,10 +925,14 @@ const Gestures = ({
         .minDistance(12)
         .onTouchesDown(event => {
           'worklet';
+          if (event.allTouches && event.allTouches.length > 1) {
+            runOnJS(cancel2x)();
+            return;
+          }
           isPanActive.value = false;
           is2xActiveShared.value = false;
           panAxis.value = 'none';
-          if (event.allTouches && event.allTouches.length > 0) {
+          if (event.allTouches && event.allTouches.length === 1) {
             runOnJS(handleTouchDown)(
               event.allTouches[0].x,
               event.allTouches[0].y,
@@ -908,11 +941,13 @@ const Gestures = ({
         })
         .onTouchesMove(event => {
           'worklet';
-          if (event.allTouches && event.allTouches.length > 0) {
+          if (event.allTouches && event.allTouches.length === 1) {
             runOnJS(handleTouchMove)(
               event.allTouches[0].x,
               event.allTouches[0].y,
             );
+          } else if (event.allTouches && event.allTouches.length > 1) {
+            runOnJS(cancel2x)();
           }
         })
         .onTouchesUp(() => {
@@ -925,7 +960,11 @@ const Gestures = ({
         })
         .onStart(event => {
           'worklet';
-          if (is2xActiveShared.value) {
+          if (
+            is2xActiveShared.value ||
+            pinchActiveShared.value ||
+            event.numberOfPointers > 1
+          ) {
             return;
           }
           isPanActive.value = true;
@@ -1028,6 +1067,7 @@ const Gestures = ({
       disableGesture,
       is2xActiveShared,
       isPanActive,
+      pinchActiveShared,
       panAxis,
       enableBrightnessGesture,
       enableVolumeGesture,
@@ -1105,17 +1145,42 @@ const Gestures = ({
       Gesture.Pinch()
         .enabled(enablePinchToZoom && !disableGesture)
         .shouldCancelWhenOutside(false)
-        .onStart(() => {
+        .onStart(event => {
           'worklet';
+          if (
+            isPanActive.value ||
+            is2xActiveShared.value ||
+            event.numberOfPointers < 2
+          ) {
+            pinchActiveShared.value = false;
+            return;
+          }
+          pinchActiveShared.value = true;
           zoomStartScale.value = zoomScale.value;
+          runOnJS(cancel2x)();
           runOnJS(clearControlTimeout)();
         })
         .onUpdate(event => {
           'worklet';
-          zoomScale.value = Math.max(1, Math.min(2.5, zoomStartScale.value * event.scale));
+          if (
+            !pinchActiveShared.value ||
+            isPanActive.value ||
+            event.numberOfPointers < 2
+          ) {
+            return;
+          }
+          zoomScale.value = Math.max(
+            0.8,
+            Math.min(2.5, zoomStartScale.value * event.scale),
+          );
         })
         .onFinalize(() => {
           'worklet';
+          const wasPinch = pinchActiveShared.value;
+          pinchActiveShared.value = false;
+          if (!wasPinch) {
+            return;
+          }
           const currentScale = zoomScale.value;
           if (currentScale < 1.08) {
             zoomScale.value = withTiming(1, { duration: 160 });
@@ -1127,6 +1192,10 @@ const Gestures = ({
     [
       enablePinchToZoom,
       disableGesture,
+      isPanActive,
+      is2xActiveShared,
+      pinchActiveShared,
+      cancel2x,
       clearControlTimeout,
       setControlTimeout,
       zoomScale,
@@ -1143,7 +1212,7 @@ const Gestures = ({
         .maxDistance(14)
         .onEnd((event, success) => {
           'worklet';
-          if (success && !is2xActiveShared.value) {
+          if (success && !is2xActiveShared.value && !pinchActiveShared.value) {
             const side =
               event.x < (gestureWidth.value || SCREEN_WIDTH) / 2
                 ? 'left'
@@ -1151,11 +1220,11 @@ const Gestures = ({
             runOnJS(handleTap)(event.x, event.y, side);
           }
         }),
-    [SCREEN_WIDTH, gestureWidth, handleTap, is2xActiveShared],
+    [SCREEN_WIDTH, gestureWidth, handleTap, is2xActiveShared, pinchActiveShared],
   );
 
   const composedGesture = useMemo(
-    () => Gesture.Simultaneous(pinchGesture, panGesture, tapGesture),
+    () => Gesture.Race(pinchGesture, Gesture.Simultaneous(panGesture, tapGesture)),
     [panGesture, pinchGesture, tapGesture],
   );
 
@@ -1222,6 +1291,9 @@ const Gestures = ({
                 overflow: 'hidden',
                 paddingHorizontal: 18,
                 paddingVertical: 8,
+                flexDirection: 'row',
+                alignItems: 'center',
+                gap: 7,
                 backgroundColor: 'rgba(15, 23, 42, 0.44)',
                 borderWidth: 1,
                 borderColor: 'rgba(255, 255, 255, 0.36)',
@@ -1247,12 +1319,17 @@ const Gestures = ({
                   bottom: 0,
                 }}
               />
+              <Ionicons
+                name={toastIcon}
+                size={15}
+                color={toastAccent === 'speed' ? '#34D399' : '#38BDF8'}
+              />
               <Text
                 style={{
                   color: '#F8FAFC',
-                  fontSize: 15,
+                  fontSize: 14,
                   fontWeight: '800',
-                  letterSpacing: 0.4,
+                  letterSpacing: 0.3,
                   fontVariant: ['tabular-nums'],
                 }}>
                 {toastMessage}

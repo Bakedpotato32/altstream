@@ -16,11 +16,11 @@ const HAPTIC_OPTIONS = {
 } as const;
 
 const PRESET_TO_TYPE: Record<HapticPreset, HapticFeedbackTypes> = {
-  lightTap: 'impactLight',
-  softSelect: 'selection',
-  bouncySuccess: 'notificationSuccess',
-  mediumImpact: 'impactMedium',
-  success: 'notificationSuccess',
+  lightTap: 'impactLight' as HapticFeedbackTypes,
+  softSelect: 'selection' as HapticFeedbackTypes,
+  bouncySuccess: 'notificationSuccess' as HapticFeedbackTypes,
+  mediumImpact: 'impactMedium' as HapticFeedbackTypes,
+  success: 'notificationSuccess' as HapticFeedbackTypes,
 };
 
 const isHapticEnabled = (): boolean => {

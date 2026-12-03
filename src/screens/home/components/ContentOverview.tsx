@@ -76,7 +76,7 @@ import BouncyPressable from '../../../components/ui/BouncyPressable';
 import {
   PrismGlassCard,
   type PrismAccent,
-} from '../../../components/ui/PrismGlassCard';
+} from '../../../components/ui';
 
 const HeaderIconButton = ({
   icon,
@@ -385,9 +385,9 @@ const ContentOverview = ({
                 borderRadius: 18,
                 borderWidth: 1.5,
                 borderColor: 'rgba(255, 255, 255, 0.92)',
-                elevation: 12,
                 overflow: 'hidden',
                 ...ALTSTREAM_SHADOWS.sky,
+                elevation: 12,
               }}>
               <Image
                 source={{uri: headerPoster}}
@@ -539,8 +539,8 @@ const ContentOverview = ({
               gap: 7,
               marginTop: 16,
             }}>
-            {metadata.map((item, idx) => (
-              <CompactChip key={item} label={item} index={idx} />
+            {metadata.map(item => (
+              <CompactChip key={item} label={item} />
             ))}
           </View>
         ) : null}

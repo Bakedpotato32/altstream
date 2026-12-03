@@ -143,7 +143,7 @@ const MobilePosterTouchable = React.forwardRef<
     <Animated.View style={animatedStyle}>
       <TouchableOpacity
         {...(props as React.ComponentProps<typeof TouchableOpacity>)}
-        disabled={disabled}
+        disabled={Boolean(disabled)}
         delayLongPress={delayLongPress ?? undefined}
         ref={ref as any}
         activeOpacity={0.82}

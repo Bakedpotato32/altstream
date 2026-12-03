@@ -123,6 +123,7 @@ const AnimatedVideoPlayer = (
     enableHoldSpeedGesture = true,
     enablePinchToZoom = true,
     onPinchZoomSnap,
+    aspectMode,
   } = props;
 
   const useMobileCustomHud = typeof renderMobileHud === 'function';
@@ -156,6 +157,7 @@ const AnimatedVideoPlayer = (
   const tapActionTimeout = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [_resizeMode, setResizeMode] = useState<ResizeMode>(ResizeMode.CONTAIN);
   const [_paused, setPaused] = useState<boolean>(paused);
+  const userPausedRef = useRef<boolean>(paused);
   const endedRef = useRef(false);
   const [_muted, setMuted] = useState<boolean>(muted);
   const [_volume, setVolume] = useState<number>(volume);
@@ -220,10 +222,10 @@ const AnimatedVideoPlayer = (
   const zoomStartScale = useSharedValue(1);
 
   const zoomAnimatedStyle = useAnimatedStyle(() => ({
-    transform: [{scale: Platform.OS === 'android' ? 1 : zoomScale.value}],
+    transform: [{scale: Platform.OS === 'android' ? 1 : Math.max(1, zoomScale.value)}],
   }));
   const videoZoomProps = useAnimatedProps(() => ({
-    videoZoom: zoomScale.value,
+    videoZoom: Math.max(1, zoomScale.value),
   }));
   // Ambient bars use the original fitted bounds. Transform them with the
   // video so their opaque fill cannot cover the expanded picture.
@@ -313,7 +315,11 @@ const AnimatedVideoPlayer = (
     });
   }, []);
   const togglePlayPause = useCallback(() => {
-    setPaused((prevState) => !prevState);
+    setPaused((prevState) => {
+      const next = !prevState;
+      userPausedRef.current = next;
+      return next;
+    });
   }, []);
 
   const styles = useMemo(
@@ -651,6 +657,7 @@ const AnimatedVideoPlayer = (
   }, [isFullscreen]);
 
   useEffect(() => {
+    userPausedRef.current = paused;
     setPaused(paused);
   }, [paused]);
 
@@ -878,7 +885,12 @@ const AnimatedVideoPlayer = (
   // Memoize onBuffer callback
   const onBuffer = useCallback((e: {isBuffering: boolean}) => {
     setBuffering(e.isBuffering);
-    if (!e.isBuffering && !seekingRef.current && (!Platform.isTV || !paused)) {
+    if (
+      !e.isBuffering &&
+      !seekingRef.current &&
+      !userPausedRef.current &&
+      (!Platform.isTV || !paused)
+    ) {
       setPaused(false);
     }
   }, [paused]);
@@ -1063,6 +1075,7 @@ const AnimatedVideoPlayer = (
                 enableHoldSpeedGesture={enableHoldSpeedGesture}
                 enablePinchToZoom={enablePinchToZoom}
                 onPinchZoomSnap={onPinchZoomSnap}
+                aspectMode={aspectMode}
                 currentTime={currentTime}
                 duration={duration}
                 onScrubSeek={handleScrubSeek}

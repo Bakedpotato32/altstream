@@ -182,7 +182,7 @@ interface MpvSubtitlePreviewCardProps {
 export const MpvSubtitlePreviewCard = ({
   prefs,
   tokens,
-  sampleText = 'This is how your subtitles will look ✨',
+  sampleText = 'This is how your subtitles will look',
 }: MpvSubtitlePreviewCardProps) => {
   const bottomOffset = Math.round((prefs.bottomMarginPct / 100) * 68) + 8;
   const horizontalAlign =

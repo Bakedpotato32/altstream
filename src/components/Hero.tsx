@@ -247,9 +247,6 @@ const Hero = memo(
     const colors = useM3Colors();
     const insets = useSafeAreaInsets();
     const [logoFailed, setLogoFailed] = useState(false);
-    useEffect(() => {
-      setLogoFailed(false);
-    }, [hero?.link, heroData?.logo]);
     const [searchActive, setSearchActive] = useState(false);
     const [libraryItem, setLibraryItem] = useState<WatchList | null>(null);
     const [searchText, setSearchText] = useState('');
@@ -377,7 +374,7 @@ const Hero = memo(
       [discoveryItems, isDiscoveryMode, providerReadyLinks],
     );
     const step = useCallback(
-      (delta: number) => {
+      (delta: 1 | -1) => {
         if (isDiscoveryMode && discoveryItems && discoveryItems.length > 0) {
           setDiscoveryIdx(
             prev => (prev + delta + discoveryItems.length) % discoveryItems.length,
@@ -447,6 +444,10 @@ const Hero = memo(
           : rawHeroData,
       [currentDiscovery, rawHeroData],
     );
+
+    useEffect(() => {
+      setLogoFailed(false);
+    }, [hero?.link, heroData?.logo]);
 
     const showHeroLibraryPref = useNavigationPreferencesStore(
       state => state.showHeroLibraryButton,

@@ -747,7 +747,7 @@ export const MpvPlayerHud = ({
               </WaterDropButton>
             )}
 
-            {/* Aspect/Fit droplet (42x42) */}
+            {/* Aspect/Fit droplet pill */}
             <WaterDropButton
               ref={aspectRef}
               onLayout={() => registerHandle('aspect', aspectRef.current)}
@@ -756,9 +756,12 @@ export const MpvPlayerHud = ({
               nextFocusDown={topRightDownHandle}
               disabled={isTV && !tvCanFocus}
               onFocus={resetControlTimeout}
-              size={42}
-              backgroundColor={tokens.surfaceBg}
-              rimColor={tokens.border}
+              backgroundColor={
+                aspectMode !== 'fit' ? tokens.chipActiveBg : tokens.surfaceBg
+              }
+              rimColor={
+                aspectMode !== 'fit' ? tokens.borderStrong : tokens.border
+              }
               sheenColors={tokens.sheenColors}
               accessibilityLabel={`Aspect ratio ${getAspectLabel(aspectMode)}`}
               accessibilityHint="Tap to cycle Fit, Fill, Stretch; hold for video studio"
@@ -769,15 +772,32 @@ export const MpvPlayerHud = ({
               onLongPress={() => {
                 resetControlTimeout();
                 onOpenDrawer('video');
+              }}
+              style={{
+                flexDirection: 'row',
+                alignItems: 'center',
+                justifyContent: 'center',
+                gap: 5,
+                height: 42,
+                paddingHorizontal: 12,
+                borderRadius: 21,
               }}>
               <Ionicons
-                name="expand-outline"
-                size={18}
+                name={aspectMode === 'fill' ? 'contract-outline' : 'expand-outline'}
+                size={16}
                 color={tokens.iconSky}
               />
+              <Text
+                style={{
+                  color: tokens.textPrimary,
+                  fontSize: 11.5,
+                  fontWeight: '800',
+                }}>
+                {getAspectLabel(aspectMode)}
+              </Text>
             </WaterDropButton>
 
-            {/* Settings droplet (42x42) */}
+            {/* Settings Studio droplet (42x42) */}
             <WaterDropButton
               ref={settingsGearRef}
               onLayout={() =>
@@ -792,8 +812,8 @@ export const MpvPlayerHud = ({
               backgroundColor={tokens.surfaceBg}
               rimColor={tokens.borderStrong}
               sheenColors={[
-                'rgba(56, 189, 248, 0.28)',
-                'rgba(16, 185, 129, 0.12)',
+                'rgba(56, 189, 248, 0.24)',
+                'rgba(16, 185, 129, 0.10)',
               ]}
               accessibilityLabel="Open Player Studio"
               onPress={() => {
@@ -801,8 +821,8 @@ export const MpvPlayerHud = ({
                 onOpenDrawer('video');
               }}>
               <Ionicons
-                name="settings-sharp"
-                size={18}
+                name="options-outline"
+                size={19}
                 color={tokens.iconSky}
               />
             </WaterDropButton>
@@ -1082,7 +1102,7 @@ export const MpvPlayerHud = ({
           tokens={tokens}
         />
 
-        {/* Horizontally scrollable water-drop pills + "Made with ❤️ by Karan" glass badge */}
+        {/* Horizontally scrollable transparent tactile water-drop action dock + Made By Karan pill */}
         <View
           pointerEvents="box-none"
           style={{
@@ -1098,10 +1118,11 @@ export const MpvPlayerHud = ({
             contentContainerStyle={{
               alignItems: 'center',
               gap: 8,
-              paddingVertical: 2,
+              paddingVertical: 4,
+              paddingHorizontal: 2,
               paddingRight: 4,
             }}>
-            {/* ⚡ 1.0x */}
+            {/* Speed */}
             <WaterDropButton
               ref={speedRef}
               onLayout={() => registerHandle('speed', speedRef.current)}
@@ -1110,8 +1131,16 @@ export const MpvPlayerHud = ({
               nextFocusUp={dockUpHandle}
               disabled={isTV && !tvCanFocus}
               onFocus={resetControlTimeout}
-              backgroundColor={tokens.chipBg}
-              rimColor={tokens.border}
+              backgroundColor={
+                Math.abs(playbackRate - 1) > 0.01
+                  ? tokens.chipActiveBg
+                  : tokens.chipBg
+              }
+              rimColor={
+                Math.abs(playbackRate - 1) > 0.01
+                  ? tokens.iconEmerald
+                  : tokens.border
+              }
               sheenColors={tokens.sheenColors}
               accessibilityLabel={`Playback speed ${formattedRate}`}
               onPress={() => {
@@ -1119,12 +1148,21 @@ export const MpvPlayerHud = ({
                 onOpenDrawer('playback');
               }}
               style={pillStyle}>
+              <Ionicons
+                name="speedometer-outline"
+                size={14}
+                color={
+                  Math.abs(playbackRate - 1) > 0.01
+                    ? tokens.iconEmerald
+                    : tokens.iconSky
+                }
+              />
               <Text style={[pillTextStyle, {color: tokens.textPrimary}]}>
-                ⚡ {formattedRate}
+                {formattedRate}
               </Text>
             </WaterDropButton>
 
-            {/* 🔊 Audio */}
+            {/* Audio */}
             <WaterDropButton
               ref={audioRef}
               onLayout={() => registerHandle('audio', audioRef.current)}
@@ -1142,12 +1180,17 @@ export const MpvPlayerHud = ({
                 onOpenDrawer('audio');
               }}
               style={pillStyle}>
+              <Ionicons
+                name="volume-high-outline"
+                size={14}
+                color={tokens.iconCoral}
+              />
               <Text style={[pillTextStyle, {color: tokens.textPrimary}]}>
-                🔊 Audio
+                Audio
               </Text>
             </WaterDropButton>
 
-            {/* 💬 Subtitles */}
+            {/* Subtitles */}
             <WaterDropButton
               ref={subtitlesRef}
               onLayout={() => registerHandle('subtitles', subtitlesRef.current)}
@@ -1165,12 +1208,17 @@ export const MpvPlayerHud = ({
                 onOpenDrawer('subtitles');
               }}
               style={pillStyle}>
+              <Ionicons
+                name="chatbox-ellipses-outline"
+                size={14}
+                color={tokens.iconAmber}
+              />
               <Text style={[pillTextStyle, {color: tokens.textPrimary}]}>
-                💬 Subtitles
+                Subtitles
               </Text>
             </WaterDropButton>
 
-            {/* ✨ Skip Intro */}
+            {/* Skip Intro / Interval */}
             {!isLive && canSeek && (
               <WaterDropButton
                 ref={skipIntroRef}
@@ -1182,22 +1230,36 @@ export const MpvPlayerHud = ({
                 disabled={isTV && !tvCanFocus}
                 onFocus={resetControlTimeout}
                 hapticPreset="bouncySuccess"
-                backgroundColor="rgba(245, 158, 11, 0.24)"
-                rimColor="rgba(251, 191, 36, 0.68)"
-                sheenColors={[
-                  'rgba(245, 158, 11, 0.34)',
-                  'rgba(244, 63, 94, 0.22)',
-                ]}
+                backgroundColor={
+                  activeSkipInterval
+                    ? 'rgba(245, 158, 11, 0.30)'
+                    : tokens.chipBg
+                }
+                rimColor={
+                  activeSkipInterval
+                    ? 'rgba(251, 191, 36, 0.78)'
+                    : 'rgba(251, 191, 36, 0.45)'
+                }
+                sheenColors={
+                  activeSkipInterval
+                    ? ['rgba(245, 158, 11, 0.36)', 'rgba(244, 63, 94, 0.20)']
+                    : tokens.sheenColors
+                }
                 accessibilityLabel={skipButtonLabel}
                 onPress={handleSkipIntroPress}
                 style={pillStyle}>
-                <Text style={[pillTextStyle, {color: '#FFFFFF'}]}>
-                  ✨ {skipButtonLabel}
+                <Ionicons
+                  name="play-skip-forward"
+                  size={13}
+                  color={tokens.iconAmber}
+                />
+                <Text style={[pillTextStyle, {color: tokens.textPrimary}]}>
+                  {skipButtonLabel}
                 </Text>
               </WaterDropButton>
             )}
 
-            {/* 🔄 Source */}
+            {/* Source */}
             {hasMultipleSources && (
               <WaterDropButton
                 ref={sourceRef}
@@ -1216,58 +1278,13 @@ export const MpvPlayerHud = ({
                   onOpenSources();
                 }}
                 style={pillStyle}>
+                <Ionicons
+                  name="layers-outline"
+                  size={14}
+                  color={tokens.iconCyan}
+                />
                 <Text style={[pillTextStyle, {color: tokens.textPrimary}]}>
-                  🔄 Source
-                </Text>
-              </WaterDropButton>
-            )}
-
-            {/* ⏭ Next Ep */}
-            {hasNextEpisode && (
-              <WaterDropButton
-                ref={dockNextEpRef}
-                onLayout={() => registerHandle('dockNextEp', dockNextEpRef.current)}
-                nextFocusLeft={dockNeighbor('dockNextEp', -1)}
-                nextFocusRight={dockNeighbor('dockNextEp', 1)}
-                nextFocusUp={dockUpHandle}
-                disabled={isTV && !tvCanFocus}
-                onFocus={resetControlTimeout}
-                backgroundColor={tokens.chipBg}
-                rimColor="rgba(52, 211, 153, 0.45)"
-                sheenColors={tokens.sheenColors}
-                accessibilityLabel="Next Episode"
-                onPress={() => {
-                  resetControlTimeout();
-                  onNextEpisode();
-                }}
-                style={pillStyle}>
-                <Text style={[pillTextStyle, {color: tokens.textPrimary}]}>
-                  ⏭ Next Ep
-                </Text>
-              </WaterDropButton>
-            )}
-
-            {/* ↗ External */}
-            {onOpenExternalPlayer && (
-              <WaterDropButton
-                ref={externalRef}
-                onLayout={() => registerHandle('external', externalRef.current)}
-                nextFocusLeft={dockNeighbor('external', -1)}
-                nextFocusRight={dockNeighbor('external', 1)}
-                nextFocusUp={dockUpHandle}
-                disabled={isTV && !tvCanFocus}
-                onFocus={resetControlTimeout}
-                backgroundColor={tokens.chipBg}
-                rimColor="rgba(56, 189, 248, 0.45)"
-                sheenColors={tokens.sheenColors}
-                accessibilityLabel="Open in External Player"
-                onPress={() => {
-                  resetControlTimeout();
-                  onOpenExternalPlayer();
-                }}
-                style={pillStyle}>
-                <Text style={[pillTextStyle, {color: tokens.textPrimary}]}>
-                  ↗ External
+                  Source
                 </Text>
               </WaterDropButton>
             )}
@@ -1292,12 +1309,42 @@ export const MpvPlayerHud = ({
                 }}
                 style={pillStyle}>
                 <Ionicons
-                  name="list-outline"
-                  size={13}
+                  name="albums-outline"
+                  size={14}
                   color={tokens.iconSky}
                 />
                 <Text style={[pillTextStyle, {color: tokens.textPrimary}]}>
                   Episodes
+                </Text>
+              </WaterDropButton>
+            )}
+
+            {/* Next Ep */}
+            {hasNextEpisode && (
+              <WaterDropButton
+                ref={dockNextEpRef}
+                onLayout={() => registerHandle('dockNextEp', dockNextEpRef.current)}
+                nextFocusLeft={dockNeighbor('dockNextEp', -1)}
+                nextFocusRight={dockNeighbor('dockNextEp', 1)}
+                nextFocusUp={dockUpHandle}
+                disabled={isTV && !tvCanFocus}
+                onFocus={resetControlTimeout}
+                backgroundColor={tokens.chipBg}
+                rimColor="rgba(52, 211, 153, 0.45)"
+                sheenColors={tokens.sheenColors}
+                accessibilityLabel="Next Episode"
+                onPress={() => {
+                  resetControlTimeout();
+                  onNextEpisode();
+                }}
+                style={pillStyle}>
+                <Ionicons
+                  name="play-skip-forward-outline"
+                  size={14}
+                  color={tokens.iconEmerald}
+                />
+                <Text style={[pillTextStyle, {color: tokens.textPrimary}]}>
+                  Next Ep
                 </Text>
               </WaterDropButton>
             )}
@@ -1322,8 +1369,8 @@ export const MpvPlayerHud = ({
                 }}
                 style={pillStyle}>
                 <Ionicons
-                  name="play-skip-back"
-                  size={13}
+                  name="play-skip-back-outline"
+                  size={14}
                   color={tokens.iconSky}
                 />
                 <Text style={[pillTextStyle, {color: tokens.textPrimary}]}>
@@ -1351,9 +1398,39 @@ export const MpvPlayerHud = ({
                   onOpenCast();
                 }}
                 style={pillStyle}>
-                <Ionicons name="tv-outline" size={13} color={tokens.iconSky} />
+                <Ionicons name="tv-outline" size={14} color={tokens.iconSky} />
                 <Text style={[pillTextStyle, {color: tokens.textPrimary}]}>
                   Cast
+                </Text>
+              </WaterDropButton>
+            )}
+
+            {/* External Player */}
+            {onOpenExternalPlayer && (
+              <WaterDropButton
+                ref={externalRef}
+                onLayout={() => registerHandle('external', externalRef.current)}
+                nextFocusLeft={dockNeighbor('external', -1)}
+                nextFocusRight={dockNeighbor('external', 1)}
+                nextFocusUp={dockUpHandle}
+                disabled={isTV && !tvCanFocus}
+                onFocus={resetControlTimeout}
+                backgroundColor={tokens.chipBg}
+                rimColor="rgba(56, 189, 248, 0.42)"
+                sheenColors={tokens.sheenColors}
+                accessibilityLabel="Open in External Player"
+                onPress={() => {
+                  resetControlTimeout();
+                  onOpenExternalPlayer();
+                }}
+                style={pillStyle}>
+                <Ionicons
+                  name="open-outline"
+                  size={14}
+                  color={tokens.iconSky}
+                />
+                <Text style={[pillTextStyle, {color: tokens.textPrimary}]}>
+                  External
                 </Text>
               </WaterDropButton>
             )}
@@ -1386,13 +1463,16 @@ export const MpvPlayerHud = ({
             )}
           </ScrollView>
 
-          {/* "Made with ❤️ by Karan" glass badge */}
+          {/* "Made By Karan" glass pill watermark */}
           <View
             pointerEvents="none"
             style={{
               flexShrink: 0,
-              paddingHorizontal: 10,
-              paddingVertical: 6,
+              flexDirection: 'row',
+              alignItems: 'center',
+              gap: 5,
+              paddingHorizontal: 11,
+              height: 34,
               borderRadius: 999,
               overflow: 'hidden',
               backgroundColor: tokens.surfaceBg,
@@ -1406,14 +1486,15 @@ export const MpvPlayerHud = ({
               end={{x: 1, y: 1}}
               style={StyleSheet.absoluteFill}
             />
+            <Ionicons name="heart" size={11} color={MPV_PALETTE.coral} />
             <Text
               style={{
                 color: tokens.textSecondary,
-                fontSize: 10,
+                fontSize: 10.5,
                 fontWeight: '700',
                 letterSpacing: 0.2,
               }}>
-              Made with ❤️ by Karan
+              Made By Karan
             </Text>
           </View>
         </View>
@@ -1451,13 +1532,15 @@ export const MpvPlayerHud = ({
 const pillStyle = {
   flexDirection: 'row' as const,
   alignItems: 'center' as const,
-  gap: 5,
-  paddingHorizontal: 12,
-  paddingVertical: 7,
+  justifyContent: 'center' as const,
+  gap: 6,
+  height: 36,
+  paddingHorizontal: 13,
   borderRadius: 999,
 };
 
 const pillTextStyle = {
   fontSize: 12,
   fontWeight: '700' as const,
+  fontVariant: ['tabular-nums'] as ('tabular-nums')[],
 };

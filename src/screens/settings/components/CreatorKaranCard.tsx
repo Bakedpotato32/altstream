@@ -19,8 +19,8 @@ export function CreatorKaranCard() {
         showPrismToast({
           title:
             next > 1
-              ? `Made with ❤️ by Karan • ${next}x Prism love!`
-              : 'Made with ❤️ by Karan • AltStream Prism',
+              ? `Crafted by Karan • ${next}x Prism cheers`
+              : 'Crafted by Karan • AltStream Prism',
           variant: 'coral',
           icon: 'heart',
         });
@@ -56,17 +56,18 @@ export function CreatorKaranCard() {
             <AppText
               role="titleSmall"
               style={{color: PRISM_TEXT.primary, fontWeight: '800'}}>
-              Made with ❤️ by Karan
+              Crafted by Karan
             </AppText>
             <AppText
               role="labelSmall"
               style={{color: PRISM_TEXT.secondary, marginTop: 2}}>
-              AltStream Prism • Crafted with fluid light glass
+              AltStream Prism • Fluid light glass
             </AppText>
           </View>
 
           <PrismPill
-            label={cheers > 0 ? `${cheers} ♥` : 'Prism'}
+            label={cheers > 0 ? `${cheers}` : 'Prism'}
+            icon={cheers > 0 ? 'heart' : undefined}
             accent="coral"
             active={cheers > 0}
           />

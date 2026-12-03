@@ -1,5 +1,10 @@
 import {topControlPillStyle} from '../../lib/player/topControlPillStyle';
-import {playbackTimeline, liveTimeLabel, type LiveTimelineEvent} from '../../lib/player/liveTimeline';
+import {
+  clampTimelineSeek,
+  liveTimeLabel,
+  playbackTimeline,
+  type LiveTimelineEvent,
+} from '../../lib/player/liveTimeline';
 import {findSavedSubtitle, savedSubtitleLabel} from '../../lib/subtitles/savedSubtitles';
 import RemovableSubtitleRow from '../../components/RemovableSubtitleRow';
 import {getPlaybackQuality} from '../../lib/player/playbackQuality';
@@ -82,7 +87,7 @@ import GoogleCast, {
 import {SafeAreaView} from 'react-native-safe-area-context';
 import * as DocumentPicker from 'expo-document-picker';
 import {FlashList} from '@shopify/flash-list';
-import SearchSubtitles from '../../components/SearchSubtitles';
+import SearchSubtitles, {type FoundSubtitle} from '../../components/SearchSubtitles';
 import {
   isLocalPath,
   getCompletedDownloadPathSync,
@@ -2466,6 +2471,26 @@ const Player = ({route}: Props): React.JSX.Element => {
     return () => controller.abort();
   }, [activeExternalSubtitleUri]);
 
+  const isLocalOrDownloadedStream = useMemo(
+    () =>
+      selectedStream?.type === 'local' ||
+      selectedStream?.server === 'Downloaded' ||
+      Boolean(selectedStream?.link && isLocalPath(selectedStream.link)),
+    [selectedStream?.link, selectedStream?.server, selectedStream?.type],
+  );
+  const isRemoteActive =
+    !Platform.isTV &&
+    !selectedStream?.drm &&
+    (Boolean(remoteMediaClient) ||
+      Boolean(connectedRemoteDevice) ||
+      castRequested ||
+      Boolean((route.params as any)?.alwaysCast) ||
+      settingsStorage.isAlwaysCastMode());
+  const isCasting =
+    !Platform.isTV && !selectedStream?.drm && (Boolean(remoteMediaClient) || isRemoteActive);
+  const isRemoteActiveRef = useRef(isRemoteActive);
+  isRemoteActiveRef.current = isRemoteActive;
+
   const customSubtitleOverlayActive =
     !isTV &&
     !isCasting &&
@@ -2499,25 +2524,6 @@ const Player = ({route}: Props): React.JSX.Element => {
       isCastableStreamUrl(processedStreamUrl, selectedStream?.type),
     [processedStreamUrl, selectedStream?.type, selectedStream?.drm],
   );
-  const isLocalOrDownloadedStream = useMemo(
-    () =>
-      selectedStream?.type === 'local' ||
-      selectedStream?.server === 'Downloaded' ||
-      Boolean(selectedStream?.link && isLocalPath(selectedStream.link)),
-    [selectedStream?.link, selectedStream?.server, selectedStream?.type],
-  );
-  const isRemoteActive =
-    !Platform.isTV &&
-    !selectedStream?.drm &&
-    (Boolean(remoteMediaClient) ||
-      Boolean(connectedRemoteDevice) ||
-      castRequested ||
-      Boolean((route.params as any)?.alwaysCast) ||
-      settingsStorage.isAlwaysCastMode());
-  const isCasting =
-    !Platform.isTV && !selectedStream?.drm && (Boolean(remoteMediaClient) || isRemoteActive);
-  const isRemoteActiveRef = useRef(isRemoteActive);
-  isRemoteActiveRef.current = isRemoteActive;
 
   const screenOrientation = getPlayerOrientation({
     isTV,
@@ -5373,6 +5379,7 @@ const Player = ({route}: Props): React.JSX.Element => {
           enableHoldSpeedGesture={holdSpeedGestureEnabled}
           enablePinchToZoom={pinchToZoomEnabled}
           onPinchZoomSnap={handlePinchZoomSnap}
+          aspectMode={mpvAspectMode}
           hudTheme={hudTheme}
           renderMobileHud={renderMpvMobileHud}
         />
@@ -6167,8 +6174,9 @@ const Player = ({route}: Props): React.JSX.Element => {
           textTracks={textTracks}
           selectedTextTrackIndex={selectedTextTrackIndex}
           selectedTextTrackTitle={
-            selectedTextTrack?.type === SelectedTrackType.TITLE
-              ? selectedTextTrack.value
+            selectedTextTrack?.type === SelectedTrackType.TITLE &&
+            selectedTextTrack.value !== undefined
+              ? String(selectedTextTrack.value)
               : undefined
           }
           savedSubtitles={savedSubtitles}

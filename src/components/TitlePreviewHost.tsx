@@ -405,7 +405,7 @@ function TitlePreviewOverlay({
                     borderColor: 'rgba(255, 255, 255, 0.96)',
                   }}>
                   <MaterialCommunityIcons
-                    name="sparkles"
+                    name="star-four-points"
                     size={13}
                     color="#0EA5E9"
                   />

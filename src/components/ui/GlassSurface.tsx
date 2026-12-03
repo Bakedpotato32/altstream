@@ -152,7 +152,7 @@ const styles = StyleSheet.create({
     opacity: 0.45,
   },
   innerHairline: {
-    ...StyleSheet.absoluteFillObject,
+    ...StyleSheet.absoluteFill,
     borderColor: ALTSTREAM_BORDERS.innerWhite,
     borderWidth: StyleSheet.hairlineWidth,
     margin: 1,

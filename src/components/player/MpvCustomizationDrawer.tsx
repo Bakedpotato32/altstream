@@ -165,7 +165,7 @@ const SLEEP_OPTIONS: Array<{value: SleepTimerOption; label: string}> = [
 ];
 
 const DOUBLE_TAP_CHOICES = [5, 10, 15, 30].filter(v =>
-  SEEK_INTERVAL_OPTIONS.includes(v),
+  (SEEK_INTERVAL_OPTIONS as readonly number[]).includes(v),
 );
 
 export const MpvCustomizationDrawer = ({

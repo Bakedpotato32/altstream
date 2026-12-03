@@ -759,7 +759,7 @@ const Home = ({navigation}: Props) => {
                             AltStream • Designed & Built by Karan (@Bakedpotato32)
                           </Text>
                           <Text style={homeStyles.signatureSub}>
-                            Prism Light-Glass • Made with ❤️ by Karan
+                            Prism Light-Glass • Crafted by Karan
                           </Text>
                         </View>
                         <View style={homeStyles.signatureBadge}>

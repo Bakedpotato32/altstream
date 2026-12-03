@@ -1174,8 +1174,10 @@ export class SettingsStorage {
   }
 
   getMpvHudTimeoutSec(): number {
-    const val = mainStorage.getNumber(SettingsKeys.MPV_HUD_TIMEOUT_SEC, 4);
-    return MPV_HUD_TIMEOUT_OPTIONS.includes(val as 3 | 4 | 6) ? val : 4;
+    const val = mainStorage.getNumber(SettingsKeys.MPV_HUD_TIMEOUT_SEC);
+    return val !== undefined && MPV_HUD_TIMEOUT_OPTIONS.includes(val as 3 | 4 | 6)
+      ? val
+      : 4;
   }
 
   setMpvHudTimeoutSec(sec: number): void {
@@ -1184,8 +1186,10 @@ export class SettingsStorage {
   }
 
   getMpvSkipIntroSeconds(): number {
-    const val = mainStorage.getNumber(SettingsKeys.MPV_SKIP_INTRO_SECONDS, 85);
-    return MPV_SKIP_INTRO_OPTIONS.includes(val as 45 | 60 | 85) ? val : 85;
+    const val = mainStorage.getNumber(SettingsKeys.MPV_SKIP_INTRO_SECONDS);
+    return val !== undefined && MPV_SKIP_INTRO_OPTIONS.includes(val as 45 | 60 | 85)
+      ? val
+      : 85;
   }
 
   setMpvSkipIntroSeconds(sec: number): void {
@@ -1194,9 +1198,11 @@ export class SettingsStorage {
   }
 
   getMpvHoldSpeedRate(): number {
-    const val = mainStorage.getNumber(SettingsKeys.MPV_HOLD_SPEED_RATE, 2.0);
-    return MPV_HOLD_SPEED_OPTIONS.includes(val as 1.5 | 2.0 | 2.5 | 3.0)
-      ? val
+    const rawStr = mainStorage.getString(SettingsKeys.MPV_HOLD_SPEED_RATE);
+    const parsed = rawStr !== undefined ? Number(rawStr) : mainStorage.getNumber(SettingsKeys.MPV_HOLD_SPEED_RATE);
+    return parsed !== undefined &&
+      MPV_HOLD_SPEED_OPTIONS.includes(parsed as 1.5 | 2.0 | 2.5 | 3.0)
+      ? parsed
       : 2.0;
   }
 
@@ -1204,7 +1210,8 @@ export class SettingsStorage {
     const next = MPV_HOLD_SPEED_OPTIONS.includes(rate as 1.5 | 2.0 | 2.5 | 3.0)
       ? rate
       : 2.0;
-    mainStorage.setNumber(SettingsKeys.MPV_HOLD_SPEED_RATE, next);
+    // Store as string so fractional rates (1.5x, 2.5x) are never truncated by MMKV setInt.
+    mainStorage.setString(SettingsKeys.MPV_HOLD_SPEED_RATE, String(next));
   }
 
   getMpvHudTheme(): MpvHudTheme {

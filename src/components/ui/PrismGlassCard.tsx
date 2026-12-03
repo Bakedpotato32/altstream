@@ -1,3 +1,4 @@
+import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import React from 'react';
 import {
   StyleSheet,
@@ -18,9 +19,12 @@ import {
 } from '../../theme/prismTheme';
 import {FluidPressable} from './FluidPressable';
 
+export type PrismElevation = 'none' | 'soft' | 'medium' | 'floating' | PrismAccent;
+
 export interface PrismGlassCardProps extends ViewProps {
   accent?: PrismAccent;
   elevated?: boolean;
+  elevation?: PrismElevation;
   radius?: number;
   padding?: number;
   showSpecularEdge?: boolean;
@@ -36,6 +40,7 @@ export interface PrismGlassCardProps extends ViewProps {
 export const PrismGlassCard: React.FC<PrismGlassCardProps> = ({
   accent = 'sky',
   elevated = false,
+  elevation,
   radius = PRISM_RADII.lg,
   padding = 16,
   showSpecularEdge = true,
@@ -46,18 +51,28 @@ export const PrismGlassCard: React.FC<PrismGlassCardProps> = ({
   ...props
 }) => {
   const token = PRISM_ACCENTS[accent];
-  const surfaceBg = elevated
+  const isElevated =
+    elevated || elevation === 'floating' || elevation === 'medium';
+  const surfaceBg = isElevated
     ? PRISM_GLASS_LAYERS.translucentElevated
     : accent === 'neutral'
       ? PRISM_GLASS_LAYERS.translucentLight
       : token.glassSurface;
+  const resolvedShadow =
+    elevation === 'none'
+      ? undefined
+      : elevation === 'soft'
+        ? PRISM_ACCENTS.neutral.shadow
+        : elevation && elevation in PRISM_ACCENTS
+          ? PRISM_ACCENTS[elevation as PrismAccent].shadow
+          : token.shadow;
 
   return (
     <View
       {...props}
       style={[
         styles.cardShadowWrap,
-        token.shadow,
+        resolvedShadow,
         {borderRadius: radius},
         style,
       ]}>
@@ -101,8 +116,8 @@ export const PrismGlassCard: React.FC<PrismGlassCardProps> = ({
 
 export interface PrismPillProps {
   label?: string;
-  icon?: React.ReactNode;
-  rightIcon?: React.ReactNode;
+  icon?: React.ReactNode | string;
+  rightIcon?: React.ReactNode | string;
   accent?: PrismAccent;
   active?: boolean;
   filled?: boolean;
@@ -182,7 +197,15 @@ export const PrismPill: React.FC<PrismPillProps> = ({
         />
       )}
       <View pointerEvents="none" style={styles.pillTopHighlight} />
-      {icon}
+      {typeof icon === 'string' ? (
+        <MaterialCommunityIcons
+          name={icon as any}
+          size={14}
+          color={labelColor}
+        />
+      ) : (
+        icon
+      )}
       {label !== undefined ? (
         <Text
           numberOfLines={1}
@@ -191,7 +214,15 @@ export const PrismPill: React.FC<PrismPillProps> = ({
         </Text>
       ) : null}
       {children}
-      {rightIcon}
+      {typeof rightIcon === 'string' ? (
+        <MaterialCommunityIcons
+          name={rightIcon as any}
+          size={14}
+          color={labelColor}
+        />
+      ) : (
+        rightIcon
+      )}
     </View>
   );
 
@@ -227,7 +258,7 @@ const styles = StyleSheet.create({
     opacity: 0.52,
   },
   innerBorder: {
-    ...StyleSheet.absoluteFillObject,
+    ...StyleSheet.absoluteFill,
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: PRISM_GLASS_LAYERS.innerBorderWhite,
     margin: 1,

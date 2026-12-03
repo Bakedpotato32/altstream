@@ -232,7 +232,7 @@ const styles = StyleSheet.create({
     justifyContent: 'flex-end',
   },
   backdrop: {
-    ...StyleSheet.absoluteFillObject,
+    ...StyleSheet.absoluteFill,
     backgroundColor: PRISM_GLASS_LAYERS.backdropScrim,
   },
   sheetShadow: {
@@ -253,7 +253,7 @@ const styles = StyleSheet.create({
     opacity: 0.62,
   },
   innerBorder: {
-    ...StyleSheet.absoluteFillObject,
+    ...StyleSheet.absoluteFill,
     borderTopLeftRadius: PRISM_RADII.xl - 1,
     borderTopRightRadius: PRISM_RADII.xl - 1,
     borderWidth: StyleSheet.hairlineWidth,

@@ -55,6 +55,7 @@ export interface TVFocusableProps {
   registerScreenFocus?: boolean;
   testID?: string;
   accessibilityLabel?: string;
+  accessibilityHint?: string;
   accessibilityRole?: RN.AccessibilityRole | string;
   accessibilityState?: RN.AccessibilityState;
   onLayout?: (event: RN.LayoutChangeEvent) => void;
@@ -83,6 +84,7 @@ const TVFocusableImpl = React.forwardRef<View, TVFocusableProps>(
       registerScreenFocus = true,
       testID,
       accessibilityLabel,
+      accessibilityHint,
       accessibilityRole,
       accessibilityState,
     },
@@ -197,6 +199,7 @@ const TVFocusableImpl = React.forwardRef<View, TVFocusableProps>(
         isTVSelectable={nativeFocusable}
         testID={testID}
         accessibilityLabel={accessibilityLabel}
+        accessibilityHint={accessibilityHint}
         accessibilityRole={accessibilityRole as any}
         accessibilityState={accessibilityState}
         style={[

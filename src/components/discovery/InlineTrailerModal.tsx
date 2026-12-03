@@ -283,7 +283,9 @@ export function InlineTrailerModal({
                     accent="coral"
                     onPress={() => {
                       haptics.lightTap();
-                      Linking.openURL(activeTrailer.url).catch(() => {});
+                      if (activeTrailer?.url) {
+                        Linking.openURL(activeTrailer.url).catch(() => {});
+                      }
                     }}
                   />
                 ) : null}

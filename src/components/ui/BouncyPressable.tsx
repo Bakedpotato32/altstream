@@ -149,7 +149,7 @@ export const BouncyPressable = React.forwardRef<View, BouncyPressableProps>(
                   <View
                     pointerEvents="none"
                     style={[
-                      StyleSheet.absoluteFillObject,
+                      StyleSheet.absoluteFill,
                       {
                         borderRadius: resolvedRadius,
                         borderWidth: 2.5,

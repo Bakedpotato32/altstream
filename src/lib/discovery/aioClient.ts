@@ -417,7 +417,7 @@ export async function getAioHomeCatalogs(
         title,
         mediaType: mapMediaType(catalog.type),
         items,
-      } satisfies DiscoveryCatalogRow;
+      } as DiscoveryCatalogRow;
     }),
   );
 

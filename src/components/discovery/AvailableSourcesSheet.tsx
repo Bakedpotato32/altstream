@@ -881,6 +881,7 @@ export const AvailableSourcesSheet: React.FC<AvailableSourcesSheetProps> = ({
   const renderFilterPill = ({
     id,
     label,
+    icon,
     count,
     selected,
     loading = false,
@@ -888,6 +889,7 @@ export const AvailableSourcesSheet: React.FC<AvailableSourcesSheetProps> = ({
   }: {
     id: string;
     label: string;
+    icon?: React.ComponentProps<typeof MaterialCommunityIcons>['name'];
     count?: number;
     selected: boolean;
     loading?: boolean;
@@ -902,7 +904,11 @@ export const AvailableSourcesSheet: React.FC<AvailableSourcesSheetProps> = ({
         start={{x: 0, y: 0}}
         end={{x: 1, y: 0}}
         style={[styles.filterPill, styles.filterPillActive]}>
-        {loading ? <LiquidRingSpinner size={13} strokeWidth={2} /> : null}
+        {loading ? (
+          <LiquidRingSpinner size={13} strokeWidth={2} />
+        ) : icon ? (
+          <MaterialCommunityIcons name={icon} size={14} color="#FFFFFF" />
+        ) : null}
         <Text
           numberOfLines={1}
           style={[styles.filterPillText, styles.filterPillTextActive]}>
@@ -911,7 +917,11 @@ export const AvailableSourcesSheet: React.FC<AvailableSourcesSheetProps> = ({
       </LinearGradient>
     ) : (
       <View style={[styles.filterPill, styles.filterPillInactive]}>
-        {loading ? <LiquidRingSpinner size={13} strokeWidth={2} /> : null}
+        {loading ? (
+          <LiquidRingSpinner size={13} strokeWidth={2} />
+        ) : icon ? (
+          <MaterialCommunityIcons name={icon} size={14} color="#0284C7" />
+        ) : null}
         <Text
           numberOfLines={1}
           style={[styles.filterPillText, styles.filterPillTextInactive]}>
@@ -1383,7 +1393,8 @@ export const AvailableSourcesSheet: React.FC<AvailableSourcesSheetProps> = ({
             })}
             {renderFilterPill({
               id: 'cat-best',
-              label: '⚡ Best Match',
+              label: 'Best Match',
+              icon: 'flash',
               count: bestMatchCount,
               selected: categoryFilter === 'best',
               onPress: () =>
@@ -1391,7 +1402,8 @@ export const AvailableSourcesSheet: React.FC<AvailableSourcesSheetProps> = ({
             })}
             {renderFilterPill({
               id: 'cat-hindi',
-              label: '🇮🇳 Hindi / Dual',
+              label: 'Hindi / Dual',
+              icon: 'translate',
               count: hindiDualCount,
               selected: categoryFilter === 'hindi',
               onPress: () =>
@@ -1401,7 +1413,8 @@ export const AvailableSourcesSheet: React.FC<AvailableSourcesSheetProps> = ({
             })}
             {renderFilterPill({
               id: 'cat-hd',
-              label: '🎬 1080p / 4K',
+              label: '1080p / 4K',
+              icon: 'high-definition-box',
               count: hd4kCount,
               selected: categoryFilter === 'hd',
               onPress: () =>

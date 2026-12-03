@@ -7,6 +7,7 @@ import {
   ActivityIndicator,
 } from 'react-native';
 import {StatusBar} from 'expo-status-bar';
+import {LiquidRingSpinner} from '../components/player/LiquidRingSpinner';
 import {
   ALTSTREAM_BORDERS,
   ALTSTREAM_COLORS,
@@ -1170,9 +1171,10 @@ const Search = () => {
                         </AppText>
                       </View>
                       {hubLoading ? (
-                        <ActivityIndicator
-                          size="small"
-                          color={ALTSTREAM_COLORS.accents.sky}
+                        <LiquidRingSpinner
+                          size={18}
+                          strokeWidth={2.5}
+                          accessibilityLabel="Loading hub items"
                         />
                       ) : null}
                     </View>
@@ -1223,24 +1225,56 @@ const Search = () => {
             // Fallback when neither TMDB/AIO nor search history is configured
             <AnimatedContainer
               entering={FadeInDown.duration(300)}
-              className="items-center justify-center flex-1 px-8">
-              <PrismGlassCard accent="sky" radius={28} elevation="sky" style={{padding: 28, marginBottom: 20}}>
-                <MaterialCommunityIcons
-                  name="magnify"
-                  size={32}
-                  color={ALTSTREAM_COLORS.accents.sky}
-                />
+              style={{
+                flex: 1,
+                alignItems: 'center',
+                justifyContent: 'center',
+                paddingHorizontal: 24,
+              }}>
+              <PrismGlassCard
+                accent="sky"
+                radius={28}
+                elevation="sky"
+                style={{width: '100%', maxWidth: 360}}>
+                <View style={{padding: 26, alignItems: 'center', gap: 10}}>
+                  <View
+                    style={{
+                      width: 64,
+                      height: 64,
+                      borderRadius: 32,
+                      backgroundColor: ALTSTREAM_COLORS.accents.skySoft,
+                      borderWidth: 1,
+                      borderColor: 'rgba(14, 165, 233, 0.28)',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      marginBottom: 4,
+                    }}>
+                    <MaterialCommunityIcons
+                      name="magnify"
+                      size={30}
+                      color={ALTSTREAM_COLORS.accents.sky}
+                    />
+                  </View>
+                  <AppText
+                    role="titleMediumEmphasized"
+                    style={{
+                      color: ALTSTREAM_COLORS.text.primary,
+                      fontWeight: '800',
+                      textAlign: 'center',
+                    }}>
+                    Your next watch starts here
+                  </AppText>
+                  <AppText
+                    role="bodySmall"
+                    style={{
+                      color: ALTSTREAM_COLORS.text.secondary,
+                      textAlign: 'center',
+                      lineHeight: 19,
+                    }}>
+                    Search by title across your providers, or enable Discovery for trending grids and filters.
+                  </AppText>
+                </View>
               </PrismGlassCard>
-              <AppText
-                role="bodyLarge"
-                className="text-center text-m3-on-surface">
-                Your next watch starts here
-              </AppText>
-              <AppText
-                role="bodyMedium"
-                className="mt-1 text-center text-m3-on-surface-variant">
-                Search by title, or enable TMDB in Discovery Settings for trending grids
-              </AppText>
             </AnimatedContainer>
           )}
         </View>
