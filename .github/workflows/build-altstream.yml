@@ -78,6 +78,7 @@ jobs:
         run: |
           set -euo pipefail
           MODE="${{ github.event.inputs.build_mode || 'debug' }}"
+          abi_tag=armv7
           {
             echo "build_mode=$MODE"
             echo "rn_archs=armeabi-v7a"
