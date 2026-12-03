@@ -11,9 +11,18 @@ on:
         options:
           - debug
           - release
+      abi:
+        description: 'Target Android ABI (arm64 for modern devices, armv7 for older 32-bit TVs, universal for both)'
+        required: false
+        default: 'arm64'
+        type: choice
+        options:
+          - arm64
+          - armv7
+          - universal
 
 concurrency:
-  group: build-altstream-${{ github.ref }}
+  group: build-altstream-${{ github.ref }}-${{ github.event.inputs.abi || 'arm64' }}-${{ github.event.inputs.build_mode || 'debug' }}
   cancel-in-progress: true
 
 permissions:
@@ -22,7 +31,7 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 120
+    timeout-minutes: 180
     env:
       CI: '1'
       APP_VARIANT: standalone
@@ -78,10 +87,37 @@ jobs:
         run: |
           set -euo pipefail
           MODE="${{ github.event.inputs.build_mode || 'debug' }}"
+          ABI="${{ github.event.inputs.abi || 'arm64' }}"
+          case "$ABI" in
+            arm64)
+              abi_tag="arm64-v8a"
+              rn_archs="arm64-v8a"
+              abi_check_args="arm64-v8a"
+              need_armv7_ffmpeg="false"
+              ;;
+            armv7)
+              abi_tag="armeabi-v7a"
+              rn_archs="armeabi-v7a"
+              abi_check_args="armeabi-v7a"
+              need_armv7_ffmpeg="true"
+              ;;
+            universal)
+              abi_tag="universal"
+              rn_archs="armeabi-v7a,arm64-v8a"
+              abi_check_args="armeabi-v7a arm64-v8a"
+              need_armv7_ffmpeg="true"
+              ;;
+            *)
+              echo "Unsupported abi input: $ABI" >&2
+              exit 1
+              ;;
+          esac
           {
             echo "build_mode=$MODE"
-            echo "rn_archs=arm64-v8a"
-            echo "abi_check_args=arm64-v8a"
+            echo "abi_tag=$abi_tag"
+            echo "rn_archs=$rn_archs"
+            echo "abi_check_args=$abi_check_args"
+            echo "need_armv7_ffmpeg=$need_armv7_ffmpeg"
             if [ "$MODE" = "debug" ]; then
               echo "gradle_task=:app:assembleDebug"
               echo "apk_dir=debug"
@@ -97,6 +133,10 @@ jobs:
 
       - name: Install dependencies
         run: npm ci
+
+      - name: Build ARMv7 FFmpegKit
+        if: steps.target.outputs.need_armv7_ffmpeg == 'true'
+        uses: ./.github/actions/ffmpeg-armv7
 
       - name: Prepare signing keystore
         shell: bash
@@ -152,15 +192,17 @@ jobs:
             exit 1
           fi
           APK_FILE="${APKS[0]}"
-          if [ "${{ steps.target.outputs.build_mode }}" = "release" ]; then python3 scripts/check-ffmpeg-abis.py "$APK_FILE" --abis ${{ steps.target.outputs.abi_check_args }}; fi
+          python3 scripts/check-ffmpeg-abis.py "$APK_FILE" --abis ${{ steps.target.outputs.abi_check_args }}
 
           APKSIGNER=$(find "$ANDROID_HOME/build-tools" -name apksigner 2>/dev/null | sort -V | tail -n 1 || true)
           if [ -n "$APKSIGNER" ]; then
             "$APKSIGNER" verify --verbose "$APK_FILE"
           fi
 
+          BASENAME="$(basename "$APK_FILE" .apk)"
+          STAGED_APK="$RUNNER_TEMP/altstream-apk/${BASENAME}-${ABI_TAG}.apk"
           mkdir -p "$RUNNER_TEMP/altstream-apk"
-          cp "$APK_FILE" "$RUNNER_TEMP/altstream-apk/"
+          cp "$APK_FILE" "$STAGED_APK"
           ls -lh "$RUNNER_TEMP/altstream-apk"
 
       - name: Upload AltStream APK artifact
@@ -179,7 +221,7 @@ jobs:
           set -euo pipefail
           APK_FILE=$(find "${{ runner.temp }}/altstream-apk" -maxdepth 1 -type f -name '*.apk' | head -n 1)
           if [ -z "$APK_FILE" ]; then
-            echo "Signed arm64-v8a APK not found for rolling release." >&2
+            echo "Signed ${ABI_TAG} APK not found for rolling release." >&2
             exit 1
           fi
           SHORT_SHA="${GITHUB_SHA::7}"
