@@ -60,7 +60,7 @@ jobs:
         run: |
           set -euo pipefail
           for attempt in 1 2 3; do
-            if sdkmanager --install 'cmake;3.22.1' 'ndk;27.1.12297006' \
+            if sdkmanager --install 'cmake;3.22.1' 'ndk;27.1.12297006' 'ndk;27.2.12479018' \
               && "$ANDROID_HOME/cmake/3.22.1/bin/cmake" --version \
               && [ -d "$ANDROID_HOME/ndk/27.1.12297006" ]; then
               break
@@ -99,6 +99,14 @@ jobs:
 
       - name: Install dependencies
         run: npm ci
+
+      - name: Build ARMv7 FFmpegKit
+        shell: bash
+        run: |
+          set -euo pipefail
+          export ANDROID_NDK_ROOT="$ANDROID_HOME/ndk/27.2.12479018"
+          bash scripts/build-ffmpeg-armv7.sh
+
 
       - name: Prepare signing keystore
         shell: bash
