@@ -85,14 +85,15 @@ jobs:
             if [ "$MODE" = "debug" ]; then
               echo "gradle_task=:app:assembleDebug"
               echo "apk_dir=debug"
-              echo "artifact_name=AltStream-Dev-APK-arm64-v8a"
+              echo "artifact_name=AltStream-Dev-APK-$abi_tag"
             else
               echo "gradle_task=:app:assembleRelease"
               echo "apk_dir=release"
-              echo "artifact_name=AltStream-APK-arm64-v8a"
+              echo "artifact_name=AltStream-APK-$abi_tag"
             fi
           } >> "$GITHUB_OUTPUT"
-          echo "REACT_NATIVE_ARCHITECTURES=arm64-v8a" >> "$GITHUB_ENV"
+          echo "REACT_NATIVE_ARCHITECTURES=$rn_archs" >> "$GITHUB_ENV"
+          echo "ABI_TAG=$abi_tag" >> "$GITHUB_ENV"
 
       - name: Install dependencies
         run: npm ci
@@ -184,7 +185,7 @@ jobs:
           SHORT_SHA="${GITHUB_SHA::7}"
           BUILD_TIME=$(date -u +"%Y-%m-%d %H:%M UTC")
           RELEASE_TITLE="AltStream Latest Build (${SHORT_SHA})"
-          RELEASE_NOTES="Rolling arm64-v8a build for commit ${SHORT_SHA} built on ${BUILD_TIME}."
+          RELEASE_NOTES="Rolling ${ABI_TAG} build for commit ${SHORT_SHA} built on ${BUILD_TIME}."
 
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
