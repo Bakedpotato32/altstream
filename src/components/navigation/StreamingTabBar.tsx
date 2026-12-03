@@ -1,5 +1,6 @@
 import type {BottomTabBarProps} from '@react-navigation/bottom-tabs';
 import React, {useState} from 'react';
+import LinearGradient from 'react-native-linear-gradient';
 import {
   StyleSheet,
   View,
@@ -87,48 +88,70 @@ const StreamingTabButton = ({
         accessibilityLabel={accessibilityLabel || label}
         onPress={onPress}
         onLongPress={onLongPress}
-        focusScale={1.08}
+        focusScale={1.06}
         showFocusBorder={false}
         style={{
           alignItems: 'center',
-          height: showLabels ? 72 : 56,
+          height: showLabels ? 74 : 56,
           justifyContent: 'center',
-          minWidth: 48,
-          width: 88,
-          marginVertical: 4,
+          width: 92,
+          marginVertical: 3,
         }}>
         {({focused}) => (
           <>
-            <View
-              pointerEvents="none"
-              style={{
-                alignItems: 'center',
-                backgroundColor: isFocused
-                  ? colors.secondaryContainer
-                  : focused
-                    ? colors.surfaceContainerHighest
-                    : 'transparent',
-                borderColor: focused ? focusBorderColor : 'transparent',
-                borderWidth: focused ? 2.5 : 0,
-                borderRadius: 16,
-                height: 34,
-                justifyContent: 'center',
-                overflow: 'hidden',
-                width: 58,
-              }}>
-              <AnimatedTabIcon
-                name={icon}
-                active={isFocused || focused}
-                color={
-                  isFocused
-                    ? colors.onSecondaryContainer
-                    : focused
-                      ? colors.onSurface
-                      : colors.onSurfaceVariant
-                }
-                size={24}
-              />
-            </View>
+            {isFocused ? (
+              <LinearGradient
+                colors={['#0EA5E9', '#10B981']}
+                start={{x: 0, y: 0}}
+                end={{x: 1, y: 1}}
+                style={{
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  width: 64,
+                  height: 38,
+                  borderRadius: 14,
+                  overflow: 'hidden',
+                  borderWidth: focused ? 2.5 : 1.5,
+                  borderColor: focused ? '#0F172A' : 'rgba(255, 255, 255, 0.72)',
+                  shadowColor: '#0EA5E9',
+                  shadowOffset: {width: 0, height: 4},
+                  shadowOpacity: 0.28,
+                  shadowRadius: 8,
+                  elevation: 4,
+                }}>
+                <AnimatedTabIcon
+                  name={icon}
+                  active={true}
+                  color="#FFFFFF"
+                  size={23}
+                />
+              </LinearGradient>
+            ) : (
+              <View
+                pointerEvents="none"
+                style={{
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  width: 64,
+                  height: 38,
+                  borderRadius: 14,
+                  overflow: 'hidden',
+                  backgroundColor: focused
+                    ? '#E0F2FE'
+                    : 'rgba(241, 245, 249, 0.75)',
+                  borderColor: focused
+                    ? '#0EA5E9'
+                    : 'rgba(14, 165, 233, 0.14)',
+                  borderWidth: focused ? 2.5 : 1,
+                }}>
+                <AnimatedTabIcon
+                  name={icon}
+                  active={focused}
+                  color={focused ? '#0284C7' : '#64748B'}
+                  size={23}
+                />
+              </View>
+            )}
             {showLabels ? (
               <AppText
                 role={
@@ -136,13 +159,15 @@ const StreamingTabButton = ({
                 }
                 numberOfLines={1}
                 style={{
-                  color:
-                    isFocused || focused
-                      ? colors.onSurface
-                      : colors.onSurfaceVariant,
-                  marginTop: 4,
+                  color: focused
+                    ? '#0284C7'
+                    : isFocused
+                      ? '#0F172A'
+                      : '#64748B',
+                  marginTop: 5,
                   textAlign: 'center',
-                  fontWeight: focused ? '700' : isFocused ? '600' : '400',
+                  fontSize: 11.5,
+                  fontWeight: focused || isFocused ? '700' : '500',
                 }}>
                 {label}
               </AppText>
@@ -349,26 +374,95 @@ const StreamingTabBar = ({
   return (
     <View
       style={{
-        backgroundColor: 'rgba(255, 255, 255, 0.90)',
-        borderRightColor: isNavigationRail ? colors.outlineVariant : undefined,
-        borderRightWidth: isNavigationRail ? StyleSheet.hairlineWidth : 0,
+        backgroundColor: isNavigationRail
+          ? 'rgba(255, 255, 255, 0.95)'
+          : 'rgba(255, 255, 255, 0.90)',
+        borderRightColor: isNavigationRail
+          ? 'rgba(14, 165, 233, 0.18)'
+          : undefined,
+        borderRightWidth: isNavigationRail ? 1.5 : 0,
         borderTopColor: isNavigationRail ? undefined : 'rgba(15, 23, 42, 0.08)',
         borderTopWidth: isNavigationRail ? 0 : StyleSheet.hairlineWidth,
         height: isNavigationRail ? '100%' : undefined,
         paddingBottom: isNavigationRail
-          ? Math.max(insets.bottom, 12)
+          ? Math.max(insets.bottom, 16)
           : bottomBarPadding,
         paddingLeft: isNavigationRail ? insets.left : 4,
         paddingRight: 4,
-        paddingTop: isNavigationRail ? Math.max(insets.top, 16) : 6,
-        width: isNavigationRail ? 96 + insets.left : undefined,
+        paddingTop: isNavigationRail ? Math.max(insets.top, 20) : 6,
+        width: isNavigationRail ? 108 + insets.left : undefined,
+        shadowColor: isNavigationRail ? '#0F172A' : undefined,
+        shadowOffset: isNavigationRail ? {width: 4, height: 0} : undefined,
+        shadowOpacity: isNavigationRail ? 0.06 : undefined,
+        shadowRadius: isNavigationRail ? 12 : undefined,
+        elevation: isNavigationRail ? 6 : 0,
       }}>
+      {isNavigationRail ? (
+        <View
+          pointerEvents="none"
+          style={{
+            alignItems: 'center',
+            marginBottom: 18,
+            paddingBottom: 14,
+            borderBottomWidth: 1,
+            borderBottomColor: 'rgba(14, 165, 233, 0.14)',
+            width: 84,
+            alignSelf: 'center',
+          }}>
+          <LinearGradient
+            colors={['#0EA5E9', '#10B981']}
+            start={{x: 0, y: 0}}
+            end={{x: 1, y: 1}}
+            style={{
+              width: 42,
+              height: 42,
+              borderRadius: 14,
+              overflow: 'hidden',
+              alignItems: 'center',
+              justifyContent: 'center',
+              shadowColor: '#0EA5E9',
+              shadowOffset: {width: 0, height: 4},
+              shadowOpacity: 0.25,
+              shadowRadius: 8,
+              elevation: 4,
+            }}>
+            <AppText
+              role="titleMediumEmphasized"
+              style={{color: '#FFFFFF', fontSize: 18, fontWeight: '800', marginLeft: 2}}>
+              ▶
+            </AppText>
+          </LinearGradient>
+          <AppText
+            role="labelSmall"
+            numberOfLines={1}
+            style={{
+              color: '#0F172A',
+              fontWeight: '800',
+              fontSize: 11.5,
+              marginTop: 6,
+            }}>
+            AltStream
+          </AppText>
+          <AppText
+            role="labelSmall"
+            numberOfLines={1}
+            style={{
+              color: '#0284C7',
+              fontWeight: '700',
+              fontSize: 9.5,
+              marginTop: 1,
+            }}>
+            by Karan
+          </AppText>
+        </View>
+      ) : null}
       <View
         style={{
           alignItems: isNavigationRail ? 'center' : undefined,
           flex: isNavigationRail ? 1 : undefined,
           flexDirection: isNavigationRail ? 'column' : 'row',
-          gap: isNavigationRail ? 8 : undefined,
+          justifyContent: isNavigationRail ? 'center' : undefined,
+          gap: isNavigationRail ? 6 : undefined,
           height: isNavigationRail ? undefined : showLabels ? 58 : 42,
         }}>
         {tabs}

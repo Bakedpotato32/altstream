@@ -70,18 +70,31 @@ const ProviderCard = ({
   return (
     <View
       style={{
-        marginHorizontal: 16,
-        marginBottom: 12,
+        marginHorizontal: isTV ? 0 : 16,
+        marginBottom: isTV ? 16 : 12,
         overflow: 'hidden',
-        backgroundColor: colors.surfaceContainerHigh,
+        backgroundColor: isTV
+          ? 'rgba(255, 255, 255, 0.94)'
+          : colors.surfaceContainerHigh,
         borderColor: isCardFocused
-          ? focusBorderColor
-          : active && !isTV
-            ? colors.primary
-            : colors.outlineVariant,
-        borderRadius: 24,
-        borderWidth: isCardFocused ? 3 : active && !isTV ? 2 : 1,
-        transform: [{scale: isCardFocused && !isTV ? 1.02 : 1}],
+          ? '#0EA5E9'
+          : active
+            ? '#10B981'
+            : isTV
+              ? 'rgba(14, 165, 233, 0.22)'
+              : colors.outlineVariant,
+        borderRadius: isTV ? 22 : 24,
+        borderWidth: isCardFocused ? 3 : active ? 2 : isTV ? 1.5 : 1,
+        transform: [{scale: isCardFocused ? 1.02 : 1}],
+        ...(isTV
+          ? {
+              shadowColor: isCardFocused ? '#0EA5E9' : '#0F172A',
+              shadowOffset: {width: 0, height: 6},
+              shadowOpacity: isCardFocused ? 0.22 : 0.07,
+              shadowRadius: 14,
+              elevation: isCardFocused ? 6 : 3,
+            }
+          : {}),
       }}>
       {/* Header section - Focusable on TV if installed to activate */}
       <TVFocusable

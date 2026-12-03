@@ -519,7 +519,7 @@ const DiscoveryDetails = ({route, navigation}: Props) => {
         {/* Rounded Full-Bleed Backdrop Header */}
         <View
           style={{
-            height: 316,
+            height: isTV ? 390 : 316,
             borderBottomLeftRadius: 30,
             borderBottomRightRadius: 30,
             overflow: 'hidden',
@@ -718,13 +718,13 @@ const DiscoveryDetails = ({route, navigation}: Props) => {
         </View>
 
         {/* Main Content Block */}
-        <View style={{paddingHorizontal: 18, marginTop: -78, gap: 16}}>
-          <View style={{flexDirection: 'row', gap: 16, alignItems: 'flex-end'}}>
+        <View style={{paddingHorizontal: isTV ? 36 : 18, marginTop: isTV ? -104 : -78, gap: isTV ? 20 : 16, maxWidth: isTV ? 1140 : undefined, width: '100%', alignSelf: 'center'}}>
+          <View style={{flexDirection: 'row', gap: isTV ? 24 : 16, alignItems: 'flex-end'}}>
             {/* Floating Poster Card */}
             <View
               style={{
-                width: 114,
-                height: 168,
+                width: isTV ? 156 : 114,
+                height: isTV ? 230 : 168,
                 borderRadius: 20,
                 overflow: 'hidden',
                 backgroundColor: ambientTint.accentSoft,

@@ -202,6 +202,8 @@ const AnimatedVideoPlayer = (
   const [seekerWidth, setSeekerWidth] = useState(0);
   const [seeking, setSeeking] = useState(false);
   const seekingRef = useRef(false);
+  const seekTargetTimeRef = useRef(0);
+  const lastSeekAtRef = useRef(0);
   const seekWasActive = useRef(false);
   const wasPausedBeforeSeek = useRef(false);
   const [seekSnapPosition, setSeekSnapPosition] = useState<number | null>(null);
@@ -484,17 +486,20 @@ const AnimatedVideoPlayer = (
 
   const _onPlaybackRateChange = useCallback(
     (playBack: {playbackRate: number}) => {
-      // Android briefly reports rate 0 while a TV seek buffers. The TV player
-      // is controlled by its explicit paused prop; treating that transition
-      // as a user pause leaves playback stopped after confirming a seek.
+      // Android briefly reports rate 0 while a seek buffers. Never convert a
+      // transient seek/buffer flush into a user pause (prevents pause/play loops).
       if (Platform.isTV) return;
-      if (playBack.playbackRate === 0 && !buffering) {
-        setPaused(prev => (prev ? prev : true));
-      } else if (playBack.playbackRate > 0) {
+      const inSeekGrace =
+        seekingRef.current || Date.now() - lastSeekAtRef.current < 2200;
+      if (playBack.playbackRate === 0) {
+        if (!buffering && !loading && !inSeekGrace && userPausedRef.current) {
+          setPaused(prev => (prev ? prev : true));
+        }
+      } else if (playBack.playbackRate > 0 && !userPausedRef.current) {
         setPaused(prev => (!prev ? prev : false));
       }
     },
-    [buffering],
+    [buffering, loading],
   );
 
   const events = useMemo(
@@ -588,6 +593,8 @@ const AnimatedVideoPlayer = (
     const target = clampTimelineSeek(time, timelineRef.current);
     if (target === undefined) return;
     time = target;
+    lastSeekAtRef.current = Date.now();
+    seekTargetTimeRef.current = time;
     try {
       console.log('seekVideo called with time:', time);
       console.log('videoRef.current:', !!videoRef?.current);
@@ -844,14 +851,24 @@ const AnimatedVideoPlayer = (
     [],
   );
 
+  if (Date.now() - lastSeekAtRef.current > 900) {
+    seekTargetTimeRef.current = currentTime;
+  }
+
   const rewind = useCallback(
     (time?: number) => {
+      const baseTime =
+        Date.now() - lastSeekAtRef.current <= 900
+          ? seekTargetTimeRef.current
+          : currentTime;
       const newTime =
         typeof time === 'number'
-          ? currentTime - time
-          : currentTime - rewindTime;
+          ? baseTime - time
+          : baseTime - rewindTime;
       const target = clampTimelineSeek(newTime, timelineRef.current);
       if (target === undefined) return;
+      seekTargetTimeRef.current = target;
+      lastSeekAtRef.current = Date.now();
       setCurrentTime(target);
       seekVideo(target);
     },
@@ -860,12 +877,18 @@ const AnimatedVideoPlayer = (
 
   const forward = useCallback(
     (time?: number) => {
+      const baseTime =
+        Date.now() - lastSeekAtRef.current <= 900
+          ? seekTargetTimeRef.current
+          : currentTime;
       const newTime =
         typeof time === 'number'
-          ? currentTime + time
-          : currentTime + rewindTime;
+          ? baseTime + time
+          : baseTime + rewindTime;
       const target = clampTimelineSeek(newTime, timelineRef.current);
       if (target === undefined) return;
+      seekTargetTimeRef.current = target;
+      lastSeekAtRef.current = Date.now();
       setCurrentTime(target);
       seekVideo(target);
     },
@@ -876,6 +899,8 @@ const AnimatedVideoPlayer = (
     (targetSec: number) => {
       const target = clampTimelineSeek(targetSec, timelineRef.current);
       if (target === undefined) return;
+      seekTargetTimeRef.current = target;
+      lastSeekAtRef.current = Date.now();
       setCurrentTime(target);
       seekVideo(target);
     },

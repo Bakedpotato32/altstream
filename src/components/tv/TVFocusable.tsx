@@ -78,6 +78,7 @@ const TVFocusableImpl = React.forwardRef<View, TVFocusableProps>(
       nextFocusDown,
       nextFocusLeft,
       nextFocusRight,
+      focusScale = 1.04,
       focusBorderColor,
       showFocusBorder = true,
       borderRadius = 8,
@@ -140,11 +141,11 @@ const TVFocusableImpl = React.forwardRef<View, TVFocusableProps>(
       if (!isCurrentlyFocusable) return;
       setIsFocused(true);
       rememberFocus();
-      // Keep the TV focus ring within the control's layout bounds.
+      const targetScale = focusScale <= 1 ? 1 : Math.min(focusScale, 1.06);
       scale.set(
-        withTiming(1, {
+        withTiming(targetScale, {
           duration: TV_FOCUS_ANIMATION_DURATION,
-          easing: Easing.out(Easing.ease),
+          easing: Easing.out(Easing.cubic),
         }),
       );
       borderOpacity.set(
@@ -328,8 +329,12 @@ const styles = StyleSheet.create({
     right: 0,
     bottom: 0,
     borderWidth: TV_FOCUS_BORDER_WIDTH,
-    borderRadius: 8,
+    borderRadius: 16,
     backgroundColor: 'transparent',
+    shadowColor: '#0EA5E9',
+    shadowOffset: {width: 0, height: 0},
+    shadowOpacity: 0.35,
+    shadowRadius: 10,
   },
 });
 

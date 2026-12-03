@@ -3,6 +3,7 @@ import {FlatList, ScrollView, Text, View} from 'react-native';
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import type {Stream} from '../lib/providers/types';
 import {isTV} from '../lib/tv/constants';
+import {TVFocusable} from './tv';
 import PlayerMenuRow from './PlayerMenuRow';
 import {ALTSTREAM_BORDERS, ALTSTREAM_COLORS} from './ui/altstreamTheme';
 import {BouncyPressable} from './ui/BouncyPressable';
@@ -105,14 +106,23 @@ const MenuColumn = memo(
     const header = (
       <>
         <Text
-          className="mb-2 text-center text-lg font-extrabold"
-          style={{color: ALTSTREAM_COLORS.text.primary}}>
+          style={{
+            marginBottom: 8,
+            textAlign: 'center',
+            fontSize: 17,
+            fontWeight: '800',
+            color: ALTSTREAM_COLORS.text.primary,
+          }}>
           {title}
         </Text>
         {message ? (
           <Text
-            className="mb-2 text-center text-xs"
-            style={{color: ALTSTREAM_COLORS.text.secondary}}>
+            style={{
+              marginBottom: 8,
+              textAlign: 'center',
+              fontSize: 12,
+              color: ALTSTREAM_COLORS.text.secondary,
+            }}>
             {message}
           </Text>
         ) : null}
@@ -266,8 +276,7 @@ const PlayerSourceMenu = memo(
     const local = useMemo(
       () => (
         <View
-          className="mt-1 pt-1"
-          style={{borderTopWidth: 1, borderTopColor: ALTSTREAM_BORDERS.subtleSlate}}>
+          style={{marginTop: 6, paddingTop: 6, borderTopWidth: 1, borderTopColor: ALTSTREAM_BORDERS.subtleSlate}}>
           <PlayerMenuRow
             title="Local video"
             detail="Choose a file from this device"
@@ -291,8 +300,8 @@ const PlayerSourceMenu = memo(
     );
 
     return (
-      <View className="w-full h-full">
-        <View className="flex-row flex-1 w-full p-1 px-4">
+      <View style={{flex: 1, width: '100%', height: '100%'}}>
+        <View style={{flex: 1, flexDirection: 'row', width: '100%', padding: 4, paddingHorizontal: 14}}>
           <MenuColumn
             items={servers}
             selectedKey={selectedServerKey}
@@ -344,76 +353,152 @@ const PlayerSourceMenu = memo(
               borderTopColor: ALTSTREAM_BORDERS.subtleSlate,
             }}>
             {onOpenExternalPlayer && (
-              <BouncyPressable
-                accessibilityRole="button"
-                accessibilityLabel="Open in External Player (VLC / mpvKt / MX)"
-                onPress={() => {
-                  haptics.softSelect();
-                  onOpenExternalPlayer();
-                }}
-                containerStyle={{flex: 1, minWidth: 180}}
-                style={{
-                  flexDirection: 'row',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  gap: 6,
-                  paddingHorizontal: 12,
-                  paddingVertical: 8,
-                  borderRadius: 999,
-                  backgroundColor: ALTSTREAM_COLORS.accents.skySoft,
-                  borderWidth: 1,
-                  borderColor: ALTSTREAM_BORDERS.sky,
-                }}>
-                <MaterialCommunityIcons
-                  name="open-in-new"
-                  size={15}
-                  color={ALTSTREAM_COLORS.accents.skyDeep}
-                />
-                <Text
-                  numberOfLines={1}
+              isTV ? (
+                <TVFocusable
+                  accessibilityRole="button"
+                  accessibilityLabel="Open in External Player (VLC / mpvKt / MX)"
+                  borderRadius={999}
+                  focusScale={1.04}
+                  onPress={onOpenExternalPlayer}
+                  style={{flex: 1, minWidth: 180}}>
+                  <View
+                    style={{
+                      flexDirection: 'row',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      gap: 6,
+                      paddingHorizontal: 14,
+                      paddingVertical: 10,
+                      borderRadius: 999,
+                      backgroundColor: ALTSTREAM_COLORS.accents.skySoft,
+                      borderWidth: 1,
+                      borderColor: ALTSTREAM_BORDERS.sky,
+                    }}>
+                    <MaterialCommunityIcons
+                      name="open-in-new"
+                      size={15}
+                      color={ALTSTREAM_COLORS.accents.skyDeep}
+                    />
+                    <Text
+                      numberOfLines={1}
+                      style={{
+                        color: ALTSTREAM_COLORS.accents.skyDeep,
+                        fontSize: 12,
+                        fontWeight: '800',
+                      }}>
+                      Open in External Player (VLC / mpvKt / MX)
+                    </Text>
+                  </View>
+                </TVFocusable>
+              ) : (
+                <BouncyPressable
+                  accessibilityRole="button"
+                  accessibilityLabel="Open in External Player (VLC / mpvKt / MX)"
+                  onPress={() => {
+                    haptics.softSelect();
+                    onOpenExternalPlayer();
+                  }}
+                  containerStyle={{flex: 1, minWidth: 180}}
                   style={{
-                    color: ALTSTREAM_COLORS.accents.skyDeep,
-                    fontSize: 12,
-                    fontWeight: '800',
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    gap: 6,
+                    paddingHorizontal: 12,
+                    paddingVertical: 8,
+                    borderRadius: 999,
+                    backgroundColor: ALTSTREAM_COLORS.accents.skySoft,
+                    borderWidth: 1,
+                    borderColor: ALTSTREAM_BORDERS.sky,
                   }}>
-                  Open in External Player (VLC / mpvKt / MX)
-                </Text>
-              </BouncyPressable>
+                  <MaterialCommunityIcons
+                    name="open-in-new"
+                    size={15}
+                    color={ALTSTREAM_COLORS.accents.skyDeep}
+                  />
+                  <Text
+                    numberOfLines={1}
+                    style={{
+                      color: ALTSTREAM_COLORS.accents.skyDeep,
+                      fontSize: 12,
+                      fontWeight: '800',
+                    }}>
+                    Open in External Player (VLC / mpvKt / MX)
+                  </Text>
+                </BouncyPressable>
+              )
             )}
             {onCopyStreamUrl && (
-              <BouncyPressable
-                accessibilityRole="button"
-                accessibilityLabel="Copy Stream URL"
-                onPress={() => {
-                  haptics.bouncySuccess();
-                  onCopyStreamUrl();
-                }}
-                style={{
-                  flexDirection: 'row',
-                  alignItems: 'center',
-                  gap: 5,
-                  paddingHorizontal: 12,
-                  paddingVertical: 8,
-                  borderRadius: 999,
-                  backgroundColor: ALTSTREAM_COLORS.accents.emeraldSoft,
-                  borderWidth: 1,
-                  borderColor: ALTSTREAM_BORDERS.emerald,
-                }}>
-                <MaterialCommunityIcons
-                  name="content-copy"
-                  size={14}
-                  color={ALTSTREAM_COLORS.accents.emeraldDeep}
-                />
-                <Text
-                  numberOfLines={1}
+              isTV ? (
+                <TVFocusable
+                  accessibilityRole="button"
+                  accessibilityLabel="Copy Stream URL"
+                  borderRadius={999}
+                  focusScale={1.04}
+                  onPress={onCopyStreamUrl}>
+                  <View
+                    style={{
+                      flexDirection: 'row',
+                      alignItems: 'center',
+                      gap: 5,
+                      paddingHorizontal: 14,
+                      paddingVertical: 10,
+                      borderRadius: 999,
+                      backgroundColor: ALTSTREAM_COLORS.accents.emeraldSoft,
+                      borderWidth: 1,
+                      borderColor: ALTSTREAM_BORDERS.emerald,
+                    }}>
+                    <MaterialCommunityIcons
+                      name="content-copy"
+                      size={14}
+                      color={ALTSTREAM_COLORS.accents.emeraldDeep}
+                    />
+                    <Text
+                      numberOfLines={1}
+                      style={{
+                        color: ALTSTREAM_COLORS.accents.emeraldDeep,
+                        fontSize: 12,
+                        fontWeight: '800',
+                      }}>
+                      Copy Stream URL
+                    </Text>
+                  </View>
+                </TVFocusable>
+              ) : (
+                <BouncyPressable
+                  accessibilityRole="button"
+                  accessibilityLabel="Copy Stream URL"
+                  onPress={() => {
+                    haptics.bouncySuccess();
+                    onCopyStreamUrl();
+                  }}
                   style={{
-                    color: ALTSTREAM_COLORS.accents.emeraldDeep,
-                    fontSize: 12,
-                    fontWeight: '800',
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    gap: 5,
+                    paddingHorizontal: 12,
+                    paddingVertical: 8,
+                    borderRadius: 999,
+                    backgroundColor: ALTSTREAM_COLORS.accents.emeraldSoft,
+                    borderWidth: 1,
+                    borderColor: ALTSTREAM_BORDERS.emerald,
                   }}>
-                  Copy Stream URL
-                </Text>
-              </BouncyPressable>
+                  <MaterialCommunityIcons
+                    name="content-copy"
+                    size={14}
+                    color={ALTSTREAM_COLORS.accents.emeraldDeep}
+                  />
+                  <Text
+                    numberOfLines={1}
+                    style={{
+                      color: ALTSTREAM_COLORS.accents.emeraldDeep,
+                      fontSize: 12,
+                      fontWeight: '800',
+                    }}>
+                    Copy Stream URL
+                  </Text>
+                </BouncyPressable>
+              )
             )}
           </View>
         )}

@@ -40,7 +40,7 @@ const SettingsPage = ({children, searchFallback}: {
           style={{flex: 1, backgroundColor: 'transparent'}}
           showsVerticalScrollIndicator={false}
           contentContainerStyle={{paddingBottom: 40 + floatingTabBarInset, paddingTop: 20}}>
-          <View style={{paddingHorizontal: 20}}>{items}</View>
+          <View style={{paddingHorizontal: isTV ? 36 : 20, maxWidth: isTV ? 940 : undefined, width: '100%', alignSelf: 'center'}}>{items}</View>
         </SettingsSearchScrollView>
       </View>
     );

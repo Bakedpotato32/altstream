@@ -155,7 +155,7 @@ const Downloads = () => {
   const screenWidth = Dimensions.get('window').width;
   const containerPadding = 12;
   const itemSpacing = 10;
-  const railWidth = isTV ? 96 : 0;
+  const railWidth = isTV ? 108 : 0;
   const availableWidth = screenWidth - railWidth - containerPadding * 2;
   const targetItemWidth = isTV ? 160 : 100;
   const columns = Math.max(

@@ -695,59 +695,115 @@ const ProviderSourceManager = ({
       )}
 
       {/* Restore Default Sources & Safe Uninstall All Controls */}
-      <View style={managerStyles.repoActionsRow}>
-        <BouncyPressable
-          onPress={() => void handleRestoreDefaults()}
-          disabled={restoringDefaults}
-          pressScale={0.94}
-          hapticPreset="lightTap"
-          accessibilityRole="button"
-          accessibilityLabel="Restore Default Sources">
-          <View style={[managerStyles.repoActionPill, managerStyles.restoreRepoPill]}>
-            {restoringDefaults ? (
-              <LiquidRingSpinner
-                size={17}
-                strokeWidth={2.5}
-                accessibilityLabel="Restoring default sources"
-              />
-            ) : (
-              <MaterialCommunityIcons
-                name="backup-restore"
-                size={17}
-                color={ALTSTREAM_COLORS.accents.emeraldDeep}
-              />
-            )}
-            <RNText numberOfLines={1} style={managerStyles.restoreRepoText}>
-              {restoringDefaults ? 'Syncing...' : 'Restore Default Sources'}
-            </RNText>
-          </View>
-        </BouncyPressable>
-
-        {installedProviders.length > 0 ? (
+      <View style={[managerStyles.repoActionsRow, isTV && {paddingHorizontal: 26}]}>
+        {isTV ? (
+          <TVFocusable
+            onPress={() => void handleRestoreDefaults()}
+            disabled={restoringDefaults}
+            borderRadius={999}
+            focusScale={1.04}
+            accessibilityRole="button"
+            accessibilityLabel="Restore Default Sources">
+            <View style={[managerStyles.repoActionPill, managerStyles.restoreRepoPill]}>
+              {restoringDefaults ? (
+                <LiquidRingSpinner
+                  size={17}
+                  strokeWidth={2.5}
+                  accessibilityLabel="Restoring default sources"
+                />
+              ) : (
+                <MaterialCommunityIcons
+                  name="backup-restore"
+                  size={17}
+                  color={ALTSTREAM_COLORS.accents.emeraldDeep}
+                />
+              )}
+              <RNText numberOfLines={1} style={managerStyles.restoreRepoText}>
+                {restoringDefaults ? 'Syncing...' : 'Restore Default Sources'}
+              </RNText>
+            </View>
+          </TVFocusable>
+        ) : (
           <BouncyPressable
-            onPress={() => {
-              haptics.lightTap();
-              setConfirmUninstallAllVisible(true);
-            }}
+            onPress={() => void handleRestoreDefaults()}
+            disabled={restoringDefaults}
             pressScale={0.94}
             hapticPreset="lightTap"
             accessibilityRole="button"
-            accessibilityLabel="Uninstall All Providers">
-            <View
-              style={[
-                managerStyles.repoActionPill,
-                managerStyles.uninstallAllPill,
-              ]}>
-              <MaterialCommunityIcons
-                name="delete-sweep-outline"
-                size={17}
-                color={ALTSTREAM_COLORS.accents.coralDeep}
-              />
-              <RNText numberOfLines={1} style={managerStyles.uninstallAllText}>
-                Uninstall All ({installedProviders.length})
+            accessibilityLabel="Restore Default Sources">
+            <View style={[managerStyles.repoActionPill, managerStyles.restoreRepoPill]}>
+              {restoringDefaults ? (
+                <LiquidRingSpinner
+                  size={17}
+                  strokeWidth={2.5}
+                  accessibilityLabel="Restoring default sources"
+                />
+              ) : (
+                <MaterialCommunityIcons
+                  name="backup-restore"
+                  size={17}
+                  color={ALTSTREAM_COLORS.accents.emeraldDeep}
+                />
+              )}
+              <RNText numberOfLines={1} style={managerStyles.restoreRepoText}>
+                {restoringDefaults ? 'Syncing...' : 'Restore Default Sources'}
               </RNText>
             </View>
           </BouncyPressable>
+        )}
+
+        {installedProviders.length > 0 ? (
+          isTV ? (
+            <TVFocusable
+              onPress={() => {
+                haptics.lightTap();
+                setConfirmUninstallAllVisible(true);
+              }}
+              borderRadius={999}
+              focusScale={1.04}
+              accessibilityRole="button"
+              accessibilityLabel="Uninstall All Providers">
+              <View
+                style={[
+                  managerStyles.repoActionPill,
+                  managerStyles.uninstallAllPill,
+                ]}>
+                <MaterialCommunityIcons
+                  name="delete-sweep-outline"
+                  size={17}
+                  color={ALTSTREAM_COLORS.accents.coralDeep}
+                />
+                <RNText numberOfLines={1} style={managerStyles.uninstallAllText}>
+                  Uninstall All ({installedProviders.length})
+                </RNText>
+              </View>
+            </TVFocusable>
+          ) : (
+            <BouncyPressable
+              onPress={() => {
+                haptics.lightTap();
+                setConfirmUninstallAllVisible(true);
+              }}
+              pressScale={0.94}
+              hapticPreset="lightTap"
+              accessibilityRole="button"
+              accessibilityLabel="Uninstall All Providers">
+              <View
+                style={[
+                  managerStyles.repoActionPill,
+                  managerStyles.uninstallAllPill,
+                ]}>
+                <MaterialCommunityIcons
+                  name="delete-sweep-outline"
+                  size={17}
+                  color={ALTSTREAM_COLORS.accents.coralDeep}
+                />
+                <RNText numberOfLines={1} style={managerStyles.uninstallAllText}>
+                  Uninstall All ({installedProviders.length})
+                </RNText>
+              </View>
+            </BouncyPressable>
+          )
         ) : null}
       </View>
 

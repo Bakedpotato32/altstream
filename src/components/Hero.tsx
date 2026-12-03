@@ -177,26 +177,29 @@ const HeroTopButton = React.forwardRef<
           nextFocusUp={nextFocusUp}
           onPress={onPress}
           borderRadius={24}
-          focusScale={1.18}
+          focusScale={1.08}
           focusBorderColor={focusBorderColor}
           style={{
             alignItems: 'center',
-            backgroundColor: filled
-              ? 'rgba(255, 255, 255, 0.90)'
-              : 'rgba(255, 255, 255, 0.68)',
-            borderColor: 'rgba(255, 255, 255, 0.95)',
+            backgroundColor: 'rgba(255, 255, 255, 0.92)',
+            borderColor: 'rgba(255, 255, 255, 0.98)',
             borderRadius: 24,
-            borderWidth: 1,
+            borderWidth: 1.5,
             height: 48,
             justifyContent: 'center',
             opacity: disabled ? 0 : 1,
             width: 48,
+            shadowColor: '#0F172A',
+            shadowOffset: {width: 0, height: 4},
+            shadowOpacity: 0.16,
+            shadowRadius: 8,
+            elevation: 4,
           }}>
           {({focused}) => (
             <MaterialCommunityIcons
               name={icon}
-              size={28}
-              color={filled || focused ? '#0EA5E9' : iconColor}
+              size={25}
+              color={focused ? '#0284C7' : '#0F172A'}
             />
           )}
         </TVFocusable>
@@ -679,17 +682,18 @@ const Hero = memo(
       <GestureDetector gesture={swipeGesture}>
         <View
           style={{
-            backgroundColor: isTV ? colors.surfaceContainerLow : '#E0F2FE',
-            borderRadius: isTV ? 0 : 28,
+            backgroundColor: '#E0F2FE',
+            borderRadius: 28,
             borderBottomLeftRadius: 28,
             borderBottomRightRadius: 28,
-            borderWidth: isTV ? 0 : 1.5,
-            borderColor: isTV ? 'transparent' : 'rgba(255, 255, 255, 0.94)',
-            height: isTV ? HERO_HEIGHT : 418,
-            marginTop: isTV ? 0 : 2,
-            marginHorizontal: isTV ? 0 : 16,
+            borderWidth: 1.5,
+            borderColor: 'rgba(255, 255, 255, 0.95)',
+            height: isTV ? 432 : 418,
+            marginTop: isTV ? 16 : 2,
+            marginBottom: isTV ? 12 : 0,
+            marginHorizontal: isTV ? 28 : 16,
             overflow: 'hidden',
-            ...(isTV ? {} : ALTSTREAM_SHADOWS.sky),
+            ...ALTSTREAM_SHADOWS.sky,
           }}>
           <Animated.View style={[{position: 'absolute', inset: 0}, dragStyle]}>
             {!imageUri ? (
@@ -732,10 +736,10 @@ const Hero = memo(
             colors={
               isTV
                 ? [
-                    'rgba(240, 249, 255, 0.08)',
-                    'rgba(248, 250, 252, 0.16)',
-                    'rgba(15, 23, 42, 0.45)',
-                    colors.background,
+                    'rgba(15, 23, 42, 0.08)',
+                    'rgba(15, 23, 42, 0.28)',
+                    'rgba(14, 116, 144, 0.78)',
+                    'rgba(15, 23, 42, 0.94)',
                   ]
                 : [
                     'rgba(15, 23, 42, 0.04)',
@@ -744,7 +748,7 @@ const Hero = memo(
                     'rgba(15, 23, 42, 0.94)',
                   ]
             }
-            locations={isTV ? [0, 0.28, 0.72, 1] : [0, 0.34, 0.72, 1]}
+            locations={isTV ? [0, 0.36, 0.72, 1] : [0, 0.34, 0.72, 1]}
             style={{position: 'absolute', inset: 0}}
           />
           {showPoster ? (
@@ -753,15 +757,24 @@ const Hero = memo(
             <Animated.View
               pointerEvents="none"
               style={[
-                {
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  bottom: posterBottom,
-                  left: 0,
-                  position: 'absolute',
-                  right: 0,
-                  top: posterTop,
-                },
+                isTV
+                  ? {
+                      alignItems: 'flex-end',
+                      justifyContent: 'center',
+                      bottom: 28,
+                      right: 40,
+                      position: 'absolute',
+                      top: 76,
+                    }
+                  : {
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      bottom: posterBottom,
+                      left: 0,
+                      position: 'absolute',
+                      right: 0,
+                      top: posterTop,
+                    },
                 dragStyle,
               ]}>
               <Animated.View
@@ -968,25 +981,53 @@ const Hero = memo(
               setContentHeight(event.nativeEvent.layout.height)
             }
             style={{
-              alignItems: 'center',
-              bottom: isTV ? HERO_CONTENT_BOTTOM : 24,
-              left: 18,
+              alignItems: isTV ? 'flex-start' : 'center',
+              bottom: isTV ? 30 : 24,
+              left: isTV ? 36 : 18,
               position: 'absolute',
-              right: 18,
+              right: isTV ? 36 : 18,
             }}>
             {textReady ? (
               <Animated.View
                 key={hero?.link || 'empty'}
                 entering={FadeIn.duration(350)}
-                style={{alignItems: 'center', width: '100%'}}>
+                style={{
+                  alignItems: isTV ? 'flex-start' : 'center',
+                  width: '100%',
+                  maxWidth: isTV ? 580 : undefined,
+                }}>
+                {isTV ? (
+                  <LinearGradient
+                    colors={[...ALTSTREAM_GRADIENTS.sunset.colors]}
+                    start={{x: 0, y: 0}}
+                    end={{x: 1, y: 0}}
+                    style={{
+                      flexDirection: 'row',
+                      alignItems: 'center',
+                      gap: 5,
+                      paddingHorizontal: 12,
+                      paddingVertical: 5,
+                      borderRadius: 999,
+                      borderWidth: 1,
+                      borderColor: 'rgba(255, 255, 255, 0.55)',
+                      marginBottom: 10,
+                    }}>
+                    <MaterialCommunityIcons name="fire" size={14} color="#FFFFFF" />
+                    <AppText
+                      role="labelSmallEmphasized"
+                      style={{color: '#FFFFFF', fontWeight: '800'}}>
+                      Featured • AltStream
+                    </AppText>
+                  </LinearGradient>
+                ) : null}
                 {heroData?.logo && !logoFailed ? (
                   <View
                     style={{
-                      backgroundColor: 'rgba(15, 23, 42, 0.30)',
+                      backgroundColor: 'rgba(15, 23, 42, 0.34)',
                       borderRadius: 18,
                       borderWidth: 1,
-                      borderColor: 'rgba(255, 255, 255, 0.24)',
-                      paddingHorizontal: 14,
+                      borderColor: 'rgba(255, 255, 255, 0.28)',
+                      paddingHorizontal: 16,
                       paddingVertical: 8,
                     }}>
                     <Image
@@ -995,36 +1036,38 @@ const Hero = memo(
                       resizeMode="contain"
                       resizeMethod="resize"
                       style={
-                        posterLike
-                          ? {height: 54, width: 196}
-                          : {height: 80, width: 248}
+                        isTV
+                          ? {height: 76, width: 280}
+                          : posterLike
+                            ? {height: 54, width: 196}
+                            : {height: 80, width: 248}
                       }
                     />
                   </View>
                 ) : heroData?.title || hero?.title ? (
                   <AppText
                     numberOfLines={posterLike ? 1 : 2}
-                    role={posterLike ? 'titleLargeEmphasized' : 'headlineMediumEmphasized'}
+                    role={isTV ? 'headlineLargeEmphasized' : posterLike ? 'titleLargeEmphasized' : 'headlineMediumEmphasized'}
                     style={{
                       color: '#FFFFFF',
                       fontWeight: '800',
-                      maxWidth: 300,
-                      textAlign: 'center',
-                      textShadowColor: 'rgba(15, 23, 42, 0.45)',
-                      textShadowOffset: {width: 0, height: 1},
-                      textShadowRadius: 6,
+                      maxWidth: isTV ? 560 : 300,
+                      textAlign: isTV ? 'left' : 'center',
+                      textShadowColor: 'rgba(15, 23, 42, 0.55)',
+                      textShadowOffset: {width: 0, height: 2},
+                      textShadowRadius: 8,
                     }}>
                     {heroData?.title || hero?.title}
                   </AppText>
                 ) : null}
 
-                {((heroData as any)?.year || (heroData as any)?.runtime) && !isTV ? (
+                {(heroData as any)?.year || (heroData as any)?.runtime ? (
                   <AppText
-                    role="labelSmallEmphasized"
+                    role={isTV ? 'labelMediumEmphasized' : 'labelSmallEmphasized'}
                     style={{
-                      color: 'rgba(226, 232, 240, 0.92)',
+                      color: 'rgba(226, 232, 240, 0.95)',
                       fontWeight: '700',
-                      marginTop: 5,
+                      marginTop: 6,
                     }}>
                     {[(heroData as any)?.year, (heroData as any)?.runtime]
                       .filter(Boolean)
@@ -1037,36 +1080,36 @@ const Hero = memo(
                     style={{
                       flexDirection: 'row',
                       flexWrap: 'wrap',
-                      gap: 7,
-                      justifyContent: 'center',
-                      marginTop: posterLike ? 6 : 8,
+                      gap: 8,
+                      justifyContent: isTV ? 'flex-start' : 'center',
+                      marginTop: posterLike ? 8 : 10,
                     }}>
                     {genres.map((genre: string, idx: number) => (
                       <View
                         key={genre}
                         style={{
                           backgroundColor:
-                            !isTV && idx === 0
-                              ? 'rgba(244, 63, 94, 0.88)'
+                            idx === 0
+                              ? 'rgba(244, 63, 94, 0.90)'
                               : ALTSTREAM_GLASS.surfaceElevated,
                           borderColor:
-                            !isTV && idx === 0
-                              ? 'rgba(255, 255, 255, 0.45)'
+                            idx === 0
+                              ? 'rgba(255, 255, 255, 0.50)'
                               : ALTSTREAM_BORDERS.innerWhite,
                           borderRadius: 999,
                           borderWidth: 1,
-                          paddingHorizontal: posterLike ? 9 : 11,
-                          paddingVertical: posterLike ? 3 : 5,
+                          paddingHorizontal: isTV ? 13 : posterLike ? 9 : 11,
+                          paddingVertical: isTV ? 5 : posterLike ? 3 : 5,
                         }}>
                         <AppText
                           role={
-                            posterLike
+                            posterLike && !isTV
                               ? 'labelSmallEmphasized'
                               : 'labelMediumEmphasized'
                           }
                           style={{
                             color:
-                              !isTV && idx === 0
+                              idx === 0
                                 ? '#FFFFFF'
                                 : ALTSTREAM_COLORS.text.primary,
                             fontWeight: '700',
@@ -1084,22 +1127,53 @@ const Hero = memo(
               style={{
                 alignItems: 'center',
                 flexDirection: 'row',
-                gap: 10,
-                justifyContent: 'center',
-                marginTop: posterLike ? 10 : 14,
+                gap: isTV ? 14 : 10,
+                justifyContent: isTV ? 'flex-start' : 'center',
+                marginTop: isTV ? 18 : posterLike ? 10 : 14,
                 width: '100%',
               }}>
               {isTV ? (
-                <Button
-                  ref={watchNowRef}
+                <TVFocusable
+                  ref={watchNowRef as any}
                   onLayout={updateWatchNowNode}
-                  variant="filled"
-                  containerColor={searchButtonColor}
-                  contentColor={getReadableContentColor(searchButtonColor)}
                   nextFocusUp={topFocusNode}
-                  onPress={openDetails}>
-                  Watch now
-                </Button>
+                  onPress={openDetails}
+                  borderRadius={999}
+                  focusScale={1.06}
+                  accessibilityRole="button"
+                  accessibilityLabel="Watch now"
+                  style={{
+                    borderRadius: 999,
+                    overflow: 'hidden',
+                    borderWidth: 1.5,
+                    borderColor: 'rgba(255, 255, 255, 0.78)',
+                    ...ALTSTREAM_SHADOWS.sky,
+                  }}>
+                  <LinearGradient
+                    colors={['#0EA5E9', '#10B981']}
+                    start={{x: 0, y: 0}}
+                    end={{x: 1, y: 0}}
+                    style={{
+                      flexDirection: 'row',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      gap: 10,
+                      paddingHorizontal: 28,
+                      height: 48,
+                    }}>
+                    <MaterialCommunityIcons name="play" size={22} color="#FFFFFF" />
+                    <AppText
+                      role="labelLargeEmphasized"
+                      style={{
+                        color: '#FFFFFF',
+                        fontWeight: '800',
+                        fontSize: 15,
+                        letterSpacing: 0.3,
+                      }}>
+                      Watch Now
+                    </AppText>
+                  </LinearGradient>
+                </TVFocusable>
               ) : (
                 <FluidPressable
                   onPress={openDetails}

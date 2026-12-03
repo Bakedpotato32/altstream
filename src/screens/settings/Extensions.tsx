@@ -9,6 +9,7 @@ import {
   Text,
   View,
   findNodeHandle,
+  useWindowDimensions,
 } from 'react-native';
 import LinearGradient from 'react-native-linear-gradient';
 import {useIsFocused} from '@react-navigation/native';
@@ -109,6 +110,8 @@ const Extensions = ({navigation, route}: Props) => {
     };
   }, [registerBackFocus]);
   const colors = useM3Colors();
+  const {width: windowWidth} = useWindowDimensions();
+  const tvGridColumns = windowWidth >= 1220 ? 3 : 2;
   const primary = colors.primary;
   const activeExtensionProvider = useContentStore(state => state.provider);
   const setActiveExtensionProvider = useContentStore(
@@ -678,7 +681,7 @@ const Extensions = ({navigation, route}: Props) => {
   return (
     <TVFocusGuide autoFocus={true} trapFocusRight={true} trapFocusDown={true} style={{flex: 1, backgroundColor: '#F8FAFC'}}>
       <AmbientMeshBackground variant="sky" />
-      <View style={{flex: 1, height: '100%', width: '100%', backgroundColor: 'transparent', paddingTop: isTV ? 40 : 20}}>
+      <View style={{flex: 1, height: '100%', width: '100%', backgroundColor: 'transparent', paddingTop: isTV ? 22 : 20}}>
 
         <View className="flex-row items-center justify-between px-4 pb-4 pt-2">
           <TVFocusable
@@ -745,8 +748,8 @@ const Extensions = ({navigation, route}: Props) => {
         }}
       />
 
-      <View style={extStyles.sectionHeaderWrap}>
-        <View style={extStyles.tabsRow}>
+      <View style={[extStyles.sectionHeaderWrap, isTV && {paddingHorizontal: 26}]}>
+        <View style={[extStyles.tabsRow, isTV && {maxWidth: 460}]}>
           {[
             {
               key: 'available' as const,
@@ -758,6 +761,44 @@ const Extensions = ({navigation, route}: Props) => {
             },
           ].map(tab => {
             const active = providerTab === tab.key;
+            const pillContent = active ? (
+              <LinearGradient
+                colors={['#0EA5E9', '#10B981']}
+                start={{x: 0, y: 0}}
+                end={{x: 1, y: 0}}
+                style={[extStyles.tabPill, extStyles.tabPillActive]}>
+                <Text
+                  numberOfLines={1}
+                  style={[extStyles.tabPillText, extStyles.tabPillTextActive]}>
+                  {tab.label}
+                </Text>
+              </LinearGradient>
+            ) : (
+              <View style={[extStyles.tabPill, extStyles.tabPillInactive]}>
+                <Text
+                  numberOfLines={1}
+                  style={[
+                    extStyles.tabPillText,
+                    extStyles.tabPillTextInactive,
+                  ]}>
+                  {tab.label}
+                </Text>
+              </View>
+            );
+            if (isTV) {
+              return (
+                <TVFocusable
+                  key={tab.key}
+                  onPress={() => setProviderTab(tab.key)}
+                  borderRadius={21}
+                  focusScale={1.04}
+                  accessibilityRole="tab"
+                  accessibilityState={{selected: active}}
+                  style={extStyles.tabFlex}>
+                  {pillContent}
+                </TVFocusable>
+              );
+            }
             return (
               <BouncyPressable
                 key={tab.key}
@@ -767,30 +808,7 @@ const Extensions = ({navigation, route}: Props) => {
                 accessibilityRole="tab"
                 accessibilityState={{selected: active}}
                 containerStyle={extStyles.tabFlex}>
-                {active ? (
-                  <LinearGradient
-                    colors={['#0EA5E9', '#10B981']}
-                    start={{x: 0, y: 0}}
-                    end={{x: 1, y: 0}}
-                    style={[extStyles.tabPill, extStyles.tabPillActive]}>
-                    <Text
-                      numberOfLines={1}
-                      style={[extStyles.tabPillText, extStyles.tabPillTextActive]}>
-                      {tab.label}
-                    </Text>
-                  </LinearGradient>
-                ) : (
-                  <View style={[extStyles.tabPill, extStyles.tabPillInactive]}>
-                    <Text
-                      numberOfLines={1}
-                      style={[
-                        extStyles.tabPillText,
-                        extStyles.tabPillTextInactive,
-                      ]}>
-                      {tab.label}
-                    </Text>
-                  </View>
-                )}
+                {pillContent}
               </BouncyPressable>
             );
           })}
@@ -839,12 +857,24 @@ const Extensions = ({navigation, route}: Props) => {
             </AppText>
           </View>
         ) : (
-          displayData.map((item, index) => (
-            <View
-              key={`${item?.source?.author || 'none'}:${item?.value || index}`}>
-              {renderProviderCard({item})}
-            </View>
-          ))
+          <View
+            style={{
+              flexDirection: 'row',
+              flexWrap: 'wrap',
+              paddingHorizontal: 18,
+              paddingTop: 6,
+            }}>
+            {displayData.map((item, index) => (
+              <View
+                key={`${item?.source?.author || 'none'}:${item?.value || index}`}
+                style={{
+                  width: tvGridColumns === 3 ? '33.333%' : '50%',
+                  paddingHorizontal: 8,
+                }}>
+                {renderProviderCard({item})}
+              </View>
+            ))}
+          </View>
         )}
       </ScrollView>
       ) : (

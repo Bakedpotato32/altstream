@@ -5766,15 +5766,21 @@ const Player = ({route}: Props): React.JSX.Element => {
                 isTVSelectable={false}
                 style={{
                   padding: 12,
-                  width: compactSettingsTab ? 520 : 640,
+                  width: compactSettingsTab ? 520 : isTV ? 760 : 640,
                   maxWidth: portraitPlayback ? '96%' : '92%',
                   maxHeight: '90%',
-                  height: compactSettingsTab ? 240 : portraitPlayback ? Math.min(520, playerHeight * 0.65) : 330,
+                  height: compactSettingsTab
+                    ? 250
+                    : isTV
+                      ? 430
+                      : portraitPlayback
+                        ? Math.min(520, playerHeight * 0.65)
+                        : 350,
                   borderTopLeftRadius: 24,
                   borderTopRightRadius: 24,
-                  flexDirection: 'row',
+                  flexDirection: 'column',
                   justifyContent: 'flex-start',
-                  alignItems: 'center',
+                  alignItems: 'stretch',
                   backgroundColor: 'rgba(248, 250, 252, 0.96)',
                   borderColor: ALTSTREAM_BORDERS.hairlineWhite,
                   borderWidth: 1,
@@ -5810,7 +5816,7 @@ const Player = ({route}: Props): React.JSX.Element => {
                 )}
                 {/* Audio Tab */}
                 {activeTab === 'audio' && (
-                  <ScrollView className="w-full h-full p-1 px-4">
+                  <ScrollView style={{flex: 1, width: '100%', padding: 4, paddingHorizontal: 16}}>
                     <Text
                       className="mb-2 text-lg font-bold text-center"
                       style={{color: ALTSTREAM_COLORS.text.primary}}>

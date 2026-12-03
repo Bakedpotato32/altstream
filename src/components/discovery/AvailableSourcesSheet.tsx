@@ -1444,11 +1444,15 @@ export const AvailableSourcesSheet: React.FC<AvailableSourcesSheetProps> = ({
           ref={resultsListRef}
           data={visibleMatches}
           keyExtractor={m => `${m.providerKey}:${m.post.link}`}
+          key={isTV ? 'tv-sources-2col' : 'mobile-sources-1col'}
+          numColumns={isTV ? 2 : 1}
+          columnWrapperStyle={isTV ? {gap: 14} : undefined}
           showsVerticalScrollIndicator={false}
           onScrollToIndexFailed={() => {}}
           contentContainerStyle={[
             styles.listContent,
             {paddingBottom: Math.max(insets.bottom + 24, 32)},
+            isTV && {maxWidth: 1240, width: '100%', alignSelf: 'center', paddingHorizontal: 28},
           ]}
           ListFooterComponent={renderDiagnosticsFooter}
           ListEmptyComponent={
@@ -1533,7 +1537,7 @@ export const AvailableSourcesSheet: React.FC<AvailableSourcesSheetProps> = ({
           renderItem={({item: match, index}) => {
             const rowKey = `${match.providerKey}:${match.post.link}`;
             return (
-              <SourceResultCard
+              <View style={isTV ? {flex: 1, maxWidth: '50%'} : undefined}><SourceResultCard
                 match={match}
                 index={index}
                 compact={isCompactDensity}
@@ -1581,7 +1585,7 @@ export const AvailableSourcesSheet: React.FC<AvailableSourcesSheetProps> = ({
                     });
                   } catch {}
                 }}
-              />
+              /></View>
             );
           }}
         />

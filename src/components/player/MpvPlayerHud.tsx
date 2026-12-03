@@ -1113,6 +1113,7 @@ export const MpvPlayerHud = ({
           }}>
           <ScrollView
             horizontal
+            focusable={false}
             showsHorizontalScrollIndicator={false}
             style={{flex: 1}}
             contentContainerStyle={{
@@ -1502,6 +1503,10 @@ export const MpvPlayerHud = ({
     </>
   );
 
+  if (isTV && !visible) {
+    return null;
+  }
+
   return (
     <Animated.View
       entering={isTV ? undefined : FadeIn.duration(160)}
@@ -1514,11 +1519,12 @@ export const MpvPlayerHud = ({
       ]}>
       {isTV ? (
         <TVFocusGuide
-          autoFocus={tvCanFocus}
-          trapFocusUp={tvCanFocus}
-          trapFocusDown={tvCanFocus}
-          trapFocusLeft={tvCanFocus}
-          trapFocusRight={tvCanFocus}
+          key={`tv-hud-${preferSettingsFocus ? 'settings' : preferSkipFocus ? 'skip' : 'play'}`}
+          autoFocus={true}
+          trapFocusUp={true}
+          trapFocusDown={true}
+          trapFocusLeft={true}
+          trapFocusRight={true}
           style={{flex: 1, justifyContent: 'space-between'}}>
           {hudBody}
         </TVFocusGuide>

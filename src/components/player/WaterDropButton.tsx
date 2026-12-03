@@ -202,31 +202,50 @@ export const WaterDropButton = React.forwardRef<View, WaterDropButtonProps>(
           nextFocusLeft={nextFocusLeft}
           nextFocusRight={nextFocusRight}
           disabled={disabled}
+          focusScale={1.06}
+          showFocusBorder={false}
           borderRadius={resolvedRadius}
           hasTVPreferredFocus={hasTVPreferredFocus}
           accessibilityRole={accessibilityRole}
           accessibilityLabel={accessibilityLabel}
           accessibilityHint={accessibilityHint}
           testID={testID}
-          style={[
-            {
-              backgroundColor,
-              borderWidth: 1,
-              borderColor: rimColor,
-              borderRadius: resolvedRadius,
-              overflow: 'hidden',
-            },
-            sizeStyle,
-            style,
-          ]}>
-          <LinearGradient
-            pointerEvents="none"
-            colors={[...sheenColors]}
-            start={{x: 0, y: 0}}
-            end={{x: 1, y: 1}}
-            style={StyleSheet.absoluteFill}
-          />
-          {children}
+          style={containerStyle}>
+          {({focused}) => (
+            <View
+              style={[
+                {
+                  backgroundColor: focused
+                    ? 'rgba(56, 189, 248, 0.36)'
+                    : backgroundColor,
+                  borderWidth: focused ? 2.5 : 1,
+                  borderColor: focused ? '#38BDF8' : rimColor,
+                  borderRadius: resolvedRadius,
+                  overflow: 'hidden',
+                  shadowColor: focused ? '#38BDF8' : '#0EA5E9',
+                  shadowOffset: {width: 0, height: 4},
+                  shadowOpacity: focused ? 0.55 : 0.16,
+                  shadowRadius: focused ? 12 : 6,
+                  elevation: focused ? 8 : 2,
+                },
+                sizeStyle,
+                style,
+                contentStyle,
+              ]}>
+              <LinearGradient
+                pointerEvents="none"
+                colors={
+                  focused
+                    ? ['rgba(255, 255, 255, 0.38)', 'rgba(56, 189, 248, 0.16)']
+                    : [...sheenColors]
+                }
+                start={{x: 0, y: 0}}
+                end={{x: 1, y: 1}}
+                style={StyleSheet.absoluteFill}
+              />
+              {children}
+            </View>
+          )}
         </TVFocusable>
       );
     }

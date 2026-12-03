@@ -741,7 +741,7 @@ const Home = ({navigation}: Props) => {
               ListFooterComponent={
                 <View style={homeStyles.footerWrap}>
                   {errorComponent}
-                  <View style={homeStyles.signatureCardOuter}>
+                  <View style={[homeStyles.signatureCardOuter, isTV && {maxWidth: 680, width: '100%', alignSelf: 'center'}]}>
                     <PrismGlassCard
                       accent="sky"
                       elevated

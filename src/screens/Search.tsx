@@ -110,7 +110,7 @@ const Search = () => {
   const gridCardWidth = isTV
     ? Math.max(
         130,
-        Math.floor((windowWidth - 88 - 36 - 14 * (numColumns - 1)) / numColumns),
+        Math.floor((windowWidth - 108 - 36 - 14 * (numColumns - 1)) / numColumns),
       )
     : Math.max(88, Math.floor((windowWidth - 32 - 22) / 3));
   const floatingTabBarInset = useFloatingTabBarInset();

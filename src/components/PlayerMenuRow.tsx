@@ -1,6 +1,6 @@
 import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import React, {useState} from 'react';
-import {Pressable, Text, View} from 'react-native';
+import {Pressable, StyleSheet, Text, View} from 'react-native';
 import {useTVFocusBorderColor} from '../lib/tv/useTVFocusBorderColor';
 import {isTV} from '../lib/tv/constants';
 import {BouncyPressable} from './ui/BouncyPressable';
@@ -52,34 +52,23 @@ const PlayerMenuRow = React.forwardRef<View, PlayerMenuRowProps>(({
           style={{marginRight: 12}}
         />
       )}
-      <View className="min-w-0 flex-1">
+      <View style={rowStyles.textCol}>
         <Text
-          className="text-base font-semibold"
-          style={{color: ALTSTREAM_COLORS.text.primary}}
+          style={rowStyles.title}
           numberOfLines={1}>
           {title}
         </Text>
         {allTags.length > 0 && (
-          <View className="flex-row items-center gap-1.5 flex-wrap mt-1">
+          <View style={rowStyles.tagsRow}>
             {allTags.map((t, idx) => (
-              <View
-                key={idx}
-                className="rounded-md px-2 py-0.5"
-                style={{backgroundColor: ALTSTREAM_COLORS.accents.skySoft}}>
-                <Text
-                  className="text-[10px] font-bold uppercase tracking-wider"
-                  style={{color: ALTSTREAM_COLORS.accents.skyDeep}}>
-                  {t}
-                </Text>
+              <View key={idx} style={rowStyles.tagPill}>
+                <Text style={rowStyles.tagText}>{t}</Text>
               </View>
             ))}
           </View>
         )}
         {!!detail && (
-          <Text
-            className="mt-0.5 text-xs"
-            style={{color: ALTSTREAM_COLORS.text.secondary}}
-            numberOfLines={1}>
+          <Text style={rowStyles.detail} numberOfLines={1}>
             {detail}
           </Text>
         )}
@@ -101,16 +90,18 @@ const PlayerMenuRow = React.forwardRef<View, PlayerMenuRowProps>(({
         hapticPreset="softSelect"
         accessibilityRole="button"
         accessibilityState={{selected}}
-        className="mx-1 my-1 min-h-12 flex-row items-center rounded-xl px-3 py-2.5"
-        style={{
-          backgroundColor: selected
-            ? ALTSTREAM_COLORS.accents.skySoft
-            : ALTSTREAM_GLASS.surface,
-          borderWidth: 1,
-          borderColor: selected
-            ? accentColor
-            : ALTSTREAM_BORDERS.subtleSlate,
-        }}
+        style={[
+          rowStyles.row,
+          {
+            backgroundColor: selected
+              ? ALTSTREAM_COLORS.accents.skySoft
+              : ALTSTREAM_GLASS.surface,
+            borderWidth: 1,
+            borderColor: selected
+              ? accentColor
+              : ALTSTREAM_BORDERS.subtleSlate,
+          },
+        ]}
         onPress={onPress}>
         {content}
       </BouncyPressable>
@@ -130,25 +121,73 @@ const PlayerMenuRow = React.forwardRef<View, PlayerMenuRowProps>(({
         onTVFocus?.();
       }}
       onBlur={() => setTvFocused(false)}
-      className="mx-1 my-1 min-h-12 flex-row items-center rounded-xl px-3 py-2.5"
-      style={{
-        backgroundColor: tvFocused
-          ? ALTSTREAM_GLASS.surfaceElevated
-          : selected
-            ? ALTSTREAM_COLORS.accents.skySoft
-            : ALTSTREAM_GLASS.surface,
-        borderWidth: tvFocused ? 2.5 : 1,
-        borderColor: tvFocused
-          ? focusBorderColor
-          : selected
-            ? accentColor
-            : ALTSTREAM_BORDERS.subtleSlate,
-      }}
+      style={[
+        rowStyles.row,
+        {
+          backgroundColor: tvFocused
+            ? '#E0F2FE'
+            : selected
+              ? ALTSTREAM_COLORS.accents.skySoft
+              : ALTSTREAM_GLASS.surface,
+          borderWidth: tvFocused ? 2.5 : 1,
+          borderColor: tvFocused
+            ? focusBorderColor
+            : selected
+              ? accentColor
+              : ALTSTREAM_BORDERS.subtleSlate,
+        },
+      ]}
       onPress={onPress}>
       {content}
     </Pressable>
   );
 });
 
-export default PlayerMenuRow;
+const rowStyles = StyleSheet.create({
+  row: {
+    marginHorizontal: 4,
+    marginVertical: 4,
+    minHeight: 50,
+    flexDirection: 'row',
+    alignItems: 'center',
+    borderRadius: 14,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+  },
+  textCol: {
+    minWidth: 0,
+    flex: 1,
+  },
+  title: {
+    fontSize: 15,
+    fontWeight: '700',
+    color: ALTSTREAM_COLORS.text.primary,
+  },
+  tagsRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flexWrap: 'wrap',
+    gap: 6,
+    marginTop: 4,
+  },
+  tagPill: {
+    borderRadius: 6,
+    paddingHorizontal: 7,
+    paddingVertical: 2,
+    backgroundColor: ALTSTREAM_COLORS.accents.skySoft,
+  },
+  tagText: {
+    fontSize: 10,
+    fontWeight: '800',
+    textTransform: 'uppercase',
+    letterSpacing: 0.4,
+    color: ALTSTREAM_COLORS.accents.skyDeep,
+  },
+  detail: {
+    marginTop: 2,
+    fontSize: 12,
+    color: ALTSTREAM_COLORS.text.secondary,
+  },
+});
 
+export default PlayerMenuRow;
