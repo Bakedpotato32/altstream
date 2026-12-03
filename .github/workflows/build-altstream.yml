@@ -134,6 +134,13 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      - name: Install ARMv7 FFmpegKit host tools
+        if: steps.target.outputs.need_armv7_ffmpeg == 'true'
+        shell: bash
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y gperf texinfo nasm yasm
+
       - name: Build ARMv7 FFmpegKit
         if: steps.target.outputs.need_armv7_ffmpeg == 'true'
         uses: ./.github/actions/ffmpeg-armv7
