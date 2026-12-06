@@ -11,7 +11,6 @@ import {
   type ProviderSource,
 } from './storage/extensionStorage';
 import useContentStore from './zustand/contentStore';
-import useDiscoveryStore from './zustand/discoveryStore';
 import useHomeRowsStore from './zustand/homeRowsStore';
 import useNavigationPreferencesStore from './zustand/navigationPreferencesStore';
 import useThemeStore from './zustand/themeStore';
@@ -138,9 +137,6 @@ const BACKUP_SETTINGS: Record<string, SettingType> = {
   [SettingsKeys.TELEMETRY_OPT_IN]: 'bool',
   [SettingsKeys.TMDB_API_KEY]: 'string',
   [SettingsKeys.TMDB_API_KEY_REVISION]: 'number',
-  [SettingsKeys.DISCOVERY_MODE]: 'string',
-  [SettingsKeys.AIOMETADATA_MANIFEST_URL]: 'string',
-  [SettingsKeys.DISCOVERY_PRIORITY_PROVIDERS]: 'array',
   [SettingsKeys.DOH_ENABLED]: 'bool',
   [SettingsKeys.DOH_PROVIDER]: 'string',
   [SettingsKeys.DOH_CUSTOM_URL]: 'string',
@@ -453,7 +449,6 @@ export const restoreBackup = (backup: VegaBackup): void => {
       isCustom: settingsStorage.isCustomTheme(),
       source: settingsStorage.getAccentSource(),
     });
-    useDiscoveryStore.getState().syncFromStorage();
     useNavigationPreferencesStore.getState().syncFromStorage();
     useHomeRowsStore.getState().syncFromStorage();
   }

@@ -81,26 +81,6 @@ export function sanitizeRating(raw?: string | number | null): string | undefined
   return cleaned;
 }
 
-export function formatDiscoveryCornerTag(item: {
-  rating?: string;
-  year?: string;
-  mediaType?: string;
-}): string | undefined {
-  const validRating = sanitizeRating(item.rating);
-  if (validRating) {
-    return `★ ${validRating}`;
-  }
-  const yearNum = item.year ? Number(item.year) : NaN;
-  const currentYear = new Date().getFullYear();
-  if (Number.isFinite(yearNum) && yearNum > currentYear) {
-    return 'UPCOMING';
-  }
-  if (item.year?.trim()) {
-    return item.year.trim();
-  }
-  return item.mediaType ? item.mediaType.toUpperCase() : undefined;
-}
-
 interface MediaPosterCardProps {
   title: string;
   poster?: string;

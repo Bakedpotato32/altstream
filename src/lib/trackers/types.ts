@@ -1,6 +1,5 @@
-import type {DiscoveryItem, DiscoveryMediaType} from '../discovery/types';
-
 export type TrackerProviderId = 'anilist' | 'simkl';
+export type TrackerMediaType = 'movie' | 'series' | 'anime';
 
 export type TrackerListStatus = 'CURRENT' | 'PLANNING';
 
@@ -14,7 +13,7 @@ export interface TrackerUserProfile {
 export interface TrackerListEntry {
   key: string;
   provider: TrackerProviderId;
-  mediaType: DiscoveryMediaType;
+  mediaType: TrackerMediaType;
   listStatus: TrackerListStatus;
   title: string;
   originalTitle?: string;
@@ -36,7 +35,7 @@ export interface TrackerListEntry {
 
 export interface ScrobbleContext {
   title: string;
-  mediaType: DiscoveryMediaType;
+  mediaType: TrackerMediaType;
   seasonNumber?: number;
   episodeNumber?: number;
   tmdbId?: number;
@@ -45,26 +44,4 @@ export interface ScrobbleContext {
   anilistId?: number;
   simklId?: number;
   totalEpisodes?: number;
-}
-
-export interface AiringScheduleItem {
-  id: string;
-  source: 'anilist' | 'tmdb';
-  title: string;
-  mediaType: DiscoveryMediaType;
-  poster?: string;
-  backdrop?: string;
-  overview?: string;
-  genres?: string[];
-  rating?: string;
-  year?: string;
-  episodeNumber: number;
-  seasonNumber?: number;
-  totalEpisodes?: number;
-  airingAtMs: number;
-  hasAired: boolean;
-  anilistId?: number;
-  malId?: number;
-  tmdbId?: number;
-  discoveryItem: DiscoveryItem;
 }

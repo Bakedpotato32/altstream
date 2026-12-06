@@ -19,8 +19,7 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated';
 import Video, {ResizeMode, ViewType, type VideoRef} from 'react-native-video';
-import {openDiscoveryDetailsScreen, openInfoScreen} from '../App';
-import {getDiscoveryItemDetails} from '../lib/discovery';
+import {openInfoScreen} from '../App';
 import {watchProgressStorage} from '../lib/storage/WatchProgressStorage';
 import {isTV} from '../lib/tv';
 import {showPrismToast} from '../lib/zustand/prismToastStore';
@@ -96,7 +95,7 @@ function TitlePreviewOverlay({
   }));
 
   const peek = activePreview.peek;
-  const targetLink = peek?.link || peek?.discoveryItem?.id || '';
+  const targetLink = peek?.link || '';
   const initialWatched = useMemo(() => {
     if (!targetLink) return false;
     const progress = watchProgressStorage.getProgress(targetLink);
@@ -137,8 +136,6 @@ function TitlePreviewOverlay({
     onDismiss();
     if (openDetails) {
       openDetails();
-    } else if (peek?.discoveryItem) {
-      openDiscoveryDetailsScreen({item: peek.discoveryItem});
     } else if (peek?.link) {
       openInfoScreen({
         link: peek.link,
@@ -154,10 +151,6 @@ function TitlePreviewOverlay({
     onDismiss();
     if (customPlay) {
       customPlay();
-      return;
-    }
-    if (peek?.discoveryItem) {
-      openDiscoveryDetailsScreen({item: peek.discoveryItem, autoPlay: true});
       return;
     }
     if (peek?.link) {
@@ -186,10 +179,7 @@ function TitlePreviewOverlay({
         link: targetLink,
         title: peek.title,
         poster: peek.poster || peek.backdrop || '',
-        provider:
-          peek.provider ||
-          peek.discoveryItem?.source ||
-          '',
+        provider: peek.provider || '',
       });
       showPrismToast({
         title: `Saved "${peek.title}" to Watchlist`,
@@ -207,23 +197,12 @@ function TitlePreviewOverlay({
       cb();
       return;
     }
-    if (peek?.discoveryItem) {
-      const item = peek.discoveryItem;
-      onDismiss();
-      openDiscoveryDetailsScreen({item, openTrailer: true});
-      return;
-    }
     if (!peek?.title) return;
     setTrailerBusy(true);
     try {
-      const details = peek.discoveryItem
-        ? await getDiscoveryItemDetails(peek.discoveryItem)
-        : null;
-      const trailerUrl =
-        details?.trailers?.[0]?.url ||
-        `https://www.youtube.com/results?search_query=${encodeURIComponent(
-          `${peek.title} ${peek.year || ''} official trailer`.trim(),
-        )}`;
+      const trailerUrl = `https://www.youtube.com/results?search_query=${encodeURIComponent(
+        `${peek.title} ${peek.year || ''} official trailer`.trim(),
+      )}`;
       onDismiss();
       Linking.openURL(trailerUrl).catch(() => {});
     } finally {

@@ -1,11 +1,6 @@
-import {useQuery} from '@tanstack/react-query';
-import {getDiscoveryHomeCatalogs, type DiscoveryItem} from '../../lib/discovery';
-import {
-  trackerEntryToDiscoveryItem,
-  useTrackerStore,
-} from '../../lib/trackers';
-import type {DiscoveryMode} from '../../lib/storage';
-import useDiscoveryStore from '../../lib/zustand/discoveryStore';
+import {useBootstrapStatusStore} from '../../lib/bootstrapDefaultSources';
+import {useTrackerStore} from '../../lib/trackers';
+import {LiquidRingSpinner} from '../../components/player/LiquidRingSpinner';
 import {useStagedHomeRows} from '../../lib/hooks/useStagedHomeRows';
 import {scheduleWhenIdle} from '../../lib/performance/idleWork';
 import {type ProviderExtension} from '../../lib/storage/extensionStorage';
@@ -75,8 +70,6 @@ type HomeRow = {
   posts: Post[];
   error?: string;
   deferPosts?: boolean;
-  discoveryItems?: DiscoveryItem[];
-  ranked?: boolean;
 };
 
 const EMPTY_POSTS: Post[] = [];
@@ -92,18 +85,10 @@ const homeRowType = (row: HomeRow) =>
 const HOME_DRAW_DISTANCE = isTV ? 800 : 250;
 
 const Home = ({navigation}: Props) => {
-  const discoveryMode = useDiscoveryStore(state => state.mode);
-  const homeSourceMode = useDiscoveryStore(state => state.homeSourceMode);
-  const setHomeSourceMode = useDiscoveryStore(state => state.setHomeSourceMode);
-  const tmdbApiKey = useDiscoveryStore(state => state.tmdbApiKey);
-  const aioManifestUrl = useDiscoveryStore(state => state.aioManifestUrl);
-  const discoveryAvailable = discoveryMode !== 'off';
-  const isDiscoveryActive = discoveryAvailable && homeSourceMode === 'discovery';
   const holdPreviewActive = useTitlePreviewStore(state => state.activePreview?.dismissOnRelease === true);
   const colors = useM3Colors();
   const insets = useSafeAreaInsets();
   const floatingTabBarInset = useFloatingTabBarInset();
-  const [searchRequestKey, setSearchRequestKey] = useState(0);
   const isFocused = useIsFocused();
   const [statusBarScrimVisible, setStatusBarScrimVisible] = useState(false);
   const [isDrawerOpen, setIsDrawerOpen] = useState(false);
@@ -114,11 +99,11 @@ const Home = ({navigation}: Props) => {
   const [heroVisible, setHeroVisible] = useState(true);
   const [rowEditorVisible, setRowEditorVisible] = useState(false);
   const rowConfig = useHomeRowsStore(state => state.config);
-  const syncedEntries = useTrackerStore(state => state.syncedEntries);
-  const syncedWatchlistItems = useMemo(
-    () => syncedEntries.map(trackerEntryToDiscoveryItem),
-    [syncedEntries],
+  const isBootstrappingProviders = useBootstrapStatusStore(
+    state => state.isBootstrapping,
   );
+  const bootstrapDone = useBootstrapStatusStore(state => state.done);
+  const bootstrapTotal = useBootstrapStatusStore(state => state.total);
   const showContinueWatching = useNavigationPreferencesStore(
     state => state.showContinueWatching,
   );
@@ -149,36 +134,18 @@ const Home = ({navigation}: Props) => {
   const hasInstalledProviders = useContentStore(state => state.installedProviders.length > 0);
   const setHeroes = useHeroStore(state => state.setHeroes);
 
-  const {
-    data: discoveryData = [],
-    isLoading: discoveryLoading,
-    error: discoveryError,
-    refetch: refetchDiscovery,
-  } = useQuery({
-    queryKey: ['discovery-home', discoveryMode, tmdbApiKey, aioManifestUrl],
-    queryFn: ({signal}) =>
-      getDiscoveryHomeCatalogs(
-        discoveryMode as Exclude<DiscoveryMode, 'off'>,
-        signal,
-      ),
-    enabled: isDiscoveryActive,
-    staleTime: 5 * 60 * 1000,
-  });
-
   // React Query for home page data with better error handling
   const {
     data: homeData = [],
-    isLoading: providerLoading,
+    isLoading,
     catalog: skeletonCatalog,
-    error: providerError,
+    error,
     refetch,
     // isStale,
   } = useHomePageData({
     provider,
-    enabled: !!(installedProviders?.length && provider?.value && !isDiscoveryActive),
+    enabled: !!(installedProviders?.length && provider?.value),
   });
-  const isLoading = isDiscoveryActive ? discoveryLoading : providerLoading;
-  const error = isDiscoveryActive ? discoveryError : providerError;
 
   useEffect(
     () => () => {
@@ -233,7 +200,7 @@ const Home = ({navigation}: Props) => {
       clearHeroCache(provider?.value);
       await Promise.race([
         Promise.allSettled([
-          isDiscoveryActive ? refetchDiscovery() : refetch(),
+          refetch(),
           syncFromSharedFolder().catch(e =>
             console.warn('[VegaSync] Home refresh sync failed:', e),
           ),
@@ -254,58 +221,8 @@ const Home = ({navigation}: Props) => {
 
   // Rows of the vertical list. The list mounts only the rows near the screen,
   // so opening Home no longer builds every catalog row and its posters at once.
-  const discoveryHeroItems = useMemo(
-    () =>
-      isDiscoveryActive && discoveryData[0]?.items
-        ? discoveryData[0].items.slice(0, 6)
-        : undefined,
-    [discoveryData, isDiscoveryActive],
-  );
-
-  const handleOpenDiscoveryItem = useCallback(
-    (item: DiscoveryItem) => {
-      navigation.navigate('DiscoveryDetails', {item});
-    },
-    [navigation],
-  );
-
   const rawRows = useMemo<HomeRow[]>(() => {
-    const syncedRow: HomeRow | null =
-      syncedWatchlistItems.length > 0
-        ? {
-            key: 'synced-watchlist',
-            isLoading: false,
-            title: 'Synced Watchlist',
-            filter: 'synced-watchlist',
-            posts: EMPTY_POSTS,
-            discoveryItems: syncedWatchlistItems,
-          }
-        : null;
-
-    if (isDiscoveryActive) {
-      if (discoveryLoading) {
-        return ['Trending Now', 'Popular Movies', 'Popular Series'].map(
-          (skeletonTitle, index) => ({
-            key: 'discovery-skeleton-' + index,
-            isLoading: true,
-            title: skeletonTitle,
-            filter: 'discovery-' + index,
-            posts: EMPTY_POSTS,
-          }),
-        );
-      }
-      const dRows = discoveryData.map((row, idx) => ({
-        key: 'discovery-' + discoveryMode + '-' + row.id,
-        isLoading: false,
-        title: row.title,
-        filter: row.id,
-        posts: EMPTY_POSTS,
-        discoveryItems: row.items,
-        ranked: idx === 0,
-      }));
-      return syncedRow ? [syncedRow, ...dRows] : dRows;
-    }
-    const pRows = isLoading
+    return isLoading
       ? skeletonCatalog.map((item, index) => ({
           key: JSON.stringify([
             provider.source?.author,
@@ -331,18 +248,12 @@ const Home = ({navigation}: Props) => {
           posts: item.Posts,
           error: item.error,
         }));
-    return !isLoading && syncedRow ? [syncedRow, ...pRows] : pRows;
   }, [
-    discoveryData,
-    discoveryLoading,
-    discoveryMode,
     homeData,
-    isDiscoveryActive,
     isLoading,
     provider.source?.author,
     provider.value,
     skeletonCatalog,
-    syncedWatchlistItems,
   ]);
 
   const rows = useMemo(
@@ -364,14 +275,12 @@ const Home = ({navigation}: Props) => {
 
   const staged = useStagedHomeRows(
     rows,
-    isDiscoveryActive
-      ? 'discovery-' + discoveryMode + '-' + tmdbApiKey.slice(-6) + '-' + aioManifestUrl.length
-      : JSON.stringify([
-          provider.source?.author,
-          provider.source?.url,
-          provider.value,
-          provider.version,
-        ]),
+    JSON.stringify([
+      provider.source?.author,
+      provider.source?.url,
+      provider.value,
+      provider.version,
+    ]),
     !isTV,
     isFocused,
   );
@@ -387,13 +296,10 @@ const Home = ({navigation}: Props) => {
         scrollKey={item.key}
         error={item.error}
         deferPosts={item.deferPosts}
-        enableHoldPreview={!isDiscoveryActive}
-        discoveryItems={item.discoveryItems}
-        onSelectDiscoveryItem={handleOpenDiscoveryItem}
-        ranked={item.ranked}
+        enableHoldPreview
       />
     ),
-    [handleOpenDiscoveryItem, isDiscoveryActive, providerValue],
+    [providerValue],
   );
 
   const openDrawer = useCallback(() => {
@@ -414,8 +320,7 @@ const Home = ({navigation}: Props) => {
 
   // Memoized error message - only show if there is no cached data and an error occurred
   const errorComponent = useMemo(() => {
-    const activeLength = isDiscoveryActive ? discoveryData.length : homeData.length;
-    if (activeLength > 0 || isLoading || !error) {
+    if (homeData.length > 0 || isLoading || !error) {
       return null;
     }
 
@@ -447,13 +352,10 @@ const Home = ({navigation}: Props) => {
         </AppText>
       </PrismGlassCard>
     );
-  }, [discoveryData.length, error, isDiscoveryActive, isLoading, homeData.length]);
+  }, [error, isLoading, homeData.length]);
 
   // Early return for no providers
-  if (
-    !isDiscoveryActive &&
-    (!installedProviders || installedProviders.length === 0 || !provider?.value)
-  ) {
+  if (!installedProviders || installedProviders.length === 0 || !provider?.value) {
     return (
       <View style={{flex: 1, backgroundColor: ALTSTREAM_COLORS.canvas.alabaster}}>
         <AmbientMeshBackground variant="sky" />
@@ -466,7 +368,21 @@ const Home = ({navigation}: Props) => {
           }}>
           {showContinueWatching && <ContinueWatching localOnly />}
           <View style={{flex: 1, minHeight: 400}}>
-            {hasInstalledProviders && installedProviders.length === 0 ? (
+            {isBootstrappingProviders ? (
+              <View style={{flex: 1, justifyContent: 'center', alignItems: 'center', paddingHorizontal: 20}}>
+                <PrismGlassCard accent="sky" radius={28} elevation="floating" style={{width: '100%', maxWidth: 380, padding: 26, alignItems: 'center', gap: 12}}>
+                  <LiquidRingSpinner size={42} strokeWidth={3.5} />
+                  <AppText role="titleMediumEmphasized" style={{color: ALTSTREAM_COLORS.text.primary, fontWeight: '800', textAlign: 'center'}}>
+                    Installing vega-org providers...
+                  </AppText>
+                  <AppText role="bodySmall" style={{color: ALTSTREAM_COLORS.text.secondary, textAlign: 'center'}}>
+                    {bootstrapTotal > 0
+                      ? `${bootstrapDone} of ${bootstrapTotal} providers ready`
+                      : 'Fetching provider catalog from vega-org'}
+                  </AppText>
+                </PrismGlassCard>
+              </View>
+            ) : hasInstalledProviders && installedProviders.length === 0 ? (
               <PrismGlassCard accent="orange" radius={24} style={{margin: 20, padding: 20}}>
                 <AppText role="bodyLarge" style={{color: ALTSTREAM_COLORS.text.primary, fontWeight: '600'}}>
                   Your installed providers are hidden. Change the 18+ provider setting in Preferences.
@@ -586,23 +502,14 @@ const Home = ({navigation}: Props) => {
 
                             <BouncyPressable
                               onPress={() => {
-                                if (isDiscoveryActive) {
-                                  (navigation.getParent() as any)?.navigate(
-                                    'SearchStack',
-                                  );
-                                } else {
-                                  setSearchRequestKey(k => k + 1);
-                                }
+                                (navigation.getParent() as any)?.navigate(
+                                  'SearchStack',
+                                );
                               }}
                               pressScale={0.92}
                               hapticPreset="lightTap"
                               accessibilityRole="button"
-                              accessibilityLabel={
-                                'Search in ' +
-                                (isDiscoveryActive
-                                  ? 'Discovery'
-                                  : provider?.display_name || 'provider')
-                              }>
+                              accessibilityLabel="Search across all providers">
                               <View style={homeStyles.searchPillBtn}>
                                 <MaterialCommunityIcons
                                   name="magnify"
@@ -618,47 +525,6 @@ const Home = ({navigation}: Props) => {
 
                           {/* Row 2: Spacious 36px Quick Control Pills (Zero Clipping) */}
                           <View style={homeStyles.headerRowControls}>
-                            {discoveryAvailable ? (
-                              <BouncyPressable
-                                onPress={() =>
-                                  setHomeSourceMode(
-                                    isDiscoveryActive ? 'providers' : 'discovery',
-                                  )
-                                }
-                                pressScale={0.92}
-                                hapticPreset="softSelect"
-                                accessibilityRole="button"
-                                accessibilityLabel={
-                                  isDiscoveryActive
-                                    ? 'Switch to Providers mode'
-                                    : 'Switch to Discovery mode'
-                                }>
-                                <View
-                                  style={[
-                                    homeStyles.quickPill,
-                                    isDiscoveryActive
-                                      ? homeStyles.quickPillEmerald
-                                      : homeStyles.quickPillNeutral,
-                                  ]}>
-                                  <View
-                                    style={[
-                                      homeStyles.statusDot,
-                                      {
-                                        backgroundColor: isDiscoveryActive
-                                          ? ALTSTREAM_COLORS.accents.emerald
-                                          : ALTSTREAM_COLORS.accents.amber,
-                                      },
-                                    ]}
-                                  />
-                                  <Text
-                                    numberOfLines={1}
-                                    style={homeStyles.quickPillText}>
-                                    {isDiscoveryActive ? 'Discovery' : 'Providers'}
-                                  </Text>
-                                </View>
-                              </BouncyPressable>
-                            ) : null}
-
                             {!disableDrawer ? (
                               <BouncyPressable
                                 onPress={openDrawer}
@@ -729,11 +595,7 @@ const Home = ({navigation}: Props) => {
                   <HeroOptimized
                     isDrawerOpen={isTV ? isDrawerOpen : drawerSceneActive}
                     isVisible={heroVisible}
-                    isLoading={isDiscoveryActive && discoveryLoading}
                     onOpenDrawer={openDrawer}
-                    searchRequestKey={searchRequestKey}
-                    discoveryItems={discoveryHeroItems}
-                    onSelectDiscoveryItem={handleOpenDiscoveryItem}
                   />
                   {showContinueWatching && <ContinueWatching />}
                 </>

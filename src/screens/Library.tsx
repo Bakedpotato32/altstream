@@ -55,10 +55,7 @@ import {syncFromSharedFolder} from '../lib/sync/syncService';
 import {showAppDialog} from '../lib/zustand/appDialogStore';
 import useWatchListStore from '../lib/zustand/watchListStore';
 import useLocalContentStore from '../lib/zustand/localContentStore';
-import {
-  trackerEntryToDiscoveryItem,
-  useTrackerStore,
-} from '../lib/trackers';
+import {useTrackerStore} from '../lib/trackers';
 import {localLibraryItem} from '../lib/localContent/library';
 import {useM3Colors} from '../theme/M3PaletteContext';
 import {isTV} from '../lib/tv';
@@ -175,14 +172,6 @@ const Library = () => {
   }, [filter]);
 
   const syncedEntries = useTrackerStore(state => state.syncedEntries);
-  const syncedWatchlistItems = useMemo(
-    () =>
-      syncedEntries.map(entry => ({
-        entry,
-        discoveryItem: trackerEntryToDiscoveryItem(entry),
-      })),
-    [syncedEntries],
-  );
   const existingIds = useMemo(
     () => new Set(collections.map(c => c.id)),
     [collections],
@@ -291,20 +280,9 @@ const Library = () => {
       item.provider === 'tmdb' ||
       item.provider === 'aiometadata'
     ) {
-      const lowerLink = (item.link || '').toLowerCase();
-      const mediaType = lowerLink.includes(':anime:')
-        ? 'anime'
-        : lowerLink.includes(':tv:') || lowerLink.includes(':series:')
-          ? 'series'
-          : 'movie';
-      navigation.navigate('DiscoveryDetails', {
-        item: {
-          id: item.link,
-          source: item.provider,
-          mediaType,
-          title: item.title,
-          poster: item.poster,
-        },
+      (navigation.getParent() as any)?.navigate('SearchStack', {
+        screen: 'SearchResults',
+        params: {filter: item.title},
       });
     } else {
       navigation.navigate('Info', {
@@ -911,7 +889,7 @@ const Library = () => {
               </View>
             )}
             {activeSegment === 'watchlist' ? renderChips() : null}
-            {activeSegment === 'watchlist' && syncedWatchlistItems.length > 0 && !isSelectionMode ? (
+            {activeSegment === 'watchlist' && syncedEntries.length > 0 && !isSelectionMode ? (
               <View style={{marginBottom: 14}}>
                 <View
                   style={{
@@ -939,14 +917,14 @@ const Library = () => {
                   <AppText
                     role="labelSmall"
                     style={{color: ALTSTREAM_COLORS.text.secondary, fontWeight: '600'}}>
-                    {syncedWatchlistItems.length} synced
+                    {syncedEntries.length} synced
                   </AppText>
                 </View>
                 <ScrollView
                   horizontal
                   showsHorizontalScrollIndicator={false}
                   contentContainerStyle={{gap: 10, paddingHorizontal: 2}}>
-                  {syncedWatchlistItems.map(({entry, discoveryItem}) => (
+                  {syncedEntries.map(entry => (
                     <MediaPosterCard
                       key={entry.key}
                       title={entry.title}
@@ -959,18 +937,20 @@ const Library = () => {
                       width={108}
                       borderRadius={16}
                       peekPayload={{
-                        title: discoveryItem.title,
-                        poster: discoveryItem.poster,
-                        backdrop: discoveryItem.backdrop || discoveryItem.poster,
-                        year: discoveryItem.year,
-                        rating: discoveryItem.rating,
-                        mediaType: discoveryItem.mediaType,
-                        overview: discoveryItem.overview,
-                        link: discoveryItem.id,
-                        discoveryItem,
+                        title: entry.title,
+                        poster: entry.poster,
+                        backdrop: entry.backdrop || entry.poster,
+                        year: entry.year,
+                        rating: entry.rating,
+                        mediaType: entry.mediaType,
+                        overview: entry.overview,
+                        link: entry.key,
                       }}
                       onPress={() =>
-                        navigation.navigate('DiscoveryDetails', {item: discoveryItem})
+                        (navigation.getParent() as any)?.navigate('SearchStack', {
+                          screen: 'SearchResults',
+                          params: {filter: entry.title},
+                        })
                       }
                     />
                   ))}

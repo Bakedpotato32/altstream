@@ -1,5 +1,4 @@
 import {create} from 'zustand';
-import type {DiscoveryItem} from '../discovery';
 import type {ResolvedPostPreview} from '../providers/postPreview';
 
 export interface TitlePeekPayload {
@@ -12,7 +11,6 @@ export interface TitlePeekPayload {
   overview?: string;
   link: string;
   provider?: string;
-  discoveryItem?: DiscoveryItem;
 }
 
 export interface ActiveTitlePreview {

@@ -1,8 +1,6 @@
 import {create} from 'zustand';
 import {cacheStorage, mainStorage} from '../storage/StorageService';
 import {SettingsKeys} from '../storage/settingsKeys';
-import {resolveEffectiveTmdbKey} from '../discovery/tmdbClient';
-import type {DiscoveryItem} from '../discovery/types';
 import {fetchAniListLists, fetchAniListViewer} from './anilistClient';
 import {fetchSimklLists, fetchSimklUser} from './simklClient';
 import type {TrackerListEntry, TrackerUserProfile} from './types';
@@ -26,38 +24,6 @@ const readAutoScrobble = (): boolean => {
   const val = mainStorage.getBool(SettingsKeys.TRACKER_AUTO_SCROBBLE);
   return val === undefined ? true : val;
 };
-
-export function trackerEntryToDiscoveryItem(entry: TrackerListEntry): DiscoveryItem {
-  const hasTmdb = Boolean(entry.tmdbId) || Boolean(resolveEffectiveTmdbKey());
-  const tmdbType = entry.mediaType === 'movie' ? 'movie' : 'tv';
-  const useAuto = !hasTmdb;
-  const id = entry.tmdbId
-    ? `tmdb:${tmdbType}:${entry.tmdbId}`
-    : useAuto && entry.anilistId
-      ? `auto:anime:${entry.anilistId}`
-      : useAuto && entry.imdbId
-        ? `auto:${entry.mediaType === 'movie' ? 'movie' : 'series'}:${entry.imdbId}`
-        : `tracker:${entry.provider}:${entry.key}`;
-
-  return {
-    id,
-    source: hasTmdb ? 'tmdb' : 'auto',
-    mediaType: entry.mediaType,
-    title: entry.title,
-    originalTitle: entry.originalTitle,
-    year: entry.year,
-    overview: entry.overview,
-    poster: entry.poster,
-    backdrop: entry.backdrop,
-    rating: entry.rating,
-    genres: entry.genres,
-    tmdbId: entry.tmdbId,
-    imdbId: entry.imdbId,
-    malId: entry.malId,
-    aioId: entry.anilistId ? String(entry.anilistId) : entry.imdbId,
-    aioType: entry.mediaType,
-  };
-}
 
 interface TrackerState {
   anilistToken: string;

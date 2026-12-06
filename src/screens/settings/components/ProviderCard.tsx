@@ -35,6 +35,10 @@ interface ProviderCardProps {
   deprecated?: boolean;
   onDeprecatedPress?: () => void;
   primary: string;
+  selectionMode?: boolean;
+  selected?: boolean;
+  onToggleSelect?: () => void;
+  onLongPress?: () => void;
   onActivate: () => void;
   onInstall: () => void;
   onUpdate: () => void;
@@ -56,6 +60,10 @@ const ProviderCard = ({
   deprecated,
   onDeprecatedPress,
   primary,
+  selectionMode = false,
+  selected = false,
+  onToggleSelect,
+  onLongPress,
   onActivate,
   onInstall,
   onUpdate,
@@ -73,18 +81,22 @@ const ProviderCard = ({
         marginHorizontal: isTV ? 0 : 16,
         marginBottom: isTV ? 16 : 12,
         overflow: 'hidden',
-        backgroundColor: isTV
-          ? 'rgba(255, 255, 255, 0.94)'
-          : colors.surfaceContainerHigh,
+        backgroundColor: selectionMode && selected
+          ? 'rgba(224, 242, 254, 0.94)'
+          : isTV
+            ? 'rgba(255, 255, 255, 0.94)'
+            : colors.surfaceContainerHigh,
         borderColor: isCardFocused
           ? '#0EA5E9'
-          : active
-            ? '#10B981'
-            : isTV
-              ? 'rgba(14, 165, 233, 0.22)'
-              : colors.outlineVariant,
+          : selectionMode && selected
+            ? '#0EA5E9'
+            : active
+              ? '#10B981'
+              : isTV
+                ? 'rgba(14, 165, 233, 0.22)'
+                : colors.outlineVariant,
         borderRadius: isTV ? 22 : 24,
-        borderWidth: isCardFocused ? 3 : active ? 2 : isTV ? 1.5 : 1,
+        borderWidth: isCardFocused ? 3 : (selectionMode && selected) || active ? 2 : isTV ? 1.5 : 1,
         transform: [{scale: isCardFocused ? 1.02 : 1}],
         ...(isTV
           ? {
@@ -96,12 +108,19 @@ const ProviderCard = ({
             }
           : {}),
       }}>
-      {/* Header section - Focusable on TV if installed to activate */}
+      {/* Header section - Focusable on TV if installed to activate, or always in selectionMode */}
       <TVFocusable
-        disabled={!installed}
+        disabled={selectionMode ? false : isTV ? !installed : false}
         onFocus={() => setIsCardFocused(true)}
         onBlur={() => setIsCardFocused(false)}
-        onPress={onActivate}
+        onPress={
+          selectionMode
+            ? onToggleSelect
+            : installed
+              ? onActivate
+              : undefined
+        }
+        onLongPress={!selectionMode ? onLongPress : undefined}
         showFocusBorder={false}
         focusScale={1.01}
         borderRadius={24}
@@ -170,7 +189,36 @@ const ProviderCard = ({
               </Text>
               {provider.adult === true && <ProviderAdultBadge />}
             </View>
-            {installed && hasUpdate && (
+            {selectionMode ? (
+              <View style={{marginLeft: 8, flexDirection: 'row', alignItems: 'center', gap: 6}}>
+                {installing ? (
+                  <ActivityIndicator size="small" color="#0EA5E9" />
+                ) : null}
+                <View
+                  style={{
+                    paddingHorizontal: 8,
+                    paddingVertical: 3,
+                    borderRadius: 999,
+                    backgroundColor: installed
+                      ? 'rgba(16, 185, 129, 0.14)'
+                      : 'rgba(14, 165, 233, 0.12)',
+                  }}>
+                  <Text
+                    style={{
+                      fontSize: 10.5,
+                      fontWeight: '800',
+                      color: installed ? '#059669' : '#0284C7',
+                    }}>
+                    {installed ? 'Installed' : 'Available'}
+                  </Text>
+                </View>
+                <MaterialCommunityIcons
+                  name={selected ? 'checkbox-marked-circle' : 'checkbox-blank-circle-outline'}
+                  size={24}
+                  color={selected ? '#0EA5E9' : '#94A3B8'}
+                />
+              </View>
+            ) : installed && hasUpdate ? (
               <TVFocusable
                 testID={`update-provider-${itemKey}`}
                 accessibilityLabel={`Update ${provider.display_name}`}
@@ -197,7 +245,7 @@ const ProviderCard = ({
                   />
                 )}
               </TVFocusable>
-            )}
+            ) : null}
           </View>
           <View
             style={{
@@ -226,32 +274,36 @@ const ProviderCard = ({
         </View>
       </TVFocusable>
 
-      {installed && deprecated && onDeprecatedPress && (
+      {!selectionMode && installed && deprecated && onDeprecatedPress && (
         <DeprecatedProviderChip itemKey={itemKey} onPress={onDeprecatedPress} />
       )}
 
-      <View
-        style={{
-          marginHorizontal: 16,
-          height: 1,
-          backgroundColor: colors.outlineVariant,
-        }}
-      />
+      {!selectionMode && (
+        <>
+          <View
+            style={{
+              marginHorizontal: 16,
+              height: 1,
+              backgroundColor: colors.outlineVariant,
+            }}
+          />
 
-      {/* Action Buttons: Test, Settings, Uninstall or Install */}
-      <ProviderCardActions
-        provider={provider}
-        itemKey={itemKey}
-        installed={installed}
-        installing={installing}
-        testStatus={testStatus}
-        hasSettings={hasSettings}
-        primary={primary}
-        onInstall={onInstall}
-        onTest={onTest}
-        onUninstall={onUninstall}
-        onOpenSettings={onOpenSettings}
-      />
+          {/* Action Buttons: Test, Settings, Uninstall or Install */}
+          <ProviderCardActions
+            provider={provider}
+            itemKey={itemKey}
+            installed={installed}
+            installing={installing}
+            testStatus={testStatus}
+            hasSettings={hasSettings}
+            primary={primary}
+            onInstall={onInstall}
+            onTest={onTest}
+            onUninstall={onUninstall}
+            onOpenSettings={onOpenSettings}
+          />
+        </>
+      )}
     </View>
   );
 };

@@ -40,7 +40,7 @@ import SkeletonLoader from '../../components/Skeleton';
 import {useContentDetails} from '../../lib/hooks/useContentInfo';
 import {useArtworkShape} from '../../lib/hooks/useHomePageData';
 import {useInfoAccent} from '../../lib/hooks/useInfoAccent';
-import {deriveAmbientTint} from '../../lib/discovery/ambientTint';
+import {deriveAmbientTint} from '../../theme/ambientTint';
 import type {EpisodeLink, Link} from '../../lib/providers/types';
 import {settingsStorage} from '../../lib/storage';
 import {createFollowedShowId} from '../../lib/storage/FollowedShowsStorage';

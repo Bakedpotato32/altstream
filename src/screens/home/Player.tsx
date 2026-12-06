@@ -231,14 +231,6 @@ import {
 } from '../../lib/player/autoNext';
 import {useSleepTimer} from '../../lib/hooks/useSleepTimer';
 import {useNextEpisodePrefetch} from '../../lib/hooks/useNextEpisodePrefetch';
-import {useVisibleInstalledProviders} from '../../lib/hooks/useVisibleProviders';
-import useDiscoveryStore from '../../lib/zustand/discoveryStore';
-import {
-  getNextDiscoveryEpisodeTarget,
-  getShowMemory,
-  resolveDiscoveryInstantPlayback,
-  saveShowMemory,
-} from '../../lib/discovery';
 
 import {
   NO_PLAYBACK_RETRY,
@@ -750,13 +742,6 @@ const Player = ({route}: Props): React.JSX.Element => {
   );
   const hudPausedRef = useRef(false);
   const lastBackEventRef = useRef(0);
-  const visibleInstalledProviders = useVisibleInstalledProviders();
-  const priorityProviderKeys = useDiscoveryStore(
-    state => state.priorityProviderKeys,
-  );
-  const [nextDiscoveryStatus, setNextDiscoveryStatus] = useState<string | null>(
-    null,
-  );
   const [remoteDeltaBadge, setRemoteDeltaBadge] = useState<{
     label: string;
     sublabel?: string;
@@ -774,10 +759,8 @@ const Player = ({route}: Props): React.JSX.Element => {
   const lastSurfaceToggleRef = useRef(0);
   const hudResetTimeoutRef = useRef<(() => void) | null>(null);
   const hudTogglePlayPauseRef = useRef<(() => void) | null>(null);
-  const nextDiscoveryAbortRef = useRef<AbortController | null>(null);
   useEffect(() => {
     return () => {
-      nextDiscoveryAbortRef.current?.abort();
       if (remoteDeltaTimerRef.current) {
         clearTimeout(remoteDeltaTimerRef.current);
       }
@@ -1747,60 +1730,19 @@ const Player = ({route}: Props): React.JSX.Element => {
     );
   }, [activeEpisode, route.params?.episodeList]);
 
-  const discoveryContext = route.params.discoveryContext;
-  const currentDiscoveryPos = useMemo(() => {
-    if (!discoveryContext) return undefined;
-    const baseSeason = discoveryContext.seasonNumber;
-    const baseEpisode = discoveryContext.episodeNumber;
-    if (baseSeason === undefined || baseEpisode === undefined) {
-      return undefined;
-    }
-    const delta =
-      currentEpisodeIndex >= 0 && typeof route.params.linkIndex === 'number'
-        ? currentEpisodeIndex - route.params.linkIndex
-        : 0;
-    return {
-      seasonNumber: baseSeason,
-      episodeNumber: Math.max(1, baseEpisode + delta),
-    };
-  }, [currentEpisodeIndex, discoveryContext, route.params.linkIndex]);
-
-  const nextDiscoveryTarget = useMemo(() => {
-    if (!discoveryContext || !currentDiscoveryPos) return undefined;
-    return getNextDiscoveryEpisodeTarget(
-      discoveryContext.item,
-      currentDiscoveryPos.seasonNumber,
-      currentDiscoveryPos.episodeNumber,
-    );
-  }, [currentDiscoveryPos, discoveryContext]);
-
   const hasNextInList =
     currentEpisodeIndex >= 0 &&
     currentEpisodeIndex < (route.params?.episodeList?.length || 0) - 1;
 
-  const hasNextEpisode = useMemo(() => {
-    return hasNextInList || Boolean(nextDiscoveryTarget);
-  }, [hasNextInList, nextDiscoveryTarget]);
+  const hasNextEpisode = hasNextInList;
 
   const nextEpisodeTag = useMemo(() => {
-    if (nextDiscoveryTarget) {
-      return `E${nextDiscoveryTarget.episodeNumber}`;
-    }
     if (hasNextInList) {
       const nextEp = route.params.episodeList[currentEpisodeIndex + 1];
-      const fallback = currentDiscoveryPos
-        ? currentDiscoveryPos.episodeNumber + 1
-        : currentEpisodeIndex + 2;
-      return formatUpNextEpisodeTag(nextEp?.title, fallback);
+      return formatUpNextEpisodeTag(nextEp?.title, currentEpisodeIndex + 2);
     }
     return 'Next';
-  }, [
-    currentDiscoveryPos,
-    currentEpisodeIndex,
-    hasNextInList,
-    nextDiscoveryTarget,
-    route.params?.episodeList,
-  ]);
+  }, [currentEpisodeIndex, hasNextInList, route.params?.episodeList]);
 
   const isMoviePlayback =
     route.params?.type === 'movie' || route.params?.mediaType === 'movie';
@@ -1809,46 +1751,38 @@ const Player = ({route}: Props): React.JSX.Element => {
   const isMoviePlaybackRef = useRef(isMoviePlayback);
   isMoviePlaybackRef.current = isMoviePlayback;
 
-  const parsedEpInfo = parseEpisodeAndSeason(
-    activeEpisode?.title,
-    currentDiscoveryPos?.seasonNumber,
-    currentDiscoveryPos?.episodeNumber,
-  );
+  const parsedEpInfo = parseEpisodeAndSeason(activeEpisode?.title);
   const scrobbleContextRef = useRef({
     title:
-      discoveryContext?.item.title ||
       route.params?.primaryTitle ||
       activeEpisode?.title ||
       'Title',
-    mediaType: (discoveryContext?.item.mediaType ||
-      (isMoviePlayback
-        ? 'movie'
-        : route.params?.malId
-          ? 'anime'
-          : 'series')) as 'movie' | 'series' | 'anime',
+    mediaType: (isMoviePlayback
+      ? 'movie'
+      : route.params?.malId
+        ? 'anime'
+        : 'series') as 'movie' | 'series' | 'anime',
     seasonNumber: parsedEpInfo.seasonNumber,
     episodeNumber: parsedEpInfo.episodeNumber,
-    tmdbId: discoveryContext?.item.tmdbId ?? route.params?.tmdbId,
-    imdbId: discoveryContext?.item.imdbId ?? route.params?.imdbId,
-    malId: discoveryContext?.item.malId ?? route.params?.malId,
+    tmdbId: route.params?.tmdbId,
+    imdbId: route.params?.imdbId,
+    malId: route.params?.malId,
   });
   scrobbleContextRef.current = {
     title:
-      discoveryContext?.item.title ||
       route.params?.primaryTitle ||
       activeEpisode?.title ||
       'Title',
-    mediaType: (discoveryContext?.item.mediaType ||
-      (isMoviePlayback
-        ? 'movie'
-        : route.params?.malId
-          ? 'anime'
-          : 'series')) as 'movie' | 'series' | 'anime',
+    mediaType: (isMoviePlayback
+      ? 'movie'
+      : route.params?.malId
+        ? 'anime'
+        : 'series') as 'movie' | 'series' | 'anime',
     seasonNumber: parsedEpInfo.seasonNumber,
     episodeNumber: parsedEpInfo.episodeNumber,
-    tmdbId: discoveryContext?.item.tmdbId ?? route.params?.tmdbId,
-    imdbId: discoveryContext?.item.imdbId ?? route.params?.imdbId,
-    malId: discoveryContext?.item.malId ?? route.params?.malId,
+    tmdbId: route.params?.tmdbId,
+    imdbId: route.params?.imdbId,
+    malId: route.params?.malId,
   };
 
   const hasPreviousEpisode = currentEpisodeIndex > 0;
@@ -2744,12 +2678,6 @@ const Player = ({route}: Props): React.JSX.Element => {
     };
   }, [loadedVideoSize, selectedStream?.quality, videoTracks]);
 
-  const handleCancelNextDiscovery = useCallback(() => {
-    nextDiscoveryAbortRef.current?.abort();
-    nextDiscoveryAbortRef.current = null;
-    setNextDiscoveryStatus(null);
-  }, []);
-
   // Memoized next episode handler
   const handleNextEpisode = useCallback(() => {
     if (!route.params?.episodeList?.length || !activeEpisode) {
@@ -2781,89 +2709,20 @@ const Player = ({route}: Props): React.JSX.Element => {
           setLocalDecisions(prev => ({...prev, [nextKey]: 'online'}));
         }
       }
-      if (discoveryContext?.item?.id) {
-        const existingMem = getShowMemory(discoveryContext.item.id);
-        if (existingMem) {
-          saveShowMemory(discoveryContext.item.id, {
-            providerValue: existingMem.providerValue,
-            providerName: existingMem.providerName,
-            dubLabel: discoveryContext.dubLabel ?? existingMem.dubLabel,
-            matchedItemUrl: existingMem.matchedItemUrl,
-            matchedTitle: existingMem.matchedTitle,
-            matchedPoster: existingMem.matchedPoster,
-          });
-        }
-      }
       setActiveEpisode(nextEpisode);
       hasSetInitialAudioRef.current = false;
       hasSetInitialTextRef.current = false;
       setShowControls(true);
-    } else if (discoveryContext && nextDiscoveryTarget) {
-      if (nextDiscoveryAbortRef.current) {
-        return;
-      }
-      const controller = new AbortController();
-      nextDiscoveryAbortRef.current = controller;
-      setNextDiscoveryStatus(
-        `Loading S${nextDiscoveryTarget.seasonNumber} E${nextDiscoveryTarget.episodeNumber}...`,
-      );
-
-      resolveDiscoveryInstantPlayback({
-        discoveryItem: discoveryContext.item,
-        installedProviders: visibleInstalledProviders,
-        priorityProviderKeys,
-        seasonNumber: nextDiscoveryTarget.seasonNumber,
-        episodeNumber: nextDiscoveryTarget.episodeNumber,
-        preferredDubLabel: discoveryContext.dubLabel,
-        signal: controller.signal,
-        onStatus: message => {
-          if (!controller.signal.aborted) {
-            setNextDiscoveryStatus(message);
-          }
-        },
-      })
-        .then(result => {
-          if (controller.signal.aborted) {
-            return;
-          }
-          nextDiscoveryAbortRef.current = null;
-          setNextDiscoveryStatus(null);
-          if (result.status === 'ready') {
-            navigation.replace('Player', result.streamParams);
-            return;
-          }
-          if (result.status === 'needs_dub_choice') {
-            ToastAndroid.show(
-              `Choose audio track for S${nextDiscoveryTarget.seasonNumber} E${nextDiscoveryTarget.episodeNumber} from Discovery Details`,
-              ToastAndroid.SHORT,
-            );
-            return;
-          }
-          if (result.status === 'not_found') {
-            ToastAndroid.show(result.reason, ToastAndroid.SHORT);
-          }
-        })
-        .catch(() => {
-          if (controller.signal.aborted) return;
-          nextDiscoveryAbortRef.current = null;
-          setNextDiscoveryStatus(null);
-          ToastAndroid.show('Unable to load next episode', ToastAndroid.SHORT);
-        });
     } else {
       ToastAndroid.show('No more episodes', ToastAndroid.SHORT);
     }
   }, [
     activeEpisode,
     continueWatchingId,
-    discoveryContext,
-    navigation,
-    nextDiscoveryTarget,
-    priorityProviderKeys,
     provider.value,
     route.params?.episodeList,
     route.params?.providerValue,
     setShowControls,
-    visibleInstalledProviders,
   ]);
 
   const handlePreviousEpisode = useCallback(() => {
@@ -5652,75 +5511,6 @@ const Player = ({route}: Props): React.JSX.Element => {
           </View>
         )
       )}
-
-      {nextDiscoveryStatus ? (
-        <View
-          pointerEvents="box-none"
-          style={{
-            position: 'absolute',
-            bottom: actionBottom,
-            left: 20,
-            right: 20,
-            alignItems: 'center',
-            zIndex: 75,
-          }}>
-          <View
-            style={{
-              flexDirection: 'row',
-              alignItems: 'center',
-              gap: 10,
-              paddingHorizontal: 15,
-              paddingVertical: 10,
-              borderRadius: 999,
-              overflow: 'hidden',
-              backgroundColor: 'rgba(15, 23, 42, 0.48)',
-              borderWidth: 1,
-              borderColor: 'rgba(255, 255, 255, 0.32)',
-              ...ALTSTREAM_SHADOWS.sky,
-            }}>
-            <LinearGradient
-              pointerEvents="none"
-              colors={['rgba(255, 255, 255, 0.22)', 'rgba(255, 255, 255, 0.03)']}
-              start={{x: 0, y: 0}}
-              end={{x: 1, y: 1}}
-              style={StyleSheet.absoluteFill}
-            />
-            <LiquidRingSpinner size={20} strokeWidth={2.5} />
-            <Text
-              numberOfLines={1}
-              style={{
-                color: '#F8FAFC',
-                fontSize: 13,
-                fontWeight: '700',
-                maxWidth: 260,
-              }}>
-              {nextDiscoveryStatus}
-            </Text>
-            <BouncyPressable
-              onPress={handleCancelNextDiscovery}
-              hapticPreset="lightTap"
-              accessibilityRole="button"
-              accessibilityLabel="Cancel next episode lookup"
-              style={{
-                paddingHorizontal: 10,
-                paddingVertical: 4,
-                borderRadius: 999,
-                backgroundColor: ALTSTREAM_COLORS.accents.coralSoft,
-                borderWidth: 1,
-                borderColor: ALTSTREAM_BORDERS.coral,
-              }}>
-              <Text
-                style={{
-                  color: ALTSTREAM_COLORS.accents.coralDeep,
-                  fontSize: 12,
-                  fontWeight: '800',
-                }}>
-                Cancel
-              </Text>
-            </BouncyPressable>
-          </View>
-        </View>
-      ) : null}
 
       {/* Toast message */}
       <Animated.View

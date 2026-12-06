@@ -11,9 +11,6 @@ import React, {useCallback, useEffect, useMemo, useState} from 'react';
 import './global.css';
 import Home from './screens/home/Home';
 import Info from './screens/home/Info';
-import DiscoveryDetails from './screens/home/DiscoveryDetails';
-import DiscoverySettings from './screens/settings/DiscoverySettings';
-import type {DiscoveryItem, DiscoveryPlaybackContext} from './lib/discovery';
 import Player from './screens/home/Player';
 import {getInitialVideoIntent, subscribeVideoIntent, setVideoIntentsEnabled, supportsVideoIntents, videoIntentPlayerParams, type VideoIntentPayload} from './lib/services/videoIntent';
 import Settings from './screens/settings/Settings';
@@ -198,12 +195,6 @@ const applyRemoteDefaultChanges = (changedKeys: string[]) => {
 export type HomeStackParamList = {
   Home: undefined;
   Info: {link: string; provider?: string; poster?: string; refreshToken?: number};
-  DiscoveryDetails: {
-    item: DiscoveryItem;
-    autoPlay?: boolean;
-    openTrailer?: boolean;
-    targetEpisode?: number;
-  };
   ScrollList: {
     filter: string;
     title?: string;
@@ -249,7 +240,6 @@ export type RootStackParamList = {
     alwaysCast?: boolean;
     // Plays first, before online servers load (an unfinished download).
     initialStream?: Stream;
-    discoveryContext?: DiscoveryPlaybackContext;
   };
 };
 
@@ -262,12 +252,6 @@ export type SearchStackParamList = {
     isSearch: boolean;
   };
   Info: {link: string; provider?: string; poster?: string; refreshToken?: number};
-  DiscoveryDetails: {
-    item: DiscoveryItem;
-    autoPlay?: boolean;
-    openTrailer?: boolean;
-    targetEpisode?: number;
-  };
   SearchResults: {filter: string; availableProviders?: string[]};
 };
 
@@ -275,18 +259,11 @@ export type WatchListStackParamList = {
   LocalContent: {editId?: string; collectionId?: string} | undefined;
   WatchList: undefined;
   Info: {link: string; provider?: string; poster?: string; refreshToken?: number};
-  DiscoveryDetails: {
-    item: DiscoveryItem;
-    autoPlay?: boolean;
-    openTrailer?: boolean;
-    targetEpisode?: number;
-  };
 };
 
 export type SettingsStackParamList = {
   Settings: undefined;
   Appearance: SettingsSearchParams;
-  DiscoverySettings: SettingsSearchParams;
   DisableProviders: undefined;
   About: SettingsSearchParams;
   Preferences: SettingsSearchParams;
@@ -380,24 +357,6 @@ export const openInfoScreen = (params: {
     screen: 'HomeStack',
     params: {
       screen: 'Info',
-      params,
-    },
-  });
-};
-
-export const openDiscoveryDetailsScreen = (params: {
-  item: DiscoveryItem;
-  autoPlay?: boolean;
-  openTrailer?: boolean;
-  targetEpisode?: number;
-}): void => {
-  if (!navigationRef.isReady()) {
-    return;
-  }
-  navigationRef.navigate('TabStack', {
-    screen: 'HomeStack',
-    params: {
-      screen: 'DiscoveryDetails',
       params,
     },
   });
@@ -569,7 +528,6 @@ function HomeStackScreen() {
       screenOptions={stackScreenOptions}>
       <HomeStack.Screen name="Home" component={Home} />
       <HomeStack.Screen name="Info" component={Info} />
-      <HomeStack.Screen name="DiscoveryDetails" component={DiscoveryDetails} />
       <HomeStack.Screen name="ScrollList" component={ScrollList} />
       <HomeStack.Screen name="Webview" component={WebView} />
     </HomeStack.Navigator>
@@ -584,7 +542,6 @@ function SearchStackScreen() {
       <SearchStack.Screen name="Search" component={Search} />
       <SearchStack.Screen name="ScrollList" component={ScrollList} />
       <SearchStack.Screen name="Info" component={Info} />
-      <SearchStack.Screen name="DiscoveryDetails" component={DiscoveryDetails} />
       <SearchStack.Screen name="SearchResults" component={SearchResults} />
       <HomeStack.Screen name="Webview" component={WebView} />
     </SearchStack.Navigator>
@@ -599,7 +556,6 @@ function WatchListStackScreen() {
       <WatchListStack.Screen name="WatchList" component={Library} />
       <WatchListStack.Screen name="LocalContent" component={LocalContent} />
       <WatchListStack.Screen name="Info" component={Info} />
-      <WatchListStack.Screen name="DiscoveryDetails" component={DiscoveryDetails} />
     </WatchListStack.Navigator>
   );
 }
@@ -634,11 +590,6 @@ function SettingsStackScreen() {
       <SettingsStack.Screen
         name="Appearance"
         component={Appearance}
-        options={subpageOptions}
-      />
-      <SettingsStack.Screen
-        name="DiscoverySettings"
-        component={DiscoverySettings}
         options={subpageOptions}
       />
       {/* <SettingsStack.Screen
@@ -927,7 +878,7 @@ const App = () => {
     };
   }, [hasFirebase]);
 
-  // Initialize default `"vega-org"` provider repository catalog on first launch (without auto-installing providers)
+  // Initialize default `"vega-org"` provider repository and install all its providers on first launch
   useEffect(() => {
     const cancelIdleBootstrap = scheduleWhenIdle(() => {
       void ensureDefaultSourcesInstalled({quiet: true});
@@ -937,7 +888,10 @@ const App = () => {
       const hasDefaultSource = extensionStorage
         .getProviderSources()
         .some(s => s.author.toLowerCase() === 'vega-org');
-      if (!hasDefaultSource) {
+      const needsInitialInstall =
+        !settingsStorage.isDefaultProvidersBootstrapped() &&
+        extensionStorage.getInstalledProviders().length === 0;
+      if (!hasDefaultSource || needsInitialInstall) {
         void ensureDefaultSourcesInstalled({quiet: true});
       }
     });

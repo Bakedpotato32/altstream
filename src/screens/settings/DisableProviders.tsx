@@ -110,7 +110,7 @@ const DisableProviders = ({navigation}: any) => {
           </View>
 
           <AppText role="bodyLarge" className="mb-6 text-m3-on-surface-variant">
-            Choose which built-in sources can appear in discovery results
+            Choose which built-in sources are enabled
           </AppText>
 
         <PrismGlassCard accent="sky" radius={24} elevation="soft">

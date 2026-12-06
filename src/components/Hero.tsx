@@ -72,15 +72,12 @@ import {FluidPressable} from './ui/FluidPressable';
 import {PrismGlassCard} from './ui/PrismGlassCard';
 import {PrismHeroSkeleton} from './ui/PrismSkeleton';
 import {sanitizeRating} from './MediaPosterCard';
-import type {DiscoveryItem} from '../lib/discovery';
 
 interface HeroProps {
   isDrawerOpen: boolean;
   isVisible?: boolean;
   onOpenDrawer: () => void;
   searchRequestKey?: number;
-  discoveryItems?: DiscoveryItem[];
-  onSelectDiscoveryItem?: (item: DiscoveryItem) => void;
   isLoading?: boolean;
 }
 
@@ -243,8 +240,6 @@ const Hero = memo(
     isVisible = true,
     onOpenDrawer,
     searchRequestKey,
-    discoveryItems,
-    onSelectDiscoveryItem,
     isLoading = false,
   }: HeroProps) => {
     const colors = useM3Colors();
@@ -314,80 +309,20 @@ const Hero = memo(
     const storeHeroes = useHeroStore(state => state.heroes);
     const isFocused = useIsFocused();
     const appActive = useAppActive();
-    const isDiscoveryMode = Boolean(discoveryItems && discoveryItems.length > 0);
-    const [discoveryIdx, setDiscoveryIdx] = useState(0);
     const heroPaused =
       searchActive || !!libraryItem || isDrawerOpen || !isVisible || !isFocused || !appActive;
 
-    useEffect(() => {
-      if (!isDiscoveryMode || !discoveryItems || discoveryItems.length <= 1 || heroPaused) {
-        return;
-      }
-      const timer = setInterval(() => {
-        setDiscoveryIdx(prev => (prev + 1) % discoveryItems.length);
-      }, 7500);
-      return () => clearInterval(timer);
-    }, [discoveryItems, heroPaused, isDiscoveryMode]);
-
-    useEffect(() => {
-      setDiscoveryIdx(0);
-    }, [discoveryItems?.length]);
-
     const {
-      post: providerHero,
-      activeIndex: providerActiveIndex,
-      readyLinks: providerReadyLinks,
-      step: providerStep,
+      post: hero,
+      activeIndex,
+      readyLinks,
+      step,
     } = useHeroRotation(
-      isDiscoveryMode ? [] : storeHeroes,
+      storeHeroes,
       provider.value,
-      isDiscoveryMode || heroPaused,
+      heroPaused,
     );
-
-    const currentDiscovery = isDiscoveryMode
-      ? discoveryItems![discoveryIdx % discoveryItems!.length]
-      : undefined;
-    const hero = currentDiscovery
-      ? {
-          link: currentDiscovery.id,
-          title: currentDiscovery.title,
-          image: currentDiscovery.backdrop || currentDiscovery.poster || '',
-        }
-      : providerHero;
-    const heroes = useMemo(
-      () =>
-        isDiscoveryMode && discoveryItems
-          ? discoveryItems.map(d => ({
-              link: d.id,
-              title: d.title,
-              image: d.backdrop || d.poster || '',
-            }))
-          : storeHeroes,
-      [discoveryItems, isDiscoveryMode, storeHeroes],
-    );
-    const activeIndex =
-      isDiscoveryMode && discoveryItems
-        ? discoveryIdx % discoveryItems.length
-        : providerActiveIndex;
-    const readyLinks = useMemo(
-      () =>
-        isDiscoveryMode && discoveryItems
-          ? discoveryItems.map(d => d.id)
-          : providerReadyLinks,
-      [discoveryItems, isDiscoveryMode, providerReadyLinks],
-    );
-    const step = useCallback(
-      (delta: 1 | -1) => {
-        if (isDiscoveryMode && discoveryItems && discoveryItems.length > 0) {
-          setDiscoveryIdx(
-            prev => (prev + delta + discoveryItems.length) % discoveryItems.length,
-          );
-          return;
-        }
-        providerStep(delta);
-      },
-      [discoveryItems, isDiscoveryMode, providerStep],
-    );
+    const heroes = storeHeroes;
 
     const navigation =
       useNavigation<NativeStackNavigationProp<HomeStackParamList>>();
@@ -425,27 +360,9 @@ const Hero = memo(
       opacity: 1 - Math.min(Math.abs(dragX.get()) / 300, 0.35),
       transform: [{translateX: dragX.get()}],
     }));
-    const {data: rawHeroData} = useHeroMetadata(
-      isDiscoveryMode ? '' : hero?.link || '',
+    const {data: heroData} = useHeroMetadata(
+      hero?.link || '',
       provider.value,
-    );
-    const heroData = useMemo(
-      () =>
-        currentDiscovery
-          ? {
-              title: currentDiscovery.title,
-              poster: currentDiscovery.poster,
-              background: currentDiscovery.backdrop,
-              image: currentDiscovery.backdrop || currentDiscovery.poster,
-              logo: currentDiscovery.logoUrl || currentDiscovery.logo,
-              rating: sanitizeRating(currentDiscovery.rating),
-              year: currentDiscovery.year,
-              runtime: currentDiscovery.runtime,
-              type: currentDiscovery.mediaType,
-              genre: currentDiscovery.genres,
-            }
-          : rawHeroData,
-      [currentDiscovery, rawHeroData],
     );
 
     useEffect(() => {
@@ -471,7 +388,7 @@ const Hero = memo(
     );
 
     const toggleLibrary = () => {
-      const effectiveProvider = currentDiscovery ? currentDiscovery.source : provider.value;
+      const effectiveProvider = provider.value;
       if (!hero?.link || !effectiveProvider) {
         return;
       }
@@ -660,10 +577,6 @@ const Hero = memo(
       [heroData, posterLike],
     );
     const openDetails = useCallback(() => {
-      if (currentDiscovery && onSelectDiscoveryItem) {
-        onSelectDiscoveryItem(currentDiscovery);
-        return;
-      }
       if (!hero?.link) {
         return;
       }
@@ -672,7 +585,7 @@ const Hero = memo(
         provider: provider.value,
         poster: heroData?.poster || heroData?.image || heroData?.background,
       });
-    }, [currentDiscovery, hero, heroData, navigation, onSelectDiscoveryItem, provider.value]);
+    }, [hero, heroData, navigation, provider.value]);
 
     if (isLoading && !imageUri && !isTV) {
       return <PrismHeroSkeleton />;

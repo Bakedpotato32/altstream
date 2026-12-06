@@ -48,7 +48,6 @@ import {
   sortInstalledProviders,
 } from '../../../lib/providerOrder';
 import useContentStore from '../../../lib/zustand/contentStore';
-import useDiscoveryStore from '../../../lib/zustand/discoveryStore';
 import {showPrismToast} from '../../../lib/zustand/prismToastStore';
 
 const RAW_GITHUB_PREFIX = 'https://raw.githubusercontent.com/';
@@ -204,15 +203,6 @@ const ProviderSourceManager = ({
       if (store?.setInstalledProviders) {
         store.setInstalledProviders(reordered);
       }
-      const discovery = useDiscoveryStore.getState?.();
-      if (discovery?.setPriorityProviderKeys) {
-        const nextPriority = nextKeys.filter(k =>
-          discovery.priorityProviderKeys.includes(k),
-        );
-        if (nextPriority.length > 0) {
-          discovery.setPriorityProviderKeys(nextPriority);
-        }
-      }
     } catch {}
   };
 
@@ -325,7 +315,6 @@ const ProviderSourceManager = ({
       disabled: false,
       installed: false,
     });
-    useDiscoveryStore.getState().setPriorityProviderKeys([]);
     refreshProviders();
     await onSourceChanged(extensionStorage.getProviderSource());
     showPrismToast({

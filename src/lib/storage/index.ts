@@ -29,7 +29,6 @@ export {
 export type {
   SettingsKeys,
   PlayerResizeMode,
-  DiscoveryMode,
   MpvAspectMode,
   MpvHudTheme,
 } from './SettingsStorage';

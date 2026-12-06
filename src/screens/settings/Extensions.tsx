@@ -1,12 +1,14 @@
 import {useFocusEffect} from '@react-navigation/native';
 import React, {useState, useEffect, useMemo, useCallback, useRef} from 'react';
 import {
+  ActivityIndicator,
   BackHandler,
   FlatList,
   RefreshControl,
   ScrollView,
   StyleSheet,
   Text,
+  TextInput,
   View,
   findNodeHandle,
   useWindowDimensions,
@@ -48,12 +50,19 @@ import ProviderTestProgressDialog, {
 import ProviderSettingsModal from './components/ProviderSettingsModal';
 import type {ProviderDiagnosticProgress} from '../../lib/services/providerDiagnostics';
 import {AmbientMeshBackground, BouncyPressable} from '../../components/ui';
-import {ALTSTREAM_COLORS} from '../../components/ui/altstreamTheme';
+import {
+  ALTSTREAM_BORDERS,
+  ALTSTREAM_COLORS,
+  ALTSTREAM_SHADOWS,
+} from '../../components/ui/altstreamTheme';
+import {PrismGlassCard, haptics} from '../../components/ui';
 import AppText from '../../components/ui/Text';
 import {useM3Colors} from '../../theme/M3PaletteContext';
 import {TVFocusable, TVFocusGuide} from '../../components/tv';
 import {isTV} from '../../lib/tv';
 import useTVNavigationStore from '../../lib/zustand/tvNavigationStore';
+import {useFloatingTabBarInset} from '../../components/navigation/FloatingTabBarInsetContext';
+import {showPrismToast} from '../../lib/zustand/prismToastStore';
 
 type Props = NativeStackScreenProps<SettingsStackParamList, 'Extensions'>;
 
@@ -156,6 +165,17 @@ const Extensions = ({navigation, route}: Props) => {
   const [providerTab, setProviderTab] = useState<'available' | 'installed'>(
     'available',
   );
+  const [searchQuery, setSearchQuery] = useState('');
+  const [selectionMode, setSelectionMode] = useState(false);
+  const [selectedKeys, setSelectedKeys] = useState<Set<string>>(() => new Set());
+  const [batchInstallingKeys, setBatchInstallingKeys] = useState<Set<string>>(
+    () => new Set(),
+  );
+  const [batchProgress, setBatchProgress] = useState<{
+    done: number;
+    total: number;
+  } | null>(null);
+  const floatingTabBarInset = useFloatingTabBarInset();
   const [deprecatedKeys, setDeprecatedKeys] = useState<Set<string>>(new Set());
   const showDialog = (
     title: string,
@@ -164,13 +184,22 @@ const Extensions = ({navigation, route}: Props) => {
     actions?: AppDialogAction[],
   ) => setDialog({title, message, variant, actions});
 
+  const exitSelectionMode = useCallback(() => {
+    setSelectionMode(false);
+    setSelectedKeys(new Set());
+  }, []);
+
   const goBackToSettings = useCallback(() => {
+    if (selectionMode) {
+      exitSelectionMode();
+      return;
+    }
     if (navigation?.canGoBack?.()) {
       navigation.goBack();
     } else {
       navigation.navigate('Settings');
     }
-  }, [navigation]);
+  }, [exitSelectionMode, navigation, selectionMode]);
 
   // Register only while this screen is focused. A hidden screen in a
   // mounted tab or stack must not swallow back presses.
@@ -600,10 +629,214 @@ const Extensions = ({navigation, route}: Props) => {
       ),
     [hideAdultProviders, installedProviders],
   );
-  const displayData = useMemo(
-    () => (providerTab === 'installed' ? visibleInstalledData : currentData),
-    [currentData, providerTab, visibleInstalledData],
+  const displayData = useMemo(() => {
+    const base = providerTab === 'installed' ? visibleInstalledData : currentData;
+    const trimmed = searchQuery.trim().toLowerCase();
+    if (!trimmed) return base;
+    return base.filter(item => {
+      const hay = `${item.display_name || ''} ${item.value || ''} ${item.type || ''} ${item.source?.author || ''}`.toLowerCase();
+      return hay.includes(trimmed);
+    });
+  }, [currentData, providerTab, searchQuery, visibleInstalledData]);
+
+  const toggleSelectKey = useCallback((key: string) => {
+    haptics.softSelect();
+    setSelectedKeys(prev => {
+      const next = new Set(prev);
+      if (next.has(key)) next.delete(key);
+      else next.add(key);
+      return next;
+    });
+  }, []);
+
+  const enterSelectionWithKey = useCallback((key: string) => {
+    haptics.mediumImpact();
+    setSelectionMode(true);
+    setSelectedKeys(new Set([key]));
+  }, []);
+
+  const selectedProviders = useMemo(() => {
+    const byKey = new Map<string, ProviderExtension>();
+    for (const item of currentData) {
+      byKey.set(providerListKey(item), item);
+    }
+    for (const item of visibleInstalledData) {
+      byKey.set(providerListKey(item), item);
+    }
+    const list: ProviderExtension[] = [];
+    selectedKeys.forEach(key => {
+      const match = byKey.get(key);
+      if (match) list.push(match);
+    });
+    return list;
+  }, [currentData, selectedKeys, visibleInstalledData]);
+
+  const selectedInstallable = useMemo(
+    () => selectedProviders.filter(p => !installedKeys.has(providerListKey(p))),
+    [installedKeys, selectedProviders],
   );
+  const selectedUninstallable = useMemo(
+    () => selectedProviders.filter(p => installedKeys.has(providerListKey(p))),
+    [installedKeys, selectedProviders],
+  );
+
+  const visibleUninstalledKeys = useMemo(
+    () =>
+      displayData
+        .filter(p => !installedKeys.has(providerListKey(p)))
+        .map(providerListKey),
+    [displayData, installedKeys],
+  );
+
+  const allVisibleSelected = useMemo(
+    () =>
+      displayData.length > 0 &&
+      displayData.every(item => selectedKeys.has(providerListKey(item))),
+    [displayData, selectedKeys],
+  );
+
+  const handleToggleSelectAll = useCallback(() => {
+    haptics.softSelect();
+    if (allVisibleSelected) {
+      setSelectedKeys(prev => {
+        const next = new Set(prev);
+        displayData.forEach(item => next.delete(providerListKey(item)));
+        return next;
+      });
+    } else {
+      setSelectedKeys(prev => {
+        const next = new Set(prev);
+        displayData.forEach(item => next.add(providerListKey(item)));
+        return next;
+      });
+    }
+  }, [allVisibleSelected, displayData]);
+
+  const handleSelectUninstalled = useCallback(() => {
+    haptics.softSelect();
+    setSelectedKeys(new Set(visibleUninstalledKeys));
+  }, [visibleUninstalledKeys]);
+
+  const handleBatchInstall = async () => {
+    if (selectedInstallable.length === 0 || batchProgress) return;
+    haptics.mediumImpact();
+    const targets = [...selectedInstallable];
+    const keys = targets.map(providerListKey);
+    setBatchInstallingKeys(new Set(keys));
+    setBatchProgress({done: 0, total: targets.length});
+
+    let done = 0;
+    let succeeded = 0;
+    let failedCount = 0;
+    let cursor = 0;
+    const concurrency = Math.min(4, targets.length);
+
+    await Promise.all(
+      Array.from({length: concurrency}, async () => {
+        while (cursor < targets.length) {
+          const item = targets[cursor++];
+          const key = providerListKey(item);
+          try {
+            await extensionManager.installProvider(item);
+            succeeded += 1;
+          } catch (err) {
+            failedCount += 1;
+            console.warn(`Batch install failed for ${item.value}:`, err);
+          } finally {
+            done += 1;
+            setBatchInstallingKeys(prev => {
+              const next = new Set(prev);
+              next.delete(key);
+              return next;
+            });
+            setBatchProgress({done, total: targets.length});
+          }
+        }
+      }),
+    );
+
+    loadProviders();
+    const refreshed = extensionStorage.getInstalledProviders() || [];
+    setInstalledProviders(refreshed);
+    const currentProvider = useContentStore.getState().provider;
+    const stillInstalled = refreshed.some(p => isSameProvider(p, currentProvider));
+    if ((!currentProvider?.value || !stillInstalled) && refreshed.length > 0) {
+      setActiveExtensionProvider(refreshed[0]);
+    }
+
+    setBatchProgress(null);
+    setBatchInstallingKeys(new Set());
+    exitSelectionMode();
+
+    if (failedCount === 0) {
+      showPrismToast({
+        title: `Installed ${succeeded} ${succeeded === 1 ? 'provider' : 'providers'} ✨`,
+        variant: 'emerald',
+        icon: 'checkmark-circle',
+      });
+    } else {
+      showDialog(
+        'Batch Install Finished',
+        `Installed ${succeeded} of ${targets.length} providers. ${failedCount} failed — check your connection and try again.`,
+        succeeded > 0 ? 'warning' : 'error',
+      );
+    }
+  };
+
+  const handleBatchUninstall = () => {
+    if (selectedUninstallable.length === 0 || batchProgress) return;
+    const targets = [...selectedUninstallable];
+    showDialog(
+      `Uninstall ${targets.length} ${targets.length === 1 ? 'Provider' : 'Providers'}?`,
+      `Are you sure you want to uninstall ${targets.length} selected ${targets.length === 1 ? 'provider' : 'providers'}?`,
+      'warning',
+      [
+        {label: 'Cancel'},
+        {
+          label: `Uninstall (${targets.length})`,
+          variant: 'destructive',
+          onPress: () => {
+            haptics.mediumImpact();
+            for (const item of targets) {
+              extensionStorage.uninstallProvider(
+                item.value,
+                item.source?.author,
+              );
+            }
+            loadProviders();
+            const remaining = extensionStorage.getInstalledProviders() || [];
+            setInstalledProviders(remaining);
+
+            const currentActive = useContentStore.getState().provider;
+            const activeRemoved = targets.some(t =>
+              isSameProvider(currentActive, t),
+            );
+            if (activeRemoved) {
+              setActiveExtensionProvider(
+                remaining[0] || {
+                  value: '',
+                  display_name: '',
+                  source: {author: '', url: ''},
+                  type: 'global',
+                  version: '',
+                  icon: '',
+                  disabled: false,
+                  installed: false,
+                },
+              );
+            }
+            exitSelectionMode();
+            showPrismToast({
+              title: `Uninstalled ${targets.length} ${targets.length === 1 ? 'provider' : 'providers'}`,
+              variant: 'orange',
+              icon: 'trash-outline',
+            });
+          },
+        },
+      ],
+    );
+  };
+
   const updatesByKey = useMemo(
     () => new Map(updateInfos.map(info => [providerListKey(info.provider), info])),
     [updateInfos],
@@ -619,7 +852,8 @@ const Extensions = ({navigation, route}: Props) => {
         activeExtensionProvider?.value === item.value &&
         activeExtensionProvider?.source?.author === item.source?.author;
       const isInstalled = installedKeys.has(itemKey);
-      const isInstalling = installingProvider === itemKey;
+      const isInstalling =
+        installingProvider === itemKey || batchInstallingKeys.has(itemKey);
       const isUpdating = updatingProvider === itemKey;
       const updateInfo = updatesByKey.get(itemKey);
       const hasUpdate = updateInfo?.hasUpdate || false;
@@ -636,6 +870,10 @@ const Extensions = ({navigation, route}: Props) => {
           hasUpdate={hasUpdate}
           hasSettings={item.hasSettings}
           deprecated={isInstalled && deprecatedKeys.has(itemKey)}
+          selectionMode={selectionMode}
+          selected={selectedKeys.has(itemKey)}
+          onToggleSelect={() => toggleSelectKey(itemKey)}
+          onLongPress={() => enterSelectionWithKey(itemKey)}
           onDeprecatedPress={() =>
             showDialog(
               'Provider removed by its author',
@@ -668,13 +906,18 @@ const Extensions = ({navigation, route}: Props) => {
     },
     [
       activeExtensionProvider,
+      batchInstallingKeys,
+      deprecatedKeys,
+      enterSelectionWithKey,
       installedKeys,
       installingProvider,
-      updatingProvider,
-      updatesByKey,
-      providerTestStatuses,
-      deprecatedKeys,
       primary,
+      providerTestStatuses,
+      selectedKeys,
+      selectionMode,
+      toggleSelectKey,
+      updatesByKey,
+      updatingProvider,
     ],
   );
 
@@ -735,84 +978,207 @@ const Extensions = ({navigation, route}: Props) => {
           />
         </TVFocusable>
       </View>
-      <ProviderSourceManager
-        visible
-        primary={primary}
-        pendingSource={route.params?.addSource}
-        pendingSourceRequestId={route.params?.requestId}
-        onSourceChanged={async (source: ProviderSource | undefined) => {
-          const author = source?.author || '';
-          setActiveSourceAuthor(author);
-          loadProviders(author);
-          await refreshProviders(author);
-        }}
-      />
+      {/* Search Bar + Tabs + Select Controls */}
+      <View style={[extStyles.controlsWrap, isTV && {paddingHorizontal: 26}]}>
+        {/* Provider Search Bar */}
+        <PrismGlassCard accent="sky" radius={18} elevation="soft" padding={0}>
+          <View style={extStyles.searchRow}>
+            <MaterialCommunityIcons
+              name="magnify"
+              size={20}
+              color={ALTSTREAM_COLORS.accents.skyDeep}
+            />
+            <TextInput
+              value={searchQuery}
+              onChangeText={setSearchQuery}
+              placeholder="Search providers by name, language, or type..."
+              placeholderTextColor="#64748B"
+              autoCapitalize="none"
+              autoCorrect={false}
+              returnKeyType="search"
+              accessibilityLabel="Search providers"
+              style={extStyles.searchInput}
+            />
+            {searchQuery.length > 0 ? (
+              <BouncyPressable
+                onPress={() => setSearchQuery('')}
+                accessibilityRole="button"
+                accessibilityLabel="Clear provider search"
+                style={extStyles.clearSearchBtn}>
+                <MaterialCommunityIcons
+                  name="close"
+                  size={16}
+                  color={ALTSTREAM_COLORS.accents.coralDeep}
+                />
+              </BouncyPressable>
+            ) : null}
+          </View>
+        </PrismGlassCard>
 
-      <View style={[extStyles.sectionHeaderWrap, isTV && {paddingHorizontal: 26}]}>
-        <View style={[extStyles.tabsRow, isTV && {maxWidth: 460}]}>
-          {[
-            {
-              key: 'available' as const,
-              label: `Available (${currentData.length})`,
-            },
-            {
-              key: 'installed' as const,
-              label: `Installed (${visibleInstalledData.length})`,
-            },
-          ].map(tab => {
-            const active = providerTab === tab.key;
-            const pillContent = active ? (
-              <LinearGradient
-                colors={['#0EA5E9', '#10B981']}
-                start={{x: 0, y: 0}}
-                end={{x: 1, y: 0}}
-                style={[extStyles.tabPill, extStyles.tabPillActive]}>
-                <Text
-                  numberOfLines={1}
-                  style={[extStyles.tabPillText, extStyles.tabPillTextActive]}>
-                  {tab.label}
-                </Text>
-              </LinearGradient>
-            ) : (
-              <View style={[extStyles.tabPill, extStyles.tabPillInactive]}>
-                <Text
-                  numberOfLines={1}
-                  style={[
-                    extStyles.tabPillText,
-                    extStyles.tabPillTextInactive,
-                  ]}>
-                  {tab.label}
-                </Text>
-              </View>
-            );
-            if (isTV) {
+        {/* Available / Installed Tabs + Select Mode Toggle */}
+        <View style={extStyles.tabsOuterRow}>
+          <View style={[extStyles.tabsRow, isTV && {maxWidth: 460}, {flex: 1}]}>
+            {[
+              {
+                key: 'available' as const,
+                label: `Available (${currentData.length})`,
+              },
+              {
+                key: 'installed' as const,
+                label: `Installed (${visibleInstalledData.length})`,
+              },
+            ].map(tab => {
+              const active = providerTab === tab.key;
+              const pillContent = active ? (
+                <LinearGradient
+                  colors={['#0EA5E9', '#10B981']}
+                  start={{x: 0, y: 0}}
+                  end={{x: 1, y: 0}}
+                  style={[extStyles.tabPill, extStyles.tabPillActive]}>
+                  <Text
+                    numberOfLines={1}
+                    style={[extStyles.tabPillText, extStyles.tabPillTextActive]}>
+                    {tab.label}
+                  </Text>
+                </LinearGradient>
+              ) : (
+                <View style={[extStyles.tabPill, extStyles.tabPillInactive]}>
+                  <Text
+                    numberOfLines={1}
+                    style={[
+                      extStyles.tabPillText,
+                      extStyles.tabPillTextInactive,
+                    ]}>
+                    {tab.label}
+                  </Text>
+                </View>
+              );
+              if (isTV) {
+                return (
+                  <TVFocusable
+                    key={tab.key}
+                    onPress={() => setProviderTab(tab.key)}
+                    borderRadius={21}
+                    focusScale={1.04}
+                    accessibilityRole="tab"
+                    accessibilityState={{selected: active}}
+                    style={extStyles.tabFlex}>
+                    {pillContent}
+                  </TVFocusable>
+                );
+              }
               return (
-                <TVFocusable
+                <BouncyPressable
                   key={tab.key}
                   onPress={() => setProviderTab(tab.key)}
-                  borderRadius={21}
-                  focusScale={1.04}
+                  pressScale={0.94}
+                  hapticPreset="softSelect"
                   accessibilityRole="tab"
                   accessibilityState={{selected: active}}
-                  style={extStyles.tabFlex}>
+                  containerStyle={extStyles.tabFlex}>
                   {pillContent}
-                </TVFocusable>
+                </BouncyPressable>
               );
-            }
-            return (
+            })}
+          </View>
+
+          {isTV ? (
+            <TVFocusable
+              onPress={() => {
+                if (selectionMode) exitSelectionMode();
+                else {
+                  haptics.softSelect();
+                  setSelectionMode(true);
+                }
+              }}
+              borderRadius={21}
+              focusScale={1.05}
+              accessibilityRole="button"
+              accessibilityLabel={selectionMode ? 'Cancel selection' : 'Select providers'}>
+              <View
+                style={[
+                  extStyles.selectTogglePill,
+                  selectionMode && extStyles.selectTogglePillActive,
+                ]}>
+                <MaterialCommunityIcons
+                  name={selectionMode ? 'close' : 'checkbox-multiple-marked-outline'}
+                  size={17}
+                  color={selectionMode ? '#FFFFFF' : ALTSTREAM_COLORS.accents.skyDeep}
+                />
+                <Text
+                  style={[
+                    extStyles.selectToggleText,
+                    selectionMode && {color: '#FFFFFF'},
+                  ]}>
+                  {selectionMode ? 'Done' : 'Select'}
+                </Text>
+              </View>
+            </TVFocusable>
+          ) : (
+            <BouncyPressable
+              onPress={() => {
+                if (selectionMode) exitSelectionMode();
+                else {
+                  haptics.softSelect();
+                  setSelectionMode(true);
+                }
+              }}
+              pressScale={0.94}
+              hapticPreset="softSelect"
+              accessibilityRole="button"
+              accessibilityLabel={selectionMode ? 'Cancel selection' : 'Select providers'}>
+              <View
+                style={[
+                  extStyles.selectTogglePill,
+                  selectionMode && extStyles.selectTogglePillActive,
+                ]}>
+                <MaterialCommunityIcons
+                  name={selectionMode ? 'close' : 'checkbox-multiple-marked-outline'}
+                  size={17}
+                  color={selectionMode ? '#FFFFFF' : ALTSTREAM_COLORS.accents.skyDeep}
+                />
+                <Text
+                  style={[
+                    extStyles.selectToggleText,
+                    selectionMode && {color: '#FFFFFF'},
+                  ]}>
+                  {selectionMode ? 'Done' : 'Select'}
+                </Text>
+              </View>
+            </BouncyPressable>
+          )}
+        </View>
+
+        {/* Selection Mode Toolbar */}
+        {selectionMode ? (
+          <View style={extStyles.selectionToolbar}>
+            <Text style={extStyles.selectionCountText}>
+              {selectedKeys.size} selected
+            </Text>
+            <View style={extStyles.selectionToolbarActions}>
+              {providerTab === 'available' && visibleUninstalledKeys.length > 0 ? (
+                <BouncyPressable
+                  onPress={handleSelectUninstalled}
+                  pressScale={0.94}
+                  hapticPreset="softSelect"
+                  style={extStyles.toolbarChipEmerald}>
+                  <Text style={extStyles.toolbarChipEmeraldText}>
+                    Not Installed ({visibleUninstalledKeys.length})
+                  </Text>
+                </BouncyPressable>
+              ) : null}
               <BouncyPressable
-                key={tab.key}
-                onPress={() => setProviderTab(tab.key)}
+                onPress={handleToggleSelectAll}
                 pressScale={0.94}
                 hapticPreset="softSelect"
-                accessibilityRole="tab"
-                accessibilityState={{selected: active}}
-                containerStyle={extStyles.tabFlex}>
-                {pillContent}
+                style={extStyles.toolbarChipSky}>
+                <Text style={extStyles.toolbarChipSkyText}>
+                  {allVisibleSelected ? 'Deselect All' : 'Select All'}
+                </Text>
               </BouncyPressable>
-            );
-          })}
-        </View>
+            </View>
+          </View>
+        ) : null}
       </View>
 
       {/* Keep all TV focus targets attached; window phone cards. */}
@@ -820,8 +1186,10 @@ const Extensions = ({navigation, route}: Props) => {
 <ScrollView
         focusable={false}
         accessible={false}
-        style={{flex: 1, marginTop: 12}}
-        contentContainerStyle={{paddingBottom: 48}}
+        style={{flex: 1, marginTop: 8}}
+        contentContainerStyle={{
+          paddingBottom: selectionMode && selectedKeys.size > 0 ? 110 : 48,
+        }}
         onScroll={handleScroll}
         scrollEventThrottle={16}
         refreshControl={
@@ -834,26 +1202,44 @@ const Extensions = ({navigation, route}: Props) => {
             enabled={isAtTop || refreshing}
           />
         }>
+        <View style={searchQuery.trim().length > 0 || selectionMode ? {display: 'none'} : {marginBottom: 10}}>
+          <ProviderSourceManager
+            visible
+            primary={primary}
+            pendingSource={route.params?.addSource}
+            pendingSourceRequestId={route.params?.requestId}
+            onSourceChanged={async (source: ProviderSource | undefined) => {
+              const author = source?.author || '';
+              setActiveSourceAuthor(author);
+              loadProviders(author);
+              await refreshProviders(author);
+            }}
+          />
+        </View>
         {displayData.length === 0 ? (
           <View className="flex-1 justify-center items-center py-20">
             <MaterialCommunityIcons
-              name="package-variant"
+              name={searchQuery.trim() ? 'magnify-close' : 'package-variant'}
               size={64}
               color={colors.onSecondaryContainer}
             />
             <AppText
               role="titleLargeEmphasized"
               className="mt-4 text-m3-on-surface">
-              {providerTab === 'installed'
-                ? 'No installed providers yet'
-                : 'No providers available'}
+              {searchQuery.trim()
+                ? 'No matching providers'
+                : providerTab === 'installed'
+                  ? 'No installed providers yet'
+                  : 'No providers available'}
             </AppText>
             <AppText
               role="bodyMedium"
               className="mt-2 px-8 text-center text-m3-on-surface-variant">
-              {providerTab === 'installed'
-                ? 'Switch to Available above and tap Install on the providers you want'
-                : 'Add or refresh a source to check for available providers'}
+              {searchQuery.trim()
+                ? `No providers matched "${searchQuery.trim()}"`
+                : providerTab === 'installed'
+                  ? 'Switch to Available above and tap Install on the providers you want'
+                  : 'Add or refresh a source to check for available providers'}
             </AppText>
           </View>
         ) : (
@@ -879,32 +1265,66 @@ const Extensions = ({navigation, route}: Props) => {
       </ScrollView>
       ) : (
       <FlatList
-        style={{flex: 1, marginTop: 12}}
-        contentContainerStyle={{paddingBottom: 48}}
+        style={{flex: 1, marginTop: 8}}
+        contentContainerStyle={{
+          paddingBottom:
+            (selectionMode && selectedKeys.size > 0 ? 116 : 48) +
+            floatingTabBarInset,
+        }}
+        keyboardShouldPersistTaps="handled"
         data={displayData}
         keyExtractor={providerListKey}
         renderItem={renderProviderCard}
-        initialNumToRender={3}
-        maxToRenderPerBatch={2}
-        windowSize={5}
+        initialNumToRender={5}
+        maxToRenderPerBatch={4}
+        windowSize={7}
         updateCellsBatchingPeriod={32}
         onScroll={handleScroll}
         scrollEventThrottle={32}
+        ListHeaderComponent={
+          <View
+            style={
+              searchQuery.trim().length > 0 || selectionMode
+                ? {display: 'none'}
+                : {marginBottom: 10}
+            }>
+            <ProviderSourceManager
+              visible
+              primary={primary}
+              pendingSource={route.params?.addSource}
+              pendingSourceRequestId={route.params?.requestId}
+              onSourceChanged={async (source: ProviderSource | undefined) => {
+                const author = source?.author || '';
+                setActiveSourceAuthor(author);
+                loadProviders(author);
+                await refreshProviders(author);
+              }}
+            />
+          </View>
+        }
         ListEmptyComponent={<View className="flex-1 justify-center items-center py-20">
             <MaterialCommunityIcons
-              name="package-variant"
+              name={searchQuery.trim() ? 'magnify-close' : 'package-variant'}
               size={64}
               color={colors.onSecondaryContainer}
             />
             <AppText
               role="titleLargeEmphasized"
               className="mt-4 text-m3-on-surface">
-              No providers available
+              {searchQuery.trim()
+                ? 'No matching providers'
+                : providerTab === 'installed'
+                  ? 'No installed providers yet'
+                  : 'No providers available'}
             </AppText>
             <AppText
               role="bodyMedium"
               className="mt-2 px-8 text-center text-m3-on-surface-variant">
-              Add or refresh a source to check for available providers
+              {searchQuery.trim()
+                ? `No providers matched "${searchQuery.trim()}"`
+                : providerTab === 'installed'
+                  ? 'Switch to Available above and install providers'
+                  : 'Add or refresh a source to check for available providers'}
             </AppText>
           </View>}
         refreshControl={
@@ -919,6 +1339,81 @@ const Extensions = ({navigation, route}: Props) => {
         }
       />
       )}
+
+      {/* Floating Batch Action Bar */}
+      {selectionMode && selectedKeys.size > 0 ? (
+        <View
+          pointerEvents="box-none"
+          style={[
+            extStyles.batchBarOuter,
+            {bottom: (isTV ? 20 : 14) + floatingTabBarInset},
+          ]}>
+          <PrismGlassCard accent="sky" elevated radius={24} padding={10}>
+            <View style={extStyles.batchBarInner}>
+              {batchProgress ? (
+                <View style={extStyles.batchProgressRow}>
+                  <ActivityIndicator size="small" color="#0EA5E9" />
+                  <Text style={extStyles.batchProgressText}>
+                    Installing {batchProgress.done} / {batchProgress.total}...
+                  </Text>
+                </View>
+              ) : (
+                <>
+                  {selectedInstallable.length > 0 ? (
+                    <BouncyPressable
+                      onPress={() => void handleBatchInstall()}
+                      pressScale={0.95}
+                      hapticPreset="mediumImpact"
+                      accessibilityRole="button"
+                      accessibilityLabel={`Install ${selectedInstallable.length} selected providers`}
+                      containerStyle={{flex: 1}}>
+                      <LinearGradient
+                        colors={['#0EA5E9', '#10B981']}
+                        start={{x: 0, y: 0}}
+                        end={{x: 1, y: 0}}
+                        style={extStyles.batchActionBtn}>
+                        <MaterialCommunityIcons
+                          name="download"
+                          size={18}
+                          color="#FFFFFF"
+                        />
+                        <Text numberOfLines={1} style={extStyles.batchActionText}>
+                          Install ({selectedInstallable.length})
+                        </Text>
+                      </LinearGradient>
+                    </BouncyPressable>
+                  ) : null}
+
+                  {selectedUninstallable.length > 0 ? (
+                    <BouncyPressable
+                      onPress={handleBatchUninstall}
+                      pressScale={0.95}
+                      hapticPreset="mediumImpact"
+                      accessibilityRole="button"
+                      accessibilityLabel={`Uninstall ${selectedUninstallable.length} selected providers`}
+                      containerStyle={{flex: 1}}>
+                      <LinearGradient
+                        colors={['#F43F5E', '#E11D48']}
+                        start={{x: 0, y: 0}}
+                        end={{x: 1, y: 0}}
+                        style={extStyles.batchActionBtn}>
+                        <MaterialCommunityIcons
+                          name="delete-outline"
+                          size={18}
+                          color="#FFFFFF"
+                        />
+                        <Text numberOfLines={1} style={extStyles.batchActionText}>
+                          Uninstall ({selectedUninstallable.length})
+                        </Text>
+                      </LinearGradient>
+                    </BouncyPressable>
+                  ) : null}
+                </>
+              )}
+            </View>
+          </PrismGlassCard>
+        </View>
+      ) : null}
       <AppDialog
         visible={dialog !== null}
         title={dialog?.title || ''}
@@ -949,15 +1444,146 @@ const Extensions = ({navigation, route}: Props) => {
 export default Extensions;
 
 const extStyles = StyleSheet.create({
-  sectionHeaderWrap: {
-    marginTop: 18,
-    marginBottom: 4,
-    paddingHorizontal: 20,
+  controlsWrap: {
+    paddingHorizontal: 16,
+    paddingTop: 2,
+    paddingBottom: 6,
+    gap: 10,
+  },
+  searchRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 12,
+    height: 44,
+    gap: 8,
+  },
+  searchInput: {
+    flex: 1,
+    fontSize: 14,
+    fontWeight: '600',
+    color: ALTSTREAM_COLORS.text.primary,
+    paddingVertical: 0,
+  },
+  clearSearchBtn: {
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+    backgroundColor: ALTSTREAM_COLORS.accents.coralSoft,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  tabsOuterRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
   },
   tabsRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
+  },
+  selectTogglePill: {
+    height: 42,
+    paddingHorizontal: 13,
+    borderRadius: 21,
+    backgroundColor: 'rgba(255, 255, 255, 0.92)',
+    borderWidth: 1.5,
+    borderColor: 'rgba(14, 165, 233, 0.3)',
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 5,
+  },
+  selectTogglePillActive: {
+    backgroundColor: '#0EA5E9',
+    borderColor: '#0EA5E9',
+  },
+  selectToggleText: {
+    fontSize: 13,
+    fontWeight: '800',
+    color: ALTSTREAM_COLORS.accents.skyDeep,
+  },
+  selectionToolbar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 4,
+    gap: 8,
+  },
+  selectionCountText: {
+    fontSize: 13,
+    fontWeight: '800',
+    color: ALTSTREAM_COLORS.text.primary,
+  },
+  selectionToolbarActions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  toolbarChipSky: {
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 999,
+    backgroundColor: ALTSTREAM_COLORS.accents.skySoft,
+    borderWidth: 1,
+    borderColor: ALTSTREAM_BORDERS.sky,
+  },
+  toolbarChipSkyText: {
+    fontSize: 12,
+    fontWeight: '800',
+    color: ALTSTREAM_COLORS.accents.skyDeep,
+  },
+  toolbarChipEmerald: {
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 999,
+    backgroundColor: ALTSTREAM_COLORS.accents.emeraldSoft,
+    borderWidth: 1,
+    borderColor: 'rgba(16, 185, 129, 0.35)',
+  },
+  toolbarChipEmeraldText: {
+    fontSize: 12,
+    fontWeight: '800',
+    color: ALTSTREAM_COLORS.accents.emeraldDeep,
+  },
+  batchBarOuter: {
+    position: 'absolute',
+    left: 16,
+    right: 16,
+    zIndex: 40,
+    ...ALTSTREAM_SHADOWS.sky,
+  },
+  batchBarInner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+  },
+  batchActionBtn: {
+    height: 44,
+    borderRadius: 16,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 7,
+    paddingHorizontal: 14,
+  },
+  batchActionText: {
+    color: '#FFFFFF',
+    fontSize: 14,
+    fontWeight: '800',
+  },
+  batchProgressRow: {
+    flex: 1,
+    height: 44,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 10,
+  },
+  batchProgressText: {
+    fontSize: 14,
+    fontWeight: '800',
+    color: ALTSTREAM_COLORS.text.primary,
   },
   tabFlex: {
     flex: 1,

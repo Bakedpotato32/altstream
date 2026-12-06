@@ -16,8 +16,6 @@ import React, {
   useRef,
 } from 'react';
 import type {Post} from '../lib/providers/types';
-import type {DiscoveryItem} from '../lib/discovery';
-import {formatDiscoveryCornerTag} from './MediaPosterCard';
 import {deduplicatePosts} from '../lib/providers/deduplicatePosts';
 import {NativeStackNavigationProp} from '@react-navigation/native-stack';
 import {useNavigation} from '@react-navigation/native';
@@ -180,8 +178,6 @@ const Slider = ({
   error,
   deferPosts = false,
   enableHoldPreview = false,
-  discoveryItems,
-  onSelectDiscoveryItem,
   ranked = false,
 }: {
   isLoading: boolean;
@@ -194,8 +190,6 @@ const Slider = ({
   error?: string;
   deferPosts?: boolean;
   enableHoldPreview?: boolean;
-  discoveryItems?: DiscoveryItem[];
-  onSelectDiscoveryItem?: (item: DiscoveryItem) => void;
   ranked?: boolean;
 }): React.ReactElement => {
   // Explicit row providers must not subscribe recycled/offscreen rows to the
@@ -239,22 +233,7 @@ const Slider = ({
     });
     pendingOffset.current = undefined;
   }, []);
-  const discoveryMap = useMemo(() => {
-    const map = new Map<string, DiscoveryItem>();
-    discoveryItems?.forEach(item => map.set(item.id, item));
-    return map;
-  }, [discoveryItems]);
-  const effectivePosts = useMemo<Post[]>(() => {
-    if (!discoveryItems) return posts;
-    return discoveryItems.map(d => ({
-      title: d.title,
-      link: d.id,
-      image: d.poster || d.backdrop || '',
-      cornerTag: formatDiscoveryCornerTag(d),
-      tag: d.year,
-    }));
-  }, [discoveryItems, posts]);
-  const uniquePosts = useMemo(() => deduplicatePosts(effectivePosts), [effectivePosts]);
+  const uniquePosts = useMemo(() => deduplicatePosts(posts), [posts]);
   const {width: windowWidth} = useWindowDimensions();
   // Cards that fit on screen, plus one. The skeleton row clips overflow, so
   // more are never seen; the post row renders this many before measuring.
@@ -283,18 +262,13 @@ const Slider = ({
   const handleItemPress = useCallback(
     (item: Post) => {
       setSelected('');
-      const matchedDiscovery = discoveryMap.get(item.link);
-      if (matchedDiscovery && onSelectDiscoveryItem) {
-        onSelectDiscoveryItem(matchedDiscovery);
-        return;
-      }
       navigation.navigate('Info', {
         link: item.link,
         provider: item.provider || providerValue || fallbackProviderValue,
         poster: item?.image,
       });
     },
-    [discoveryMap, navigation, onSelectDiscoveryItem, providerValue, fallbackProviderValue],
+    [navigation, providerValue, fallbackProviderValue],
   );
 
   const handlePreviewStart = useCallback(
@@ -305,18 +279,14 @@ const Slider = ({
           ignoreAndroidSystemSettings: false,
         });
       }
-      const matchedDiscovery = discoveryMap.get(item.link);
       const peek: TitlePeekPayload = {
-        title: matchedDiscovery?.title || item.title,
-        poster: matchedDiscovery?.poster || item.image,
-        backdrop: matchedDiscovery?.backdrop || item.image,
-        year: matchedDiscovery?.year || item.tag,
-        rating: matchedDiscovery?.rating || item.cornerTag,
-        mediaType: matchedDiscovery?.mediaType,
-        overview: matchedDiscovery?.overview,
+        title: item.title,
+        poster: item.image,
+        backdrop: item.image,
+        year: item.tag,
+        rating: item.cornerTag,
         link: item.link,
         provider: item.provider || providerValue || fallbackProviderValue,
-        discoveryItem: matchedDiscovery,
       };
       return useTitlePreviewStore.getState().showPreview({
         preview: preview ?? undefined,
@@ -325,7 +295,7 @@ const Slider = ({
         onOpenDetails: () => handleItemPress(item),
       });
     },
-    [discoveryMap, fallbackProviderValue, handleItemPress, providerValue],
+    [fallbackProviderValue, handleItemPress, providerValue],
   );
 
   const handlePreviewRelease = useCallback((sessionId: number) => {
@@ -464,7 +434,7 @@ const Slider = ({
             {title}
           </AppText>
         </View>
-        {filter !== 'recent' && !discoveryItems && (
+        {filter !== 'recent' && (
           isTV ? (
             <TVFocusable
               accessibilityRole="button"
@@ -651,7 +621,7 @@ const Slider = ({
                   No content found
                 </AppText>
               </View>
-            ) : isTV && filter !== 'recent' && !discoveryItems && displayPosts.length > 0 ? (
+            ) : isTV && filter !== 'recent' && displayPosts.length > 0 ? (
               <View
                 style={{
                   marginLeft: 14,

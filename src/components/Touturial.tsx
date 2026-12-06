@@ -167,7 +167,7 @@ const Tutorial = () => {
               marginBottom: 22,
               lineHeight: 22,
             }}>
-            Connect a streaming provider or configure Discovery (TMDB / AIOMetadata) to start exploring, or play a local video file.
+            Connect a streaming provider from Provider Manager to start exploring, or play a local video file.
           </Text>
           <TVFocusable
             ref={installButtonRef}

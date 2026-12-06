@@ -24,7 +24,6 @@ export {SettingsKeys};
  * Storage keys for settings
  */
 export type VerificationWindowPolicy = 'ask' | 'allow' | 'block';
-export type DiscoveryMode = 'auto' | 'tmdb' | 'aiometadata' | 'off';
 
 /**
  * Settings storage manager
@@ -1060,36 +1059,12 @@ export class SettingsStorage {
     return mainStorage.getNumber(SettingsKeys.TMDB_API_KEY_REVISION) || 0;
   }
 
-  getDiscoveryMode(): DiscoveryMode {
-    const raw = mainStorage.getString(SettingsKeys.DISCOVERY_MODE);
-    return raw === 'tmdb' || raw === 'aiometadata' || raw === 'off' || raw === 'auto'
-      ? raw
-      : 'auto';
+  isDefaultProvidersBootstrapped(): boolean {
+    return mainStorage.getBool(SettingsKeys.DEFAULT_PROVIDERS_BOOTSTRAPPED, false);
   }
 
-  setDiscoveryMode(mode: DiscoveryMode): void {
-    mainStorage.setString(SettingsKeys.DISCOVERY_MODE, mode);
-  }
-
-  getAioMetadataManifestUrl(): string {
-    return mainStorage.getString(SettingsKeys.AIOMETADATA_MANIFEST_URL)?.trim() || '';
-  }
-
-  setAioMetadataManifestUrl(url: string): void {
-    const normalized = url.trim();
-    if (normalized) {
-      mainStorage.setString(SettingsKeys.AIOMETADATA_MANIFEST_URL, normalized);
-    } else {
-      mainStorage.delete(SettingsKeys.AIOMETADATA_MANIFEST_URL);
-    }
-  }
-
-  getDiscoveryPriorityProviders(): string[] {
-    return mainStorage.getArray<string>(SettingsKeys.DISCOVERY_PRIORITY_PROVIDERS) || [];
-  }
-
-  setDiscoveryPriorityProviders(providerKeys: string[]): void {
-    mainStorage.setArray(SettingsKeys.DISCOVERY_PRIORITY_PROVIDERS, providerKeys);
+  setDefaultProvidersBootstrapped(bootstrapped: boolean): void {
+    mainStorage.setBool(SettingsKeys.DEFAULT_PROVIDERS_BOOTSTRAPPED, bootstrapped);
   }
 
   // Generic get/set methods for settings not covered by specific methods

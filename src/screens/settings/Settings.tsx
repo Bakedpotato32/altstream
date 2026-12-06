@@ -208,22 +208,12 @@ import Constants from 'expo-constants';
 import {searchSettings} from './settingsSearch';
 import {scheduleDeferredRender} from '../../lib/performance/idleWork';
 import {useFloatingTabBarInset} from '../../components/navigation/FloatingTabBarInsetContext';
-import useDiscoveryStore from '../../lib/zustand/discoveryStore';
 type Props = NativeStackScreenProps<SettingsStackParamList, 'Settings'>;
 
 const Settings = ({navigation}: Props) => {
   const [searchQuery, setSearchQuery] = React.useState('');
   const [searchFocused, setSearchFocused] = React.useState(false);
   const [belowFoldReady, setBelowFoldReady] = React.useState(isTV);
-  const discoveryMode = useDiscoveryStore(state => state.mode);
-  const discoveryDescription =
-    discoveryMode === 'auto'
-      ? 'Active: Zero-Setup Auto (Movies, Series & Anime)'
-      : discoveryMode === 'tmdb'
-        ? 'Active: TMDB API catalogs & multi-provider matching'
-        : discoveryMode === 'aiometadata'
-          ? 'Active: AIOMetadata manifest & multi-provider matching'
-          : 'Off (Classic Provider) — browse a single provider';
   const followedShowsCount = useFollowedShowsStore(state => state.shows.length);
   const followedUpdateInterval = useFollowedShowsStore(
     state => state.updateInterval,
@@ -556,16 +546,6 @@ const Settings = ({navigation}: Props) => {
                     </View>
                   </PrismGlassCard>
                 </View>
-                <SettingsSection title="Discovery">
-                  <SettingsRow
-                    title="Unified Discovery"
-                    description={discoveryDescription}
-                    icon="compass-outline"
-                    divider={false}
-                    onPress={() => navigation.navigate('DiscoverySettings')}
-                  />
-                </SettingsSection>
-
                 <TrackersSyncCard />
 
                 <SettingsSection title="Provider tools">

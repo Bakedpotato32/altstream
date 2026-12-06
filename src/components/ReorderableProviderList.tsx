@@ -13,7 +13,6 @@ import {MaterialIcons} from '@expo/vector-icons';
 import type {ProviderExtension} from '../lib/storage/extensionStorage';
 import {settingsStorage} from '../lib/storage/SettingsStorage';
 import useContentStore from '../lib/zustand/contentStore';
-import useDiscoveryStore from '../lib/zustand/discoveryStore';
 import {
   moveItem,
   providerOrderKey,
@@ -103,15 +102,6 @@ const ReorderableProviderList = ({
       setOrder(next);
       settingsStorage.setProviderOrder(fullOrder);
       store.setInstalledProviders(store.installedProviders);
-
-      // Sync priority order for discovery sources when user reorders top items.
-      const discovery = useDiscoveryStore.getState();
-      const nextPriorityKeys = next.map(providerOrderKey).filter(k =>
-        discovery.priorityProviderKeys.includes(k),
-      );
-      if (nextPriorityKeys.length > 0) {
-        discovery.setPriorityProviderKeys(nextPriorityKeys);
-      }
     },
     [providers, order, dragFrom, dragY],
   );
